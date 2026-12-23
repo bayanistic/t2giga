@@ -165,10 +165,19 @@ function HomePage({suppliers,loading,onShop,onSupplier}:{suppliers:Supplier[];lo
       <div className="section-heading"><div><span className="eyebrow">ВЫБИРАЙТЕ САМИ</span><h2>Поставщики</h2></div><button className="text-button" onClick={onShop}>Магазин <ChevronRight size={16}/></button></div>
       {suppliers.length ? <div className="supplier-grid">{suppliers.slice(0,3).map(s=><SupplierCard key={s.id} supplier={s} onClick={()=>onSupplier(s)}/>)}</div> : <EmptyCatalog loading={loading}/>}
     </section>
-    <section className="feature-grid">
-      <Feature icon={<Zap/>} title="Быстрый выбор" text="Вы сами выбираете поставщика и подходящий пакет."/>
-      <Feature icon={<ShieldCheck/>} title="Понятные условия" text="Стоимость и объём известны до подтверждения заказа."/>
-      <Feature icon={<Clock3/>} title="Резерв пакета" text="После безопасного оформления выбранный объём резервируется."/>
+    <section className="section benefits-section">
+      <div className="section-heading"><div><span className="eyebrow">ПОЧЕМУ T2 GIGA</span><h2>Преимущества</h2></div></div>
+      <div className="feature-grid">
+        <Feature icon={<Clock3/>} title="Экономим ваше время" text="Понятный выбор поставщика и пакета — без лишних шагов."/>
+        <Feature icon={<ShieldCheck/>} title="Прозрачные условия" text="Показываем объём и стоимость до оформления. Скрытых доплат в каталоге нет."/>
+        <Feature icon={<Zap/>} title="Удобный способ оплаты" text="Способ перевода согласовывается с владельцем перед оплатой заказа."/>
+        <Feature icon={<ShoppingBag/>} title="Широкий ассортимент" text="Сравнивайте предложения нескольких поставщиков и выбирайте подходящий объём."/>
+        <Feature icon={<Star/>} title="Отзывы покупателей" text="Читайте опубликованные отзывы. Исторические отзывы отдельно обозначены и не приписываются продавцам."/>
+        <Feature icon={<Percent/>} title="Выгодные предложения" text="Следите за разделом акций — там появятся опубликованные цены и промокоды."/>
+        <Feature icon={<BookOpen/>} title="Простые инструкции" text="В разделе помощи собраны основные шаги и пояснения по покупке."/>
+        <Feature icon={<MessageCircle/>} title="Связь с владельцем" text="Можно обратиться через Telegram, если нужен ответ или помощь."/>
+        <Feature icon={<ShieldCheck/>} title="Понятный разбор спорных ситуаций" text="Если возникнет проблема, свяжитесь с владельцем и согласуйте дальнейшие действия до оплаты."/>
+      </div>
     </section>
     <section className="section">
       <div className="section-heading"><div><span className="eyebrow">КАК ЭТО РАБОТАЕТ</span><h2>Покупка в несколько шагов</h2></div></div>
