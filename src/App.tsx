@@ -27,11 +27,13 @@ export default function App() {
   const [showCode, setShowCode] = useState(false);
   const [toast, setToast] = useState("");
   const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
+  const [dbError, setDbError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
 
   useEffect(() => {
     if (!supabase) {
       setDbStatus("missing");
+      setDbError("Не заданы VITE_SUPABASE_URL или VITE_SUPABASE_ANON_KEY в настройках сборки GitHub.");
       setCatalogLoading(false);
       return;
     }
@@ -45,8 +47,15 @@ export default function App() {
         supabase!.from("historical_reviews").select("author,review_date,package_label,body").order("source_order")
       ]);
       if (!active) return;
-      const failure = supplierRes.error || packageRes.error || priceRes.error || stockRes.error || reviewRes.error;
-      if (failure) {
+      const failedQueries = [
+        ["suppliers", supplierRes.error],
+        ["package_catalog", packageRes.error],
+        ["supplier_prices", priceRes.error],
+        ["supplier_stock", stockRes.error],
+        ["historical_reviews", reviewRes.error]
+      ].filter((entry): entry is [string, NonNullable<typeof entry[1]>] => Boolean(entry[1]));
+      if (failedQueries.length) {
+        setDbError(failedQueries.map(([table, error]) => `${table}: ${error.code || "без кода"} — ${error.message}`).join(" | "));
         setDbStatus("error");
         setCatalogLoading(false);
         return;
@@ -71,6 +80,7 @@ export default function App() {
         avatar: s.name.trim().charAt(0).toUpperCase(),
         prices: pricesBySupplier.get(s.id) ?? {}
       }));
+      setDbError("");
       setSuppliers(loadedSuppliers);
       setPackages(packageRows.map((p: any) => ({ id: p.id, gb: p.gigabytes })));
       setHistoricalReviews((reviewRes.data ?? []) as Review[]);
@@ -112,6 +122,7 @@ export default function App() {
       <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><span className="brand-mark">T2</span><span>GIGA</span></button>
       <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Нет подключения"}</span>
     </header>
+    {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span></div> : null}
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
