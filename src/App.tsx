@@ -14,6 +14,12 @@ type Supplier = {
   avatar: string; prices: Record<number, number>;
 };
 type Review = { author: string; review_date: string; package_label: string; body: string };
+
+declare global {
+  interface Window {
+    Telegram?: { WebApp?: { initData: string; ready: () => void; expand: () => void } };
+  }
+}
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 
 export default function App() {
@@ -29,6 +35,49 @@ export default function App() {
   const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
   const [dbError, setDbError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "unavailable" | "error">("checking");
+  const [authName, setAuthName] = useState("");
+  const [authError, setAuthError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function authenticateTelegram() {
+      const webApp = window.Telegram?.WebApp;
+      if (!webApp?.initData) {
+        if (active) setAuthStatus("unavailable");
+        return;
+      }
+      webApp.ready();
+      webApp.expand();
+      if (!supabase) {
+        if (active) { setAuthStatus("error"); setAuthError("Нет подключения к Supabase."); }
+        return;
+      }
+      try {
+        const { data, error } = await supabase.functions.invoke("telegram-auth", {
+          body: { initData: webApp.initData },
+        });
+        if (error) throw error;
+        if (!data?.token_hash) throw new Error(data?.error || "Сервер не вернул токен авторизации.");
+        const { error: sessionError } = await supabase.auth.verifyOtp({
+          token_hash: data.token_hash,
+          type: "magiclink",
+        });
+        if (sessionError) throw sessionError;
+        if (active) {
+          setAuthName(data.display_name || "Пользователь Telegram");
+          setAuthStatus("authenticated");
+        }
+      } catch (error) {
+        if (active) {
+          setAuthError(error instanceof Error ? error.message : "Не удалось войти через Telegram.");
+          setAuthStatus("error");
+        }
+      }
+    }
+    void authenticateTelegram();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -121,8 +170,10 @@ export default function App() {
     <header className="topbar">
       <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><span className="brand-mark">T2</span><span>GIGA</span></button>
       <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Нет подключения"}</span>
+      <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Проверка Telegram" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
     </header>
     {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span></div> : null}
+    {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{authError}</span></div> : null}
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
