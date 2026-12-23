@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./lib/supabase";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Copy, Send, Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle,
@@ -16,6 +17,19 @@ export default function App() {
   const [selectedPackage, setSelectedPackage] = useState<number | null>(null);
   const [showCode, setShowCode] = useState(false);
   const [toast, setToast] = useState("");
+  const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
+
+  useEffect(() => {
+    if (!supabase) {
+      setDbStatus("missing");
+      return;
+    }
+    let active = true;
+    supabase.from("supplier_stock").select("supplier_id").limit(1).then(({ error }) => {
+      if (active) setDbStatus(error ? "error" : "connected");
+    });
+    return () => { active = false; };
+  }, []);
 
   const notify = (message: string) => {
     setToast(message);
@@ -47,7 +61,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><span className="brand-mark">T2</span><span>GIGA</span></button>
-      <span className="online-pill"><i /> Сервис</span>
+      <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Демо режим"}</span>
     </header>
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
