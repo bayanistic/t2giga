@@ -52,7 +52,7 @@ export default function App() {
         return;
       }
       const packageRows = packageRes.data ?? [];
-      const packageById = new Map<string, number>(packageRows.map((p: any) => [p.id, p.gigabytes]));
+      const packageById = new Map<string, number>(packageRows.map((p: any) => [p.id, p.gigabytes] as [string, number]));
       const pricesBySupplier = new Map<string, Record<number, number>>();
       for (const price of priceRes.data ?? []) {
         const gb = packageById.get(price.package_id);
@@ -62,7 +62,7 @@ export default function App() {
           pricesBySupplier.set(price.supplier_id, prices);
         }
       }
-      const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb]));
+      const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb] as [string, number]));
       const loadedSuppliers: Supplier[] = (supplierRes.data ?? []).map((s: any) => ({
         id: s.id,
         name: s.name,
@@ -87,7 +87,7 @@ export default function App() {
     window.setTimeout(() => setToast(""), 2200);
   };
   const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); };
-  const buySupplier = (supplier: Supplier) => { setChosen(supplier); setPage("buy"); setTab("shop"); };
+  const buySupplier = (supplier: Supplier) => { setChosen(supplier); setSelectedPackage(null); setPage("buy"); setTab("shop"); };
   const copyText = async (value: string) => {
     try { await navigator.clipboard.writeText(value); notify("Скопировано"); }
     catch { notify("Не удалось скопировать"); }
