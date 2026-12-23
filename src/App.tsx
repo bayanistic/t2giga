@@ -55,7 +55,7 @@ export default function App() {
         ["historical_reviews", reviewRes.error]
       ].filter((entry): entry is [string, NonNullable<typeof entry[1]>] => Boolean(entry[1]));
       if (failedQueries.length) {
-        setDbError(failedQueries.map(([table, error]) => `${table}: ${error.code || "без кода"} — ${error.message}`).join(" | "));
+        setDbError(failedQueries.map(([table, error]) => `${table}: ${typeof error === "string" ? error : `${error.code || "без кода"} — ${error.message}`}`).join(" | "));
         setDbStatus("error");
         setCatalogLoading(false);
         return;
