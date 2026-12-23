@@ -43,5 +43,5 @@ select s.id, 30, 0, now()
 from public.suppliers s
 where lower(s.name) in (lower('Никита'), lower('Вениамин'), lower('Роман'), lower('Елена'))
 on conflict (supplier_id) do update
-set total_gb = greatest(public.supplier_inventory.reserved_gb, excluded.total_gb),
+set total_gb = greatest(supplier_inventory.reserved_gb, excluded.total_gb),
     updated_at = now();
