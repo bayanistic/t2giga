@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
-  Copy, Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle,
+  Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle,
   History, Ticket, Bell, FileText, CircleHelp
 } from "lucide-react";
 
@@ -31,7 +31,6 @@ export default function App() {
   const [historicalReviews, setHistoricalReviews] = useState<Review[]>([]);
   const [chosen, setChosen] = useState<Supplier | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<number | null>(null);
-  const [showCode, setShowCode] = useState(false);
   const [toast, setToast] = useState("");
   const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
   const [dbError, setDbError] = useState("");
@@ -192,10 +191,6 @@ export default function App() {
       setOrderNotice(`Заказ не создан: ${message}`);
     } finally { setOrderBusy(false); }
   };
-  const copyText = async (value: string) => {
-    try { await navigator.clipboard.writeText(value); notify("Скопировано"); }
-    catch { notify("Не удалось скопировать"); }
-  };
   const content = useMemo(() => {
     if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} onBuy={() => buySupplier(chosen)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
@@ -210,7 +205,7 @@ export default function App() {
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} loading={catalogLoading} onBuy={buySupplier} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
-    if (tab === "actions") return <ActionsPage showCode={showCode} setShowCode={setShowCode} onCopy={() => copyText("GIGA5")} />;
+    if (tab === "actions") return <ActionsPage />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, showCode, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
@@ -306,8 +301,8 @@ function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:
   const [promoCode,setPromoCode] = useState("");
   return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label><p className="hint">Скидка и срок действия проверяются сервером при создании заказа. Итоговая сумма будет показана после оформления.</p><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
 }
-function ActionsPage({showCode,setShowCode,onCopy}:{showCode:boolean;setShowCode:(v:boolean)=>void;onCopy:()=>void}) {
-  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Актуальные предложения T2 Giga и поставщиков."/><div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Новые предложения появятся здесь.</span></div><div className="promo-card"><span className="eyebrow">ДЕМОНСТРАЦИОННЫЙ ПРИМЕР</span><h2>Промокоды</h2><p>Это не действующее предложение и не даёт скидку при покупке.</p>{showCode&&<code>GIGA5</code>}<button className="button button-outline full" onClick={()=>showCode?onCopy():setShowCode(true)}>{showCode?<><Copy size={16}/> Скопировать пример</>:"Показать пример"}</button></div></>;
+function ActionsPage() {
+  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Актуальные предложения T2 Giga и поставщиков."/><div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div></>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
   const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Мои заказы",d:"История ваших покупок",i:<ShoppingBag/>,p:"orders" as Page},{t:"Мои промокоды",d:"Персональные предложения",i:<Ticket/>,p:"promos" as Page},{t:"Уведомления",d:"События и изменения заказов",i:<Bell/>,p:"orders" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
