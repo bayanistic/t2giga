@@ -285,6 +285,22 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [loading,setLoading] = useState(false);
   const [saving,setSaving] = useState(false);
   const [message,setMessage] = useState("");
+  const [orders,setOrders] = useState<any[]>([]);
+  const [ordersLoading,setOrdersLoading] = useState(true);
+  const [ordersError,setOrdersError] = useState("");
+  const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
+  const [updatingOrder,setUpdatingOrder] = useState("");
+  const loadOrders = async()=>{
+    if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
+    setOrdersLoading(true);setOrdersError("");
+    const {data,error}=await supabase.from("orders")
+      .select("id,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
+      .order("created_at",{ascending:false}).limit(100);
+    if(error){setOrdersError("Не удалось загрузить заказы: "+error.message);setOrders([]);}
+    else {setOrders(data??[]);setOrderTargets({});}
+    setOrdersLoading(false);
+  };
+  useEffect(()=>{void loadOrders();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -312,7 +328,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     for(const p of packages){
       const raw=prices[p.gb]?.trim() ?? "";
       const value=Number(raw.replace(",","."));
-      if(!raw||!Number.isFinite(value)||value<0||!Number.isInteger(Math.round(value*100))){setMessage("Проверьте цену для пакета "+p.gb+" ГБ.");return;}
+      if(!raw||!Number.isFinite(value)||value<0){setMessage("Проверьте цену для пакета "+p.gb+" ГБ.");return;}
       priceRows.push({supplier_id:selected.id,package_id:p.id,price_kopecks:Math.round(value*100),is_active:true,updated_at:new Date().toISOString()});
     }
     setSaving(true);setMessage("");
@@ -328,7 +344,29 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }catch(error){setMessage("Ошибка сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
     finally{setSaving(false);}
   };
-  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами и остатками. Все записи проходят проверку RLS в Supabase."/>
+  const allowedNext:Record<string,string[]> = {
+    reserved:["awaiting_payment","cancelled","expired"],
+    awaiting_payment:["paid","cancelled","expired"],
+    paid:["transferring"],
+    transferring:["completed"]
+  };
+  const statusLabels:Record<string,string> = {
+    reserved:"Резерв",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
+    transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
+    expired:"Истёк",refunded:"Возвращён"
+  };
+  const updateOrder = async(orderId:string)=>{
+    const target=orderTargets[orderId];
+    if(!target||!supabase||updatingOrder)return;
+    setUpdatingOrder(orderId);setOrdersError("");
+    const {error}=await supabase.rpc("owner_update_order_status",{
+      p_order_id:orderId,p_new_status:target
+    });
+    if(error)setOrdersError("Статус заказа не изменён: "+error.message);
+    else await loadOrders();
+    setUpdatingOrder("");
+  };
+  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами, остатками и заказами."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
     <div className="help-block admin-editor">
       <h2>Редактирование поставщика</h2>
@@ -342,7 +380,28 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {message&&<p className="admin-message" role="status">{message}</p>}
       <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
     </div>
-    <div className="help-block"><h2>Заказы и платежи</h2><p>Создание заказов и подтверждение оплаты пока не включены. Никакие тестовые заказы или платежи не создаются.</p></div>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Переходы статусов проверяются и применяются на сервере.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
+      {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
+      {ordersLoading?<p className="hint">Загружаем заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:
+        <div className="admin-order-list">{orders.map(order=>{
+          const next=allowedNext[order.status]??[];
+          const supplier=suppliers.find(s=>s.id===order.supplier_id);
+          const pack=packages.find(p=>p.id===order.package_id);
+          return <article className="admin-order" key={order.id}>
+            <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</b><span>{statusLabels[order.status]??order.status}</span></div>
+            <div className="admin-order-meta"><span>{money(order.amount_kopecks/100)}</span><span>{new Date(order.created_at).toLocaleString("ru-RU")}</span></div>
+            <p className="hint">Заказ: {order.id.slice(0,8)} · Клиент: {order.customer_id.slice(0,8)} · Пакет: {pack?.gb??order.gigabytes} ГБ</p>
+            {next.length>0&&<div className="admin-order-actions">
+              <select className="admin-input" value={orderTargets[order.id]??""} onChange={e=>setOrderTargets(old=>({...old,[order.id]:e.target.value}))}>
+                <option value="">Выберите новый статус</option>
+                {next.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}
+              </select>
+              <button className="button button-primary small" disabled={!orderTargets[order.id]||updatingOrder===order.id} onClick={()=>void updateOrder(order.id)}>{updatingOrder===order.id?"Сохраняем…":"Применить"}</button>
+            </div>}
+          </article>;
+        })}</div>}
+    </div>
   </>;
 }
 function HelpPage() {
