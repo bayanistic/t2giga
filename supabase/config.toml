@@ -1,0 +1,5 @@
+# Supabase Edge Function settings.
+# Telegram calls this endpoint directly without a Supabase JWT; requests are
+# authenticated by the Telegram webhook secret-token header in the function.
+[functions.telegram-webhook]
+verify_jwt = false
