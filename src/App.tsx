@@ -331,6 +331,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [orderSearch,setOrderSearch] = useState("");
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
+  const [adminReviews,setAdminReviews] = useState<any[]>([]);
+  const [reviewsLoading,setReviewsLoading] = useState(true);
+  const [reviewsError,setReviewsError] = useState("");
+  const loadReviews = async()=>{
+    if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
+    setReviewsLoading(true);setReviewsError("");
+    const {data,error}=await supabase.from("reviews").select("id,supplier_id,rating,body,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+    if(error){setReviewsError("Не удалось загрузить отзывы: "+error.message);setAdminReviews([]);}
+    else setAdminReviews(data??[]);
+    setReviewsLoading(false);
+  };
+  const setReviewPublished = async(reviewId:string,published:boolean)=>{
+    if(!supabase)return;
+    setReviewsError("");
+    const {error}=await supabase.from("reviews").update({is_published:published}).eq("id",reviewId);
+    if(error)setReviewsError("Не удалось изменить публикацию: "+error.message);
+    else setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
+  };
   const loadOrders = async()=>{
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
     setOrdersLoading(true);setOrdersError("");
@@ -350,7 +368,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setOrdersLoading(false);
   };
-  useEffect(()=>{void loadOrders();},[]);
+  useEffect(()=>{void loadOrders();void loadReviews();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -475,6 +493,19 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
             </div>}
           </article>;
         })}</div>}
+    </div>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Владелец может скрыть или вернуть публикацию отзыва. Удаление отзывов не выполняется.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
+      {reviewsError&&<p className="admin-message admin-error" role="alert">{reviewsError}</p>}
+      {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:<div className="admin-order-list">{adminReviews.map(review=>{
+        const supplier=suppliers.find(item=>item.id===review.supplier_id);
+        return <article className="admin-order" key={review.id}>
+          <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {"★".repeat(review.rating)}</b><span>{review.is_published?"Опубликован":"Скрыт"}</span></div>
+          <p>{review.body}</p>
+          <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
+          <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
+        </article>;
+      })}</div>}
     </div>
   </>;
 }
