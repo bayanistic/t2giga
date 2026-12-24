@@ -178,6 +178,11 @@ export default function App() {
       });
       if (error) throw error;
       const orderId = String(data);
+      // Alert the owner after the order transaction succeeds; the server verifies ownership and deduplicates by order ID.
+      const { error: ownerAlertError } = await supabase.functions.invoke("notify-owner-new-order", {
+        body: { orderId },
+      });
+      if (ownerAlertError) console.error("Owner new-order Telegram alert failed:", ownerAlertError);
       const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number,amount_kopecks,discount_kopecks").eq("id", orderId).single();
       orderKeyRef.current = null;
       if (numberError || !createdOrder) {
