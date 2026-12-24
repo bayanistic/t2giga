@@ -290,6 +290,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [ordersError,setOrdersError] = useState("");
   const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
   const [updatingOrder,setUpdatingOrder] = useState("");
+  const [orderSearch,setOrderSearch] = useState("");
+  const [orderStatusFilter,setOrderStatusFilter] = useState("all");
+  const [expandedOrder,setExpandedOrder] = useState("");
   const loadOrders = async()=>{
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
     setOrdersLoading(true);setOrdersError("");
@@ -366,6 +369,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else await loadOrders();
     setUpdatingOrder("");
   };
+  const filteredOrders=orders.filter(order=>{
+    const matchesStatus=orderStatusFilter==="all"||order.status===orderStatusFilter;
+    const supplierName=suppliers.find(s=>s.id===order.supplier_id)?.name??"";
+    const query=orderSearch.trim().toLocaleLowerCase("ru-RU");
+    const matchesSearch=!query||[order.id,order.customer_id,supplierName,String(order.gigabytes),String(order.amount_kopecks/100)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(query));
+    return matchesStatus&&matchesSearch;
+  });
   return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами, остатками и заказами."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
     <div className="help-block admin-editor">
@@ -381,17 +391,34 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
     </div>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Переходы статусов проверяются и применяются на сервере.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Найдите заказ по ID, клиенту, поставщику, объёму или сумме.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
-      {ordersLoading?<p className="hint">Загружаем заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:
-        <div className="admin-order-list">{orders.map(order=>{
+      {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
+        <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
+        <label className="admin-field">Статус<select className="admin-input" value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)}>
+          <option value="all">Все статусы</option>
+          {Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <p className="hint">Показано: {filteredOrders.length} из {orders.length}</p>
+      </div>}
+      {ordersLoading?<p className="hint">Загружаем заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:filteredOrders.length===0?<div className="empty-panel"><ShoppingBag/><b>Ничего не найдено</b><span>Измените поисковый запрос или фильтр статуса.</span></div>:
+        <div className="admin-order-list">{filteredOrders.map(order=>{
           const next=allowedNext[order.status]??[];
           const supplier=suppliers.find(s=>s.id===order.supplier_id);
           const pack=packages.find(p=>p.id===order.package_id);
+          const expanded=expandedOrder===order.id;
           return <article className="admin-order" key={order.id}>
             <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</b><span>{statusLabels[order.status]??order.status}</span></div>
             <div className="admin-order-meta"><span>{money(order.amount_kopecks/100)}</span><span>{new Date(order.created_at).toLocaleString("ru-RU")}</span></div>
             <p className="hint">Заказ: {order.id.slice(0,8)} · Клиент: {order.customer_id.slice(0,8)} · Пакет: {pack?.gb??order.gigabytes} ГБ</p>
+            <button className="button button-outline small admin-detail-toggle" onClick={()=>setExpandedOrder(expanded? "":order.id)}>{expanded?"Скрыть подробности":"Подробности заказа"}</button>
+            {expanded&&<div className="admin-order-details">
+              <div><span>ID заказа</span><code>{order.id}</code></div>
+              <div><span>ID клиента</span><code>{order.customer_id}</code></div>
+              <div><span>ID поставщика</span><code>{order.supplier_id}</code></div>
+              <div><span>ID пакета</span><code>{order.package_id}</code></div>
+              <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
+            </div>}
             {next.length>0&&<div className="admin-order-actions">
               <select className="admin-input" value={orderTargets[order.id]??""} onChange={e=>setOrderTargets(old=>({...old,[order.id]:e.target.value}))}>
                 <option value="">Выберите новый статус</option>
