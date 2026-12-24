@@ -144,3 +144,7 @@ $$;
 
 revoke all on function public.owner_update_order_status(uuid, public.order_status) from public, anon;
 grant execute on function public.owner_update_order_status(uuid, public.order_status) to authenticated;
+
+-- Edge Functions use the service_role client for Telegram webhook updates and delivery tracking.
+grant select, insert, update, delete on public.notifications to service_role;
+grant select, update on public.profiles to service_role;
