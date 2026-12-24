@@ -33,6 +33,19 @@ Deno.serve(async (req) => {
     if (profileError || profile?.role !== "owner") return json({ error: "Доступ только владельцу." }, 403);
 
     const webhookUrl = `${url}/functions/v1/telegram-webhook`;
+    const body = await req.json().catch(() => ({}));
+    if (body?.action === "status") {
+      const statusResponse = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
+      const statusResult = await statusResponse.json();
+      if (!statusResponse.ok || !statusResult.ok) throw new Error(statusResult.description || "Telegram getWebhookInfo failed");
+      const connected = statusResult.result?.url === webhookUrl;
+      return json({
+        ok: true,
+        connected,
+        message: connected ? "Webhook Telegram подключён." : "Webhook Telegram не подключён.",
+        lastError: statusResult.result?.last_error_message ?? null,
+      });
+    }
     const response = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
