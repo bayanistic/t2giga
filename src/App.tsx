@@ -199,7 +199,7 @@ export default function App() {
     if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} onBuy={() => buySupplier(chosen)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
     if (page === "help") return <HelpPage />;
-    if (page === "reviews") return <ReviewsPage reviews={historicalReviews} />;
+    if (page === "reviews") return <ReviewsPage reviews={historicalReviews} suppliers={suppliers} />;
     if (page === "log") return <LogPage />;
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
     if (page === "promos") return <EmptyPage title="Мои промокоды" text="Здесь будут отображаться доступные вам промокоды." />;
@@ -483,6 +483,10 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey] = useState(0);
+  const [reviewRatings,setReviewRatings] = useState<Record<string,number>>({});
+  const [reviewBodies,setReviewBodies] = useState<Record<string,string>>({});
+  const [savingReview,setSavingReview] = useState("");
+  const [reviewMessage,setReviewMessage] = useState<Record<string,string>>({});
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -496,7 +500,17 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
       if(!active)return;
       if(ordersError){setError("Не удалось загрузить заказы: "+ordersError.message);setOrders([]);}
-      else setOrders(data??[]);
+      else {
+        const rows=data??[];
+        const completedIds=rows.filter((order:any)=>order.status==="completed").map((order:any)=>order.id);
+        let reviewedIds:string[]=[];
+        if(completedIds.length){
+          const {data:reviewRows,error:reviewError}=await supabase.from("reviews").select("order_id").in("order_id",completedIds);
+          if(reviewError)setError("Не удалось проверить оставленные отзывы: "+reviewError.message);
+          else reviewedIds=(reviewRows??[]).map((review:any)=>review.order_id);
+        }
+        if(active)setOrders(rows.map((order:any)=>({...order,reviewed:reviewedIds.includes(order.id)})));
+      }
       setLoading(false);
     }
     void load();
@@ -506,6 +520,22 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     reserved:"Резерв создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
     transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
     expired:"Резерв истёк",refunded:"Возвращён"
+  };
+  const submitReview = async(order:any)=>{
+    if(!supabase||savingReview)return;
+    const rating=reviewRatings[order.id]??5;
+    const body=(reviewBodies[order.id]??"").trim();
+    if(!body){setReviewMessage(old=>({...old,[order.id]:"Напишите несколько слов о покупке."}));return;}
+    setSavingReview(order.id);setReviewMessage(old=>({...old,[order.id]:""}));
+    const {data:userData,error:userError}=await supabase.auth.getUser();
+    if(userError||!userData.user){setReviewMessage(old=>({...old,[order.id]:"Не удалось определить аккаунт. Повторите вход через Telegram."}));setSavingReview("");return;}
+    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,is_published:true});
+    if(error)setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+error.message}));
+    else {
+      setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
+      setReviewMessage(old=>({...old,[order.id]:"Спасибо! Отзыв опубликован."}));
+    }
+    setSavingReview("");
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Мои заказы" description="История заказов, текущие статусы и информация о резерве."/>
     <div className="help-block admin-editor">
@@ -527,7 +557,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             {order.status==="reserved"&&<p className="hint">Заказ создан. Дождитесь согласования оплаты с владельцем.</p>}
             {order.status==="paid"&&<p className="hint">Оплата отмечена владельцем. Ожидайте передачи гигабайтов.</p>}
             {order.status==="transferring"&&<p className="hint">Передача гигабайтов выполняется. Следите за обновлением статуса.</p>}
-            {order.status==="completed"&&<p className="hint">Заказ завершён. Спасибо за покупку!</p>}
+            {order.status==="completed"&&<><p className="hint">Заказ завершён. Спасибо за покупку!</p>{order.reviewed?<p className="admin-message">Вы уже оставили отзыв по этому заказу.</p>:<div className="review-form"><h3>Оцените покупку</h3><label className="admin-field">Оценка<select className="admin-input" value={reviewRatings[order.id]??5} onChange={e=>setReviewRatings(old=>({...old,[order.id]:Number(e.target.value)}))}><option value={5}>5 — Отлично</option><option value={4}>4 — Хорошо</option><option value={3}>3 — Нормально</option><option value={2}>2 — Плохо</option><option value={1}>1 — Очень плохо</option></select></label><label className="admin-field">Ваш отзыв<textarea className="admin-input" rows={3} maxLength={2000} value={reviewBodies[order.id]??""} onChange={e=>setReviewBodies(old=>({...old,[order.id]:e.target.value}))} placeholder="Расскажите о покупке"/></label><button className="button button-primary small" disabled={savingReview===order.id} onClick={()=>void submitReview(order)}>{savingReview===order.id?"Отправляем…":"Опубликовать отзыв"}</button>{reviewMessage[order.id]&&<p className="hint">{reviewMessage[order.id]}</p>}</div>}</>}
             {(order.status==="cancelled"||order.status==="expired"||order.status==="refunded")&&<p className="hint">По этому заказу новые действия не требуются. Если нужна помощь, обратитесь к владельцу через Telegram.</p>}
           </article>;
         })}</div>}
@@ -538,8 +568,26 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
 function HelpPage() {
   return <><SectionTitle eyebrow="ПОДДЕРЖКА" title="Помощь" description="Как выбрать поставщика и оформить покупку."/><div className="help-block"><h2>Как приобрести ГБ</h2><ol><li>Откройте раздел «Поставщики» и выберите подходящего продавца.</li><li>Выберите пакет гигабайтов и проверьте стоимость.</li><li>До включения серверной авторизации реальные заказы недоступны.</li></ol></div><div className="help-block"><h2>Условия услуги</h2><p>Перед покупкой убедитесь, что ваш тариф поддерживает получение гигабайтов через услугу «Делитесь гигабайтами». Условия услуги уточняйте в официальных материалах T2.</p></div></>;
 }
-function ReviewsPage({reviews}:{reviews:Review[]}) {
-  return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы исходного проекта. Они не привязаны к поставщикам."/><div className="review-list">{reviews.map((r,i)=><article className="review" key={i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label}</span></div><p>{r.body}</p></article>)}</div></>;
+function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}) {
+  const [published,setPublished] = useState<any[]>([]);
+  const [loading,setLoading] = useState(true);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase){setLoading(false);return;}
+      const {data,error}=await supabase.from("reviews").select("id,supplier_id,rating,body,created_at").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      if(active){setPublished(error?[]:data??[]);setLoading(false);}
+    }
+    void load();
+    return ()=>{active=false;};
+  },[]);
+  return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы публикуются по завершённым заказам."/>
+    <div className="review-list">{published.map(review=>{
+      const supplier=suppliers.find(item=>item.id===review.supplier_id);
+      return <article className="review" key={review.id}><div className="review-top"><b>{supplier?.name??"Поставщик"}</b><span>{"★".repeat(review.rating)} · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
+    })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
+    {reviews.map((r,i)=><article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label}</span></div><p>{r.body}</p></article>)}</div>
+  </>;
 }
 function LogPage() {return <><SectionTitle eyebrow="ПРОЗРАЧНОСТЬ" title="Журнал продаж" description="Публичные записи будут появляться после фактической передачи гигабайтов."/><div className="empty-panel"><History/><b>Пока нет новых событий</b><span>Исторические объёмы не превращаются в фиктивные записи журнала.</span></div></>}
 function EmptyPage({title,text}:{title:string;text:string}) {return <><SectionTitle eyebrow="ЛИЧНЫЙ РАЗДЕЛ" title={title} description={text}/><div className="empty-panel"><ShieldCheck/><b>Требуется вход через Telegram</b><span>Подключение авторизации будет выполнено на следующем этапе.</span></div></>}
