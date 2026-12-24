@@ -113,8 +113,15 @@ Deno.serve(async (req) => {
     }).eq("order_id", orderId);
     return json({ ok: true, delivery: "sent" });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Notification error";
-    console.error("notify-owner-new-order:", message);
-    return json({ error: message }, 500);
+    const details = error && typeof error === "object"
+      ? {
+          message: "message" in error ? String(error.message) : null,
+          code: "code" in error ? String(error.code) : null,
+          details: "details" in error ? String(error.details) : null,
+          hint: "hint" in error ? String(error.hint) : null,
+        }
+      : { message: String(error) };
+    console.error("notify-owner-new-order details:", JSON.stringify(details));
+    return json({ error: details.message ?? "Notification error", details }, 500);
   }
 });
