@@ -466,7 +466,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
     setCustomersLoading(true);setCustomersError("");
-    const {data,error}=await supabase.from("profiles").select("id,telegram_id,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
+    const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
     if(error){setCustomersError("Не удалось загрузить покупателей: "+error.message);setCustomers([]);}
     else setCustomers(data??[]);
     setCustomersLoading(false);
@@ -539,7 +539,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   };
   const filteredCustomers=customers.filter(customer=>{
     const q=customerSearch.trim().toLocaleLowerCase("ru-RU");
-    return !q || [customer.display_name??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
+    return !q || [customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
   });
   const filteredOrders=orders.filter(order=>{
     const matchesStatus=orderStatusFilter==="all"||order.status===orderStatusFilter;
@@ -565,9 +565,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <summary><span><b>Покупатели</b><small>Пользователи, вошедшие через Telegram</small></span><span className="admin-section-count">{customers.length}</span></summary>
       <div className="help-block admin-editor">
         <div className="admin-orders-heading"><div><h2>Покупатели</h2><p className="hint">Профили создаются автоматически при первом успешном входе через Telegram.</p></div><button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Обновить</button></div>
-        <label className="admin-field">Поиск по имени, Telegram ID или номеру клиента<input className="admin-input" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Имя или Telegram ID"/></label>
+        <label className="admin-field">Поиск по имени, @username, Telegram ID или номеру клиента<input className="admin-input" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Имя, @username или Telegram ID"/></label>
         {customersError&&<p className="admin-message admin-error" role="alert">{customersError}</p>}
-        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">Telegram ID: {customer.telegram_id} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
+        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
       </div>
     </details>
     <details className="admin-section"><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
