@@ -607,6 +607,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setUpdatingOrder("");
   };
+  // Query Telegram's registered webhook instead of assuming that setup succeeded.
   const checkTelegramWebhook=async()=>{
     if(!supabase)return;
     setBotWebhookStatus("checking");
