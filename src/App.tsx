@@ -378,6 +378,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
   const [adminReviews,setAdminReviews] = useState<any[]>([]);
+  const [customers,setCustomers] = useState<any[]>([]);
+  const [customersLoading,setCustomersLoading] = useState(true);
+  const [customersError,setCustomersError] = useState("");
+  const [customerSearch,setCustomerSearch] = useState("");
   const [promos,setPromos] = useState<any[]>([]);
   const [promoLoading,setPromoLoading] = useState(false);
   const [promoSaving,setPromoSaving] = useState(false);
@@ -411,7 +415,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const ends=promoEnds?new Date(promoEnds).toISOString():null;
     if(starts&&ends&&new Date(ends)<=new Date(starts)){setPromoError("Дата окончания должна быть позже даты начала.");return;}
     const telegramId=promoTelegramId.trim();
-    if(promoType==="personal"&&!/^\d{5,20}$/.test(telegramId)){setPromoError("Для персонального промокода укажите числовой Telegram ID.");return;}
+    if(promoType==="personal"&&!/^\d{5,20}$/.test(telegramId)){setPromoError("Для персонального промокода выберите покупателя из списка.");return;}
     setPromoSaving(true);setPromoError("");
     const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true,promo_type:promoType,assigned_telegram_id:promoType==="personal"?telegramId:null});
     if(error)setPromoError("Не удалось создать промокод: "+error.message);
@@ -459,7 +463,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setOrdersLoading(false);
   };
-  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();},[]);
+  const loadCustomers = async()=>{
+    if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
+    setCustomersLoading(true);setCustomersError("");
+    const {data,error}=await supabase.from("profiles").select("id,telegram_id,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
+    if(error){setCustomersError("Не удалось загрузить покупателей: "+error.message);setCustomers([]);}
+    else setCustomers(data??[]);
+    setCustomersLoading(false);
+  };
+  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();void loadCustomers();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -525,6 +537,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else await loadOrders();
     setUpdatingOrder("");
   };
+  const filteredCustomers=customers.filter(customer=>{
+    const q=customerSearch.trim().toLocaleLowerCase("ru-RU");
+    return !q || [customer.display_name??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
+  });
   const filteredOrders=orders.filter(order=>{
     const matchesStatus=orderStatusFilter==="all"||order.status===orderStatusFilter;
     const supplierName=suppliers.find(s=>s.id===order.supplier_id)?.name??"";
@@ -532,8 +548,29 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const matchesSearch=!query||[publicId("ORD",order.public_number),order.id,publicId("USR",customerNumbers[order.customer_id]??0),order.customer_id,supplierName,publicId("SUP",suppliers.find(s=>s.id===order.supplier_id)?.publicNumber??0,4),publicId("PKG",packages.find(p=>p.id===order.package_id)?.publicNumber??0,4),String(order.gigabytes),String(order.amount_kopecks/100)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(query));
     return matchesStatus&&matchesSearch;
   });
-  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами, остатками и заказами."/>
+  return <><style>{`
+    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
+    .admin-section>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px;cursor:pointer;min-height:64px}
+    .admin-section>summary::-webkit-details-marker{display:none}
+    .admin-section>summary:after{content:"＋";font-size:20px;opacity:.8}
+    .admin-section[open]>summary:after{content:"－"}
+    .admin-section>summary span:first-child{display:flex;flex-direction:column;gap:4px}
+    .admin-section>summary b{font-size:16px}
+    .admin-section>summary small{font-size:12px;opacity:.7}
+    .admin-section-count{font-size:13px;opacity:.75}
+    .admin-section>.admin-editor{margin:0;border:0;border-top:1px solid var(--border,#26352d);border-radius:0}
+  `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление T2 Giga в отдельных раскрывающихся разделах."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
+    <details className="admin-section">
+      <summary><span><b>Покупатели</b><small>Пользователи, вошедшие через Telegram</small></span><span className="admin-section-count">{customers.length}</span></summary>
+      <div className="help-block admin-editor">
+        <div className="admin-orders-heading"><div><h2>Покупатели</h2><p className="hint">Профили создаются автоматически при первом успешном входе через Telegram.</p></div><button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Обновить</button></div>
+        <label className="admin-field">Поиск по имени, Telegram ID или номеру клиента<input className="admin-input" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Имя или Telegram ID"/></label>
+        {customersError&&<p className="admin-message admin-error" role="alert">{customersError}</p>}
+        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">Telegram ID: {customer.telegram_id} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
+      </div>
+    </details>
+    <details className="admin-section"><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
     <div className="help-block admin-editor">
       <h2>Редактирование поставщика</h2>
       <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -546,13 +583,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {message&&<p className="admin-message" role="status">{message}</p>}
       <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
     </div>
+     </details>
+   <details className="admin-section"><summary><span><b>Промокоды</b><small>Создание, назначение и отключение скидок</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Промокоды</h2><p className="hint">Создание кодов со скидкой, сроком действия и общим лимитом применений.</p></div><button className="button button-outline small" onClick={()=>void loadPromos()} disabled={promoLoading}>Обновить</button></div>
       <div className="admin-form-grid">
         <label className="admin-field">Код<input className="admin-input" value={promoCodeInput} onChange={e=>setPromoCodeInput(e.target.value.toUpperCase())} maxLength={40} placeholder="T2WELCOME"/></label>
         <label className="admin-field">Скидка, %<input className="admin-input" type="number" min="0.01" max="100" step="0.01" value={promoDiscount} onChange={e=>setPromoDiscount(e.target.value)}/></label>
         <label className="admin-field">Тип промокода<select className="admin-input" value={promoType} onChange={e=>setPromoType(e.target.value as "public"|"private"|"personal")}><option value="public">Публичный — раздел «Акции»</option><option value="private">Приватный общий — только по передаче кода</option><option value="personal">Персональный — конкретный Telegram ID</option></select></label>
-        {promoType==="personal"&&<label className="admin-field">Telegram ID получателя<input className="admin-input" inputMode="numeric" value={promoTelegramId} onChange={e=>setPromoTelegramId(e.target.value.replace(/\D/g,""))} placeholder="Например, 123456789"/></label>}
+        {promoType==="personal"&&<label className="admin-field">Покупатель<select className="admin-input" value={promoTelegramId} onChange={e=>setPromoTelegramId(e.target.value)}><option value="">Выберите покупателя</option>{customers.map(customer=><option key={customer.id} value={String(customer.telegram_id)}>{customer.display_name||"Без имени"} · {publicId("USR",customer.public_number??0)} · TG {customer.telegram_id}</option>)}</select><small className="hint">Покупатели появляются автоматически после первого входа через Telegram.</small></label>}
         <label className="admin-field">Лимит применений<input className="admin-input" type="number" min="1" step="1" value={promoMaxUses} onChange={e=>setPromoMaxUses(e.target.value)} placeholder="Без лимита"/></label>
         <label className="admin-field">Начало действия<input className="admin-input" type="datetime-local" value={promoStarts} onChange={e=>setPromoStarts(e.target.value)}/></label>
         <label className="admin-field">Окончание действия<input className="admin-input" type="datetime-local" value={promoEnds} onChange={e=>setPromoEnds(e.target.value)}/></label>
@@ -566,6 +605,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="button button-outline small" onClick={()=>void togglePromo(promo)}>{promo.is_active?"Отключить":"Включить"}</button>
       </article>)}</div>}
     </div>
+     </details>
+   <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Найдите заказ по ID, клиенту, поставщику, объёму или сумме.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
@@ -605,6 +646,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           </article>;
         })}</div>}
     </div>
+     </details>
+   <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Владелец может скрыть или вернуть публикацию отзыва. Удаление отзывов не выполняется.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
       {reviewsError&&<p className="admin-message admin-error" role="alert">{reviewsError}</p>}
@@ -618,6 +661,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         </article>;
       })}</div>}
     </div>
+    </details>
   </>;
 }
 function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticated:boolean}) {
