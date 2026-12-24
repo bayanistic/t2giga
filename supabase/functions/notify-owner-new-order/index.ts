@@ -1,0 +1,120 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+async function sendTelegram(token: string, chatId: number, message: string) {
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: message }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  const authorization = req.headers.get("Authorization");
+  if (!authorization) return json({ error: "Требуется авторизация." }, 401);
+
+  try {
+    const userClient = createClient(url, anonKey, {
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
+
+    const body = await req.json();
+    const orderId = body?.orderId;
+    if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) {
+      return json({ error: "Некорректный заказ." }, 400);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data: order, error: orderError } = await admin.from("orders")
+      .select("id,customer_id,supplier_id,gigabytes,public_number,amount_kopecks,original_amount_kopecks,discount_kopecks,promo_code_id,status")
+      .eq("id", orderId).maybeSingle();
+    if (orderError) throw orderError;
+    if (!order || order.customer_id !== userData.user.id) {
+      return json({ error: "Заказ не найден или не принадлежит пользователю." }, 404);
+    }
+
+    // Claim a unique alert row. Duplicate invocations never send a second message.
+    const { data: inserted, error: insertError } = await admin.from("owner_order_alerts")
+      .insert({ order_id: orderId, telegram_delivery_status: "pending" })
+      .select("id").maybeSingle();
+    if (insertError) {
+      if (insertError.code === "23505") return json({ ok: true, delivery: "already_processed" });
+      throw insertError;
+    }
+    if (!inserted) return json({ ok: true, delivery: "already_processed" });
+
+    const [{ data: owner, error: ownerError }, { data: buyer, error: buyerError }, { data: supplier, error: supplierError }] =
+      await Promise.all([
+        admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
+        admin.from("profiles").select("display_name,telegram_username,telegram_id").eq("id", order.customer_id).single(),
+        admin.from("suppliers").select("name").eq("id", order.supplier_id).single(),
+      ]);
+    if (ownerError) throw ownerError;
+    if (buyerError) throw buyerError;
+    if (supplierError) throw supplierError;
+
+    if (!owner?.telegram_chat_id) {
+      await admin.from("owner_order_alerts").update({
+        telegram_delivery_status: "not_linked",
+        telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
+      }).eq("order_id", orderId);
+      return json({ ok: true, delivery: "not_linked" });
+    }
+    if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
+
+    let promoCode = "";
+    if (order.promo_code_id) {
+      const { data: promo, error: promoError } = await admin.from("promo_codes")
+        .select("code").eq("id", order.promo_code_id).maybeSingle();
+      if (promoError) throw promoError;
+      promoCode = promo?.code ?? "";
+    }
+    const buyerName = buyer.display_name || (buyer.telegram_id ? `Telegram ${buyer.telegram_id}` : "Покупатель");
+    const username = buyer.telegram_username ? `@ ${buyer.telegram_username.replace(/^@/, "")}`.replace("@ ", "@") : "не указан";
+    const original = Number(order.original_amount_kopecks ?? order.amount_kopecks);
+    const discount = Number(order.discount_kopecks ?? 0);
+    const lines = [
+      "🛒 Новый заказ T2 Giga",
+      `Заказ: ORD-${String(order.public_number).padStart(6, "0")}`,
+      `Покупатель: ${buyerName}`,
+      `Telegram: ${username}`,
+      `Поставщик: ${supplier.name}`,
+      `Объём: ${order.gigabytes} ГБ`,
+      `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
+      promoCode ? `Промокод: ${promoCode}` : "Промокод: нет",
+      discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽ (до скидки ${(original / 100).toLocaleString("ru-RU")} ₽)` : "",
+      "Статус: Зарезервирован",
+    ].filter(Boolean);
+
+    await sendTelegram(botToken, Number(owner.telegram_chat_id), lines.join("\n"));
+    await admin.from("owner_order_alerts").update({
+      telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
+    }).eq("order_id", orderId);
+    return json({ ok: true, delivery: "sent" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Notification error";
+    console.error("notify-owner-new-order:", message);
+    return json({ error: message }, 500);
+  }
+});
