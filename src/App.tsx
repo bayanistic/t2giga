@@ -103,7 +103,7 @@ export default function App() {
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
-        supabase!.from("historical_reviews").select("author,review_date,package_label,body").order("source_order")
+        supabase!.from("historical_reviews").select("author,review_date,package_label,body").eq("is_published", true).order("source_order")
       ]);
       if (!active) return;
       const failedQueries = [
@@ -439,6 +439,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
   const [adminReviews,setAdminReviews] = useState<any[]>([]);
+  const [historicalAdminReviews,setHistoricalAdminReviews] = useState<any[]>([]);
   const [customers,setCustomers] = useState<any[]>([]);
   const [customersLoading,setCustomersLoading] = useState(true);
   const [customersError,setCustomersError] = useState("");
@@ -508,6 +509,19 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(error)setReviewsError("Не удалось изменить публикацию: "+error.message);
     else setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
   };
+  const loadHistoricalReviews = async()=>{
+    if(!supabase){setReviewsError("Нет подключения к Supabase.");return;}
+    const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published").order("source_order");
+    if(error)setReviewsError("Не удалось загрузить исторические отзывы: "+error.message);
+    else setHistoricalAdminReviews(data??[]);
+  };
+  const setHistoricalReviewPublished = async(reviewId:number,published:boolean)=>{
+    if(!supabase)return;
+    setReviewsError("");
+    const {error}=await supabase.from("historical_reviews").update({is_published:published}).eq("id",reviewId);
+    if(error)setReviewsError("Не удалось изменить публикацию исторического отзыва: "+error.message);
+    else setHistoricalAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
+  };
   const loadOrders = async()=>{
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
     setOrdersLoading(true);setOrdersError("");
@@ -535,7 +549,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else setCustomers(data??[]);
     setCustomersLoading(false);
   };
-  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
+  useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -769,6 +783,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
         </article>;
       })}</div>}
+      <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">25 исходных отзывов. Текст и даты сохраняются без изменений; доступно только скрытие и публикация.</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
+      {historicalAdminReviews.length===0?<p className="hint">Исторические отзывы не загружены.</p>:<div className="admin-order-list">{historicalAdminReviews.map(review=><article className="admin-order" key={review.id}>
+        <div className="admin-order-top"><b>{review.author} · {review.package_label}</b><span>{review.is_published?"Опубликован":"Скрыт"}</span></div>
+        <p>{review.body}</p><p className="hint">{review.review_date}</p>
+        <button className="button button-outline small" onClick={()=>void setHistoricalReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
+      </article>)}</div>}
     </div>
     </details>
   </>;
@@ -879,9 +899,9 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
   return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы публикуются по завершённым заказам."/>
     <div className="review-list">{published.map(review=>{
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
-      return <article className="review" key={review.id}><div className="review-top"><b>{supplier?.name??"Поставщик"}</b><span>{"★".repeat(review.rating)} · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
+      return <article className="review" key={review.id}><div className="review-top"><b>{supplier?.name??"Поставщик"}</b><span><span style={{color:"#eab308"}} aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span> · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
     })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
-    {reviews.map((r,i)=><article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label}</span></div><p>{r.body}</p></article>)}</div>
+    {reviews.map((r,i)=><article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label} · без оценки</span></div><p>{r.body}</p></article>)}</div>
   </>;
 }
 function LogPage() {return <><SectionTitle eyebrow="ПРОЗРАЧНОСТЬ" title="Журнал продаж" description="Публичные записи будут появляться после фактической передачи гигабайтов."/><div className="empty-panel"><History/><b>Пока нет новых событий</b><span>Исторические объёмы не превращаются в фиктивные записи журнала.</span></div></>}
