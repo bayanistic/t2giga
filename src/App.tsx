@@ -201,7 +201,7 @@ export default function App() {
     if (page === "help") return <HelpPage />;
     if (page === "reviews") return <ReviewsPage reviews={historicalReviews} />;
     if (page === "log") return <LogPage />;
-    if (page === "orders") return <EmptyPage title="Мои заказы" text="Здесь появятся ваши заказы после входа через Telegram." />;
+    if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
     if (page === "promos") return <EmptyPage title="Мои промокоды" text="Здесь будут отображаться доступные вам промокоды." />;
     if (page === "admin") return authRole === "owner"
       ? <AdminPage suppliers={suppliers} packages={packages} />
@@ -478,6 +478,63 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     </div>
   </>;
 }
+function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticated:boolean}) {
+  const [orders,setOrders] = useState<any[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [refreshKey,setRefreshKey] = useState(0);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
+      if(!authenticated){setOrders([]);setLoading(false);return;}
+      setLoading(true);setError("");
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user){if(active){setError("Не удалось определить ваш аккаунт Telegram.");setLoading(false);}return;}
+      const {data,error:ordersError}=await supabase.from("orders")
+        .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at")
+        .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
+      if(!active)return;
+      if(ordersError){setError("Не удалось загрузить заказы: "+ordersError.message);setOrders([]);}
+      else setOrders(data??[]);
+      setLoading(false);
+    }
+    void load();
+    return ()=>{active=false;};
+  },[authenticated,refreshKey]);
+  const labels:Record<string,string> = {
+    reserved:"Резерв создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
+    transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
+    expired:"Резерв истёк",refunded:"Возвращён"
+  };
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Мои заказы" description="История заказов, текущие статусы и информация о резерве."/>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>История покупок</h2><p className="hint">Здесь отображаются только заказы вашего Telegram-аккаунта.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
+      {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
+      {loading?<p className="hint">Загружаем ваши заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>После оформления заказа он появится в этом разделе.</span></div>:
+        <div className="admin-order-list">{orders.map(order=>{
+          const supplier=suppliers.find(s=>s.id===order.supplier_id);
+          const created=new Date(order.created_at);
+          const expires=new Date(created.getTime()+30*60*1000);
+          const reserveActive=order.status==="reserved"||order.status==="awaiting_payment";
+          const expired=Date.now()>=expires.getTime();
+          return <article className="admin-order" key={order.id}>
+            <div className="admin-order-top"><b>{publicId("ORD",order.public_number)}</b><span>{labels[order.status]??order.status}</span></div>
+            <div className="admin-order-meta"><span>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</span><span>{money(order.amount_kopecks/100)}</span></div>
+            <p className="hint">Создан: {created.toLocaleString("ru-RU")}</p>
+            {reserveActive&&<p className="hint">{expired?"Время первоначального резерва (30 минут) прошло.":"Резерв действует до "+expires.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+"."}</p>}
+            {order.status==="awaiting_payment"&&<div className="admin-message">Оплата ещё не подтверждена. Не переводите деньги, пока владелец не согласовал способ оплаты и не прислал актуальные реквизиты.</div>}
+            {order.status==="reserved"&&<p className="hint">Заказ создан. Дождитесь согласования оплаты с владельцем.</p>}
+            {order.status==="paid"&&<p className="hint">Оплата отмечена владельцем. Ожидайте передачи гигабайтов.</p>}
+            {order.status==="transferring"&&<p className="hint">Передача гигабайтов выполняется. Следите за обновлением статуса.</p>}
+            {order.status==="completed"&&<p className="hint">Заказ завершён. Спасибо за покупку!</p>}
+            {(order.status==="cancelled"||order.status==="expired"||order.status==="refunded")&&<p className="hint">По этому заказу новые действия не требуются. Если нужна помощь, обратитесь к владельцу через Telegram.</p>}
+          </article>;
+        })}</div>}
+    </div>
+  </>;
+}
+
 function HelpPage() {
   return <><SectionTitle eyebrow="ПОДДЕРЖКА" title="Помощь" description="Как выбрать поставщика и оформить покупку."/><div className="help-block"><h2>Как приобрести ГБ</h2><ol><li>Откройте раздел «Поставщики» и выберите подходящего продавца.</li><li>Выберите пакет гигабайтов и проверьте стоимость.</li><li>До включения серверной авторизации реальные заказы недоступны.</li></ol></div><div className="help-block"><h2>Условия услуги</h2><p>Перед покупкой убедитесь, что ваш тариф поддерживает получение гигабайтов через услугу «Делитесь гигабайтами». Условия услуги уточняйте в официальных материалах T2.</p></div></>;
 }
