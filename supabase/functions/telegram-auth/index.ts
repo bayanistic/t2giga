@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
       id: userId,
       telegram_id: telegramId,
       display_name: displayName,
+      telegram_username: tgUser.username ? tgUser.username.replace(/^@/, "") : null,
       role,
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
