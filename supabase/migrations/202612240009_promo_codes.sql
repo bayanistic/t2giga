@@ -114,3 +114,6 @@ $$;
 
 revoke all on function public.create_order_with_promo(uuid, uuid, uuid, text) from public, anon;
 grant execute on function public.create_order_with_promo(uuid, uuid, uuid, text) to authenticated;
+
+-- Owner dashboard reads promo-code usage and status; RLS restricts rows to the owner.
+grant select on public.promo_codes to authenticated;
