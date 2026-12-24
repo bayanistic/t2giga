@@ -372,8 +372,45 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   </>;
 }
 function NotificationsPage({authenticated}:{authenticated:boolean}) {
-  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Важная информация по вашему аккаунту и заказам."/>
-    {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Войдите, чтобы пользоваться личными разделами.</span></div> : <div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Сейчас отдельная лента уведомлений ещё не подключена. Актуальные статусы и сообщения по покупкам смотрите в разделе «Мои заказы».</span></div>}
+  const [items,setItems]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState("");
+  const load=async()=>{
+    if(!supabase||!authenticated){setLoading(false);return;}
+    setLoading(true);setError("");
+    const {data:userData,error:userError}=await supabase.auth.getUser();
+    if(userError||!userData.user){setError("Не удалось определить аккаунт. Повторите вход через Telegram.");setLoading(false);return;}
+    const {data,error:queryError}=await supabase.from("notifications")
+      .select("id,title,body,order_status,telegram_delivery_status,created_at,read_at")
+      .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
+    if(queryError){setError("Не удалось загрузить уведомления: "+queryError.message);setItems([]);}
+    else setItems(data??[]);
+    setLoading(false);
+  };
+  useEffect(()=>{void load();},[authenticated]);
+  const markRead=async(id:string)=>{
+    if(!supabase||busy)return;
+    setBusy(id);
+    const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id);
+    if(error)setError("Не удалось отметить уведомление: "+error.message);
+    else setItems(old=>old.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item));
+    setBusy("");
+  };
+  const unread=items.filter(item=>!item.read_at).length;
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Сообщения о статусах ваших заказов."/>
+    {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы увидеть уведомления.</span></div> :
+      <div className="help-block">
+        <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>void load()} disabled={loading}>Обновить</button></div>
+        <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2_Giga?start=link" target="_blank" rel="noreferrer">@T2_Giga</a> и нажмите «Запустить» или отправьте /start.</div>
+        {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
+        {loading?<p className="hint">Загружаем уведомления…</p>:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
+          <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
+            <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
+            <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":"ожидает отправки"}</p>
+            {!item.read_at&&<button className="button button-outline small" disabled={busy===item.id} onClick={()=>void markRead(item.id)}>{busy===item.id?"Сохраняем…":"Отметить прочитанным"}</button>}
+          </article>)}</div>}
+      </div>}
   </>;
 }
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
@@ -414,6 +451,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promoTelegramId,setPromoTelegramId] = useState("");
   const [reviewsLoading,setReviewsLoading] = useState(true);
   const [reviewsError,setReviewsError] = useState("");
+  const [botSetupBusy,setBotSetupBusy] = useState(false);
+  const [botSetupMessage,setBotSetupMessage] = useState("");
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
@@ -485,7 +524,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
     setCustomersLoading(true);setCustomersError("");
-    const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
+    const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,telegram_chat_id,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
     if(error){setCustomersError("Не удалось загрузить покупателей: "+error.message);setCustomers([]);}
     else setCustomers(data??[]);
     setCustomersLoading(false);
@@ -553,8 +592,22 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       p_order_id:orderId,p_new_status:target
     });
     if(error)setOrdersError("Статус заказа не изменён: "+error.message);
-    else await loadOrders();
+    else {
+      const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId}});
+      await loadOrders();
+      if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+deliveryError.message);
+      else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
+      else if(delivery?.delivery==="failed")setOrdersError("Статус сохранён, но Telegram не доставил сообщение. Уведомление осталось в истории сайта.");
+    }
     setUpdatingOrder("");
+  };
+  const setupTelegramBot=async()=>{
+    if(!supabase||botSetupBusy)return;
+    setBotSetupBusy(true);setBotSetupMessage("");
+    const {data,error}=await supabase.functions.invoke("telegram-webhook-setup",{body:{}});
+    if(error)setBotSetupMessage("Не удалось подключить бота: "+error.message);
+    else setBotSetupMessage(data?.message||"Webhook Telegram подключён.");
+    setBotSetupBusy(false);
   };
   const filteredCustomers=customers.filter(customer=>{
     const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
@@ -581,12 +634,20 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление T2 Giga в отдельных раскрывающихся разделах."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
     <details className="admin-section">
+      <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
+      <div className="help-block admin-editor">
+        <p className="hint">Подключите webhook один раз. Покупатели затем запускают бота командой /start, а уведомления отправляются после ручной смены статуса заказа.</p>
+        {botSetupMessage&&<p className="admin-message" role="status">{botSetupMessage}</p>}
+        <button className="button button-primary" disabled={botSetupBusy} onClick={()=>void setupTelegramBot()}>{botSetupBusy?"Подключаем…":"Подключить Telegram-бота"}</button>
+      </div>
+    </details>
+    <details className="admin-section">
       <summary><span><b>Покупатели</b><small>Пользователи, вошедшие через Telegram</small></span><span className="admin-section-count">{customers.length}</span></summary>
       <div className="help-block admin-editor">
         <div className="admin-orders-heading"><div><h2>Покупатели</h2><p className="hint">Профили создаются автоматически при первом успешном входе через Telegram.</p></div><button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Обновить</button></div>
         <label className="admin-field">Поиск по имени, @username, Telegram ID или номеру клиента<input className="admin-input" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Имя, @username или Telegram ID"/></label>
         {customersError&&<p className="admin-message admin-error" role="alert">{customersError}</p>}
-        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
+        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Бот: {customer.telegram_chat_id?"подключён":"не подключён"} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
       </div>
     </details>
     <details className="admin-section"><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
