@@ -275,15 +275,69 @@ function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
 }
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
-  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление проектом T2 Giga. Доступ подтверждён ролью owner в Supabase."/>
-    <div className="metric-grid">
-      <Metric label="Поставщики в каталоге" value={String(suppliers.length)} />
-      <Metric label="Размер линейки пакетов" value={`${packages.length}`} />
-      <Metric label="Статус доступа" value="OWNER" />
+  const [supplierId,setSupplierId] = useState(suppliers[0]?.id ?? "");
+  const selected = suppliers.find(s=>s.id===supplierId) ?? suppliers[0];
+  const [name,setName] = useState(selected?.name ?? "");
+  const [description,setDescription] = useState(selected?.role ?? "");
+  const [totalGb,setTotalGb] = useState(0);
+  const [reservedGb,setReservedGb] = useState(0);
+  const [prices,setPrices] = useState<Record<number,string>>({});
+  const [loading,setLoading] = useState(false);
+  const [saving,setSaving] = useState(false);
+  const [message,setMessage] = useState("");
+  useEffect(()=>{
+    if(!selected || !supabase) return;
+    let active=true;
+    setName(selected.name); setDescription(selected.role); setMessage("");
+    setPrices(Object.fromEntries(packages.map(p=>[p.gb,String(selected.prices[p.gb] ?? "")])));
+    setLoading(true);
+    void supabase.from("supplier_inventory").select("total_gb,reserved_gb").eq("supplier_id",selected.id).single()
+      .then(({data,error})=>{
+        if(!active)return;
+        if(error){setMessage("Не удалось загрузить остаток: "+error.message);return;}
+        setTotalGb(data.total_gb);setReservedGb(data.reserved_gb);
+      }).finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[supplierId,suppliers,packages]);
+  const save = async()=>{
+    if(!selected || !supabase || saving)return;
+    const total=Number(totalGb);
+    if(!Number.isInteger(total)||total<reservedGb){setMessage("Общий остаток должен быть целым числом и не меньше уже зарезервированного объёма.");return;}
+    const priceRows=[];
+    for(const p of packages){
+      const raw=prices[p.gb]?.trim() ?? "";
+      const value=Number(raw.replace(",","."));
+      if(!raw||!Number.isFinite(value)||value<0||!Number.isInteger(Math.round(value*100))){setMessage("Проверьте цену для пакета "+p.gb+" ГБ.");return;}
+      priceRows.push({supplier_id:selected.id,package_id:p.id,price_kopecks:Math.round(value*100),is_active:true,updated_at:new Date().toISOString()});
+    }
+    setSaving(true);setMessage("");
+    try{
+      const supplierResult=await supabase.from("suppliers").update({name:name.trim(),description:description.trim(),updated_at:new Date().toISOString()}).eq("id",selected.id);
+      if(supplierResult.error)throw supplierResult.error;
+      const stockResult=await supabase.from("supplier_inventory").update({total_gb:total,updated_at:new Date().toISOString()}).eq("supplier_id",selected.id);
+      if(stockResult.error)throw stockResult.error;
+      const priceResult=await supabase.from("supplier_prices").upsert(priceRows,{onConflict:"supplier_id,package_id"});
+      if(priceResult.error)throw priceResult.error;
+      setMessage("Изменения сохранены. Обновляю каталог…");
+      window.setTimeout(()=>window.location.reload(),700);
+    }catch(error){setMessage("Ошибка сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+    finally{setSaving(false);}
+  };
+  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами и остатками. Все записи проходят проверку RLS в Supabase."/>
+    <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
+    <div className="help-block admin-editor">
+      <h2>Редактирование поставщика</h2>
+      <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <label className="admin-field">Название<input className="admin-input" value={name} onChange={e=>setName(e.target.value)} maxLength={80}/></label>
+      <label className="admin-field">Описание<input className="admin-input" value={description} onChange={e=>setDescription(e.target.value)} maxLength={120}/></label>
+      <div className="admin-stock-grid"><label className="admin-field">Общий остаток, ГБ<input className="admin-input" type="number" min={reservedGb} step="1" value={totalGb} onChange={e=>setTotalGb(Number(e.target.value))}/></label><div className="admin-reserved"><span>Зарезервировано</span><b>{loading?"…":reservedGb+" ГБ"}</b></div></div>
+      <p className="hint">Общий остаток включает зарезервированные гигабайты. Нельзя установить значение ниже {reservedGb} ГБ. Доступный остаток рассчитывается автоматически.</p>
+      <h2>Цены пакетов</h2>
+      <div className="admin-price-grid">{packages.map(p=><label className="admin-price" key={p.id}><span>{p.gb} ГБ</span><input className="admin-input" type="number" min="0" step="0.01" value={prices[p.gb] ?? ""} onChange={e=>setPrices(old=>({...old,[p.gb]:e.target.value}))} aria-label={"Цена за "+p.gb+" ГБ"}/><small>₽</small></label>)}</div>
+      {message&&<p className="admin-message" role="status">{message}</p>}
+      <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
     </div>
-    <div className="help-block"><h2>Каталог и остатки</h2><p>Поставщики и цены сейчас загружаются из Supabase. Следующим шагом подключим безопасное редактирование цен и общего остатка с сохранением уже зарезервированных гигабайтов.</p></div>
     <div className="help-block"><h2>Заказы и платежи</h2><p>Создание заказов и подтверждение оплаты пока не включены. Никакие тестовые заказы или платежи не создаются.</p></div>
-    <div className="help-block"><h2>Безопасность</h2><p>Права владельца проверяются по профилю Supabase. Скрытие пункта меню не является единственной защитой: операции дополнительно ограничиваются политиками RLS.</p></div>
   </>;
 }
 function HelpPage() {
