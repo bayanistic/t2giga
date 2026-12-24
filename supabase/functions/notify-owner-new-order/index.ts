@@ -18,6 +18,27 @@ async function sendTelegram(token: string, chatId: number, message: string) {
   if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]!);
+}
+
+async function sendBuyerTelegram(token: string, chatId: number, message: string) {
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: message,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -118,17 +139,17 @@ Deno.serve(async (req) => {
       const buyerLines = [
         "🛒 Заказ принят в T2 Giga",
         `Номер заказа: ORD-${String(order.public_number).padStart(6, "0")}`,
-        `Поставщик: ${supplier.name}`,
+        `Поставщик: ${escapeHtml(supplier.name)}`,
         `Объём: ${order.gigabytes} ГБ`,
         `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
-        promoCode ? `Промокод: ${promoCode}` : "",
+        promoCode ? `Промокод: ${escapeHtml(promoCode)}` : "",
         discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
         "Статус: Зарезервирован",
         "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
-        "Связаться с владельцем: https://t.me/T2_Giga?direct",
+        '<a href="https://t.me/T2_Giga?direct">Связаться с владельцем</a>',
       ].filter(Boolean);
       try {
-        await sendTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
+        await sendBuyerTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
         buyerDelivery = "sent";
       } catch (buyerError) {
         buyerDelivery = "failed";
