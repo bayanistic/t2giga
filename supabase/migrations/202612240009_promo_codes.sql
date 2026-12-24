@@ -1,8 +1,18 @@
 -- T2 Giga: secure promo-code application during manual order creation.
 alter table public.orders
   add column if not exists promo_code_id uuid references public.promo_codes(id) on delete set null,
+  add column if not exists original_amount_kopecks integer not null default 0
+    check (original_amount_kopecks >= 0),
   add column if not exists discount_kopecks integer not null default 0
-    check (discount_kopecks >= 0 and discount_kopecks <= amount_kopecks);
+    check (discount_kopecks >= 0);
+
+alter table public.orders drop constraint if exists orders_discount_kopecks_check;
+update public.orders
+set original_amount_kopecks = amount_kopecks
+where original_amount_kopecks = 0 and discount_kopecks = 0;
+alter table public.orders
+  add constraint orders_discount_not_over_original
+  check (discount_kopecks <= original_amount_kopecks);
 
 create index if not exists promo_codes_active_lookup_idx
   on public.promo_codes (upper(code)) where is_active;
@@ -82,10 +92,10 @@ begin
 
   insert into public.orders (
     customer_id, supplier_id, package_id, gigabytes,
-    amount_kopecks, status, idempotency_key, promo_code_id, discount_kopecks
+    amount_kopecks, original_amount_kopecks, status, idempotency_key, promo_code_id, discount_kopecks
   ) values (
     v_user_id, p_supplier_id, p_package_id, v_gb,
-    v_price - v_discount, 'reserved', p_idempotency_key, v_promo_id, v_discount
+    v_price - v_discount, v_price, 'reserved', p_idempotency_key, v_promo_id, v_discount
   ) returning id into v_order_id;
 
   update public.supplier_inventory
