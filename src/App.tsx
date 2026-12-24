@@ -198,7 +198,7 @@ export default function App() {
     if (page === "reviews") return <ReviewsPage reviews={historicalReviews} suppliers={suppliers} />;
     if (page === "log") return <LogPage />;
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
-    if (page === "promos") return <EmptyPage title="Мои промокоды" text="Здесь будут отображаться доступные вам промокоды." />;
+    if (page === "promos") return <PersonalPromosPage authenticated={authStatus === "authenticated"} />;
     if (page === "admin") return authRole === "owner"
       ? <AdminPage suppliers={suppliers} packages={packages} />
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
@@ -302,7 +302,56 @@ function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:
   return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label><p className="hint">Скидка и срок действия проверяются сервером при создании заказа. Итоговая сумма будет показана после оформления.</p><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
 }
 function ActionsPage() {
-  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Актуальные предложения T2 Giga и поставщиков."/><div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div></>;
+  const [promos,setPromos] = useState<any[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [revealed,setRevealed] = useState<Record<string,boolean>>({});
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
+      const {data,error}=await supabase.rpc("list_public_promos");
+      if(active){if(error)setError("Не удалось загрузить акции: "+error.message);else setPromos(data??[]);setLoading(false);}
+    }
+    void load();return ()=>{active=false;};
+  },[]);
+  const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
+  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
+    {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
+    {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:
+      <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
+        <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция</span></div>
+        <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
+        <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+      </article>)}</div>}
+  </>;
+}
+function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
+  const [promos,setPromos] = useState<any[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [revealed,setRevealed] = useState<Record<string,boolean>>({});
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase||!authenticated){setPromos([]);setLoading(false);return;}
+      const {data,error}=await supabase.rpc("list_my_personal_promos");
+      if(active){if(error)setError("Не удалось загрузить персональные промокоды: "+error.message);else setPromos(data??[]);setLoading(false);}
+    }
+    void load();return ()=>{active=false;};
+  },[authenticated]);
+  const copy=async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ РАЗДЕЛ" title="Мои промокоды" description="Персональные предложения, назначенные вашему Telegram-аккаунту."/>
+    {!authenticated?<div className="empty-panel"><Ticket/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы проверить персональные предложения.</span></div>:
+    error?<p className="admin-message admin-error" role="alert">{error}</p>:
+    loading?<div className="empty-panel"><Ticket/><b>Загружаем промокоды…</b></div>:
+    promos.length===0?<div className="empty-panel"><Ticket/><b>Персональных промокодов пока нет</b><span>Если владелец назначит вам личное предложение, оно появится здесь.</span></div>:
+    <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
+      <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Персональный</span></div>
+      <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
+      <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+    </article>)}</div>}
+  </>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
   const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Мои заказы",d:"История ваших покупок",i:<ShoppingBag/>,p:"orders" as Page},{t:"Мои промокоды",d:"Персональные предложения",i:<Ticket/>,p:"promos" as Page},{t:"Уведомления",d:"События и изменения заказов",i:<Bell/>,p:"orders" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
@@ -338,12 +387,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promoMaxUses,setPromoMaxUses] = useState("");
   const [promoStarts,setPromoStarts] = useState("");
   const [promoEnds,setPromoEnds] = useState("");
+  const [promoType,setPromoType] = useState<"public"|"private"|"personal">("public");
+  const [promoTelegramId,setPromoTelegramId] = useState("");
   const [reviewsLoading,setReviewsLoading] = useState(true);
   const [reviewsError,setReviewsError] = useState("");
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
-    const {data,error}=await supabase.from("promo_codes").select("id,code,discount_percent,max_uses,uses_count,starts_at,ends_at,is_active,created_at").order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await supabase.from("promo_codes").select("id,code,discount_percent,max_uses,uses_count,starts_at,ends_at,is_active,created_at,promo_type,assigned_telegram_id").order("created_at",{ascending:false}).limit(100);
     if(error){setPromoError("Не удалось загрузить промокоды: "+error.message);setPromos([]);}
     else setPromos(data??[]);
     setPromoLoading(false);
@@ -359,10 +410,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const starts=promoStarts?new Date(promoStarts).toISOString():null;
     const ends=promoEnds?new Date(promoEnds).toISOString():null;
     if(starts&&ends&&new Date(ends)<=new Date(starts)){setPromoError("Дата окончания должна быть позже даты начала.");return;}
+    const telegramId=promoTelegramId.trim();
+    if(promoType==="personal"&&!/^\d{5,20}$/.test(telegramId)){setPromoError("Для персонального промокода укажите числовой Telegram ID.");return;}
     setPromoSaving(true);setPromoError("");
-    const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true});
+    const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true,promo_type:promoType,assigned_telegram_id:promoType==="personal"?telegramId:null});
     if(error)setPromoError("Не удалось создать промокод: "+error.message);
-    else {setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");await loadPromos();}
+    else {setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");setPromoType("public");setPromoTelegramId("");await loadPromos();}
     setPromoSaving(false);
   };
   const togglePromo = async(promo:any)=>{
@@ -498,6 +551,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <div className="admin-form-grid">
         <label className="admin-field">Код<input className="admin-input" value={promoCodeInput} onChange={e=>setPromoCodeInput(e.target.value.toUpperCase())} maxLength={40} placeholder="T2WELCOME"/></label>
         <label className="admin-field">Скидка, %<input className="admin-input" type="number" min="0.01" max="100" step="0.01" value={promoDiscount} onChange={e=>setPromoDiscount(e.target.value)}/></label>
+        <label className="admin-field">Тип промокода<select className="admin-input" value={promoType} onChange={e=>setPromoType(e.target.value as "public"|"private"|"personal")}><option value="public">Публичный — раздел «Акции»</option><option value="private">Приватный общий — только по передаче кода</option><option value="personal">Персональный — конкретный Telegram ID</option></select></label>
+        {promoType==="personal"&&<label className="admin-field">Telegram ID получателя<input className="admin-input" inputMode="numeric" value={promoTelegramId} onChange={e=>setPromoTelegramId(e.target.value.replace(/\D/g,""))} placeholder="Например, 123456789"/></label>}
         <label className="admin-field">Лимит применений<input className="admin-input" type="number" min="1" step="1" value={promoMaxUses} onChange={e=>setPromoMaxUses(e.target.value)} placeholder="Без лимита"/></label>
         <label className="admin-field">Начало действия<input className="admin-input" type="datetime-local" value={promoStarts} onChange={e=>setPromoStarts(e.target.value)}/></label>
         <label className="admin-field">Окончание действия<input className="admin-input" type="datetime-local" value={promoEnds} onChange={e=>setPromoEnds(e.target.value)}/></label>
@@ -506,6 +561,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <button className="button button-primary full" disabled={promoSaving||!promoCodeInput.trim()} onClick={()=>void savePromo()}>{promoSaving?"Сохраняем…":"Создать промокод"}</button>
       {promoLoading?<p className="hint">Загружаем промокоды…</p>:promos.length===0?<p className="hint">Промокодов пока нет.</p>:<div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
         <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>{promo.is_active?"Активен":"Выключен"}</span></div>
+        <p className="hint">{promo.promo_type==="public"?"Публичный":promo.promo_type==="personal"?"Персональный · Telegram ID "+promo.assigned_telegram_id:"Приватный общий"}</p>
         <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.starts_at?`с ${new Date(promo.starts_at).toLocaleString("ru-RU")}`:"без даты начала"} · {promo.ends_at?`до ${new Date(promo.ends_at).toLocaleString("ru-RU")}`:"без срока окончания"}</p>
         <button className="button button-outline small" onClick={()=>void togglePromo(promo)}>{promo.is_active?"Отключить":"Включить"}</button>
       </article>)}</div>}
