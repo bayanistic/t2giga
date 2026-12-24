@@ -204,7 +204,7 @@ export default function App() {
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
     if (tab === "actions") return <ActionsPage showCode={showCode} setShowCode={setShowCode} onCopy={() => copyText("GIGA5")} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
-  }, [page, tab, chosen, selectedPackage, showCode, suppliers, packages, historicalReviews, catalogLoading, authRole]);
+  }, [page, tab, chosen, selectedPackage, showCode, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
   return <div className="app-shell">
     <header className="topbar">
