@@ -12,3 +12,5 @@
 .admin-order-filters{display:grid;grid-template-columns:2fr 1fr;gap:10px;align-items:end}.admin-order-filters .hint{grid-column:1/-1;margin:0}.admin-detail-toggle{justify-self:start}.admin-order-details{display:grid;gap:8px;padding:12px;background:#10130c;border:1px solid #293020;border-radius:9px}.admin-order-details>div{display:grid;gap:4px;min-width:0}.admin-order-details span{font-size:10px;color:var(--muted)}.admin-order-details code{font-size:10px;color:#d4d9ce;overflow-wrap:anywhere}.admin-order-details b{font-size:11px;color:#fff}@media(max-width:520px){.admin-order-filters{grid-template-columns:1fr}}
 
 @media(max-width:560px){.admin-form-grid{grid-template-columns:1fr}}
+
+.telegram-link,.telegram-link:visited{color:var(--green);text-decoration:none;font-weight:800;border-bottom:1px solid rgba(167,252,0,.45)}.telegram-link:hover,.telegram-link:focus-visible{color:#d5ff8a;border-bottom-color:var(--green);outline:none}
