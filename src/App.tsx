@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "more";
-type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos";
+type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos" | "admin";
 type PackageItem = { id: string; gb: number };
 type Supplier = {
   id: string; name: string; role: string; stock: number;
@@ -37,6 +37,7 @@ export default function App() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "unavailable" | "error">("checking");
   const [authName, setAuthName] = useState("");
+  const [authRole, setAuthRole] = useState<"owner" | "customer" | null>(null);
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {
@@ -64,8 +65,14 @@ export default function App() {
           type: "magiclink",
         });
         if (sessionError) throw sessionError;
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError || !userData.user) throw userError || new Error("Не удалось получить пользователя.");
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles").select("role").eq("id", userData.user.id).single();
+        if (profileError) throw profileError;
         if (active) {
           setAuthName(data.display_name || "Пользователь Telegram");
+          setAuthRole(profile.role === "owner" ? "owner" : "customer");
           setAuthStatus("authenticated");
         }
       } catch (error) {
@@ -159,12 +166,15 @@ export default function App() {
     if (page === "log") return <LogPage />;
     if (page === "orders") return <EmptyPage title="Мои заказы" text="Здесь появятся ваши заказы после входа через Telegram." />;
     if (page === "promos") return <EmptyPage title="Мои промокоды" text="Здесь будут отображаться доступные вам промокоды." />;
+    if (page === "admin") return authRole === "owner"
+      ? <AdminPage suppliers={suppliers} packages={packages} />
+      : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} loading={catalogLoading} onBuy={buySupplier} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
     if (tab === "actions") return <ActionsPage showCode={showCode} setShowCode={setShowCode} onCopy={() => copyText("GIGA5")} />;
-    return <MorePage open={setPage} />;
-  }, [page, tab, chosen, selectedPackage, showCode, suppliers, packages, historicalReviews, catalogLoading]);
+    return <MorePage open={setPage} isOwner={authRole === "owner"} />;
+  }, [page, tab, chosen, selectedPackage, showCode, suppliers, packages, historicalReviews, catalogLoading, authRole]);
 
   return <div className="app-shell">
     <header className="topbar">
@@ -260,9 +270,21 @@ function BuyPage({supplier:s,packages,selected,setSelected,onOrder}:{supplier:Su
 function ActionsPage({showCode,setShowCode,onCopy}:{showCode:boolean;setShowCode:(v:boolean)=>void;onCopy:()=>void}) {
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Актуальные предложения T2 Giga и поставщиков."/><div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Новые предложения появятся здесь.</span></div><div className="promo-card"><span className="eyebrow">ДЕМОНСТРАЦИОННЫЙ ПРИМЕР</span><h2>Промокоды</h2><p>Это не действующее предложение и не даёт скидку при покупке.</p>{showCode&&<code>GIGA5</code>}<button className="button button-outline full" onClick={()=>showCode?onCopy():setShowCode(true)}>{showCode?<><Copy size={16}/> Скопировать пример</>:"Показать пример"}</button></div></>;
 }
-function MorePage({open}:{open:(p:Page)=>void}) {
-  const items = [{t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Мои заказы",d:"История ваших покупок",i:<ShoppingBag/>,p:"orders" as Page},{t:"Мои промокоды",d:"Персональные предложения",i:<Ticket/>,p:"promos" as Page},{t:"Уведомления",d:"События и изменения заказов",i:<Bell/>,p:"orders" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
+function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
+  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Мои заказы",d:"История ваших покупок",i:<ShoppingBag/>,p:"orders" as Page},{t:"Мои промокоды",d:"Персональные предложения",i:<Ticket/>,p:"promos" as Page},{t:"Уведомления",d:"События и изменения заказов",i:<Bell/>,p:"orders" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
+}
+function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
+  return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление проектом T2 Giga. Доступ подтверждён ролью owner в Supabase."/>
+    <div className="metric-grid">
+      <Metric label="Поставщики в каталоге" value={String(suppliers.length)} />
+      <Metric label="Размер линейки пакетов" value={`${packages.length}`} />
+      <Metric label="Статус доступа" value="OWNER" />
+    </div>
+    <div className="help-block"><h2>Каталог и остатки</h2><p>Поставщики и цены сейчас загружаются из Supabase. Следующим шагом подключим безопасное редактирование цен и общего остатка с сохранением уже зарезервированных гигабайтов.</p></div>
+    <div className="help-block"><h2>Заказы и платежи</h2><p>Создание заказов и подтверждение оплаты пока не включены. Никакие тестовые заказы или платежи не создаются.</p></div>
+    <div className="help-block"><h2>Безопасность</h2><p>Права владельца проверяются по профилю Supabase. Скрытие пункта меню не является единственной защитой: операции дополнительно ограничиваются политиками RLS.</p></div>
+  </>;
 }
 function HelpPage() {
   return <><SectionTitle eyebrow="ПОДДЕРЖКА" title="Помощь" description="Как выбрать поставщика и оформить покупку."/><div className="help-block"><h2>Как приобрести ГБ</h2><ol><li>Откройте раздел «Поставщики» и выберите подходящего продавца.</li><li>Выберите пакет гигабайтов и проверьте стоимость.</li><li>До включения серверной авторизации реальные заказы недоступны.</li></ol></div><div className="help-block"><h2>Условия услуги</h2><p>Перед покупкой убедитесь, что ваш тариф поддерживает получение гигабайтов через услугу «Делитесь гигабайтами». Условия услуги уточняйте в официальных материалах T2.</p></div></>;
