@@ -334,8 +334,49 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
   const [adminReviews,setAdminReviews] = useState<any[]>([]);
+  const [promos,setPromos] = useState<any[]>([]);
+  const [promoLoading,setPromoLoading] = useState(false);
+  const [promoSaving,setPromoSaving] = useState(false);
+  const [promoError,setPromoError] = useState("");
+  const [promoCodeInput,setPromoCodeInput] = useState("");
+  const [promoDiscount,setPromoDiscount] = useState("5");
+  const [promoMaxUses,setPromoMaxUses] = useState("");
+  const [promoStarts,setPromoStarts] = useState("");
+  const [promoEnds,setPromoEnds] = useState("");
   const [reviewsLoading,setReviewsLoading] = useState(true);
   const [reviewsError,setReviewsError] = useState("");
+  const loadPromos = async()=>{
+    if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
+    setPromoLoading(true);setPromoError("");
+    const {data,error}=await supabase.from("promo_codes").select("id,code,discount_percent,max_uses,uses_count,starts_at,ends_at,is_active,created_at").order("created_at",{ascending:false}).limit(100);
+    if(error){setPromoError("Не удалось загрузить промокоды: "+error.message);setPromos([]);}
+    else setPromos(data??[]);
+    setPromoLoading(false);
+  };
+  const savePromo = async()=>{
+    if(!supabase||promoSaving)return;
+    const code=promoCodeInput.trim().toUpperCase();
+    const discount=Number(promoDiscount);
+    const maxUses=promoMaxUses.trim()===""?null:Number(promoMaxUses);
+    if(!/^[A-ZА-Я0-9_-]{3,40}$/.test(code)){setPromoError("Код: 3–40 символов, только буквы, цифры, дефис или подчёркивание.");return;}
+    if(!Number.isFinite(discount)||discount<=0||discount>100){setPromoError("Скидка должна быть от 0,01 до 100%.");return;}
+    if(maxUses!==null&&(!Number.isInteger(maxUses)||maxUses<1)){setPromoError("Лимит использований должен быть положительным целым числом.");return;}
+    const starts=promoStarts?new Date(promoStarts).toISOString():null;
+    const ends=promoEnds?new Date(promoEnds).toISOString():null;
+    if(starts&&ends&&new Date(ends)<=new Date(starts)){setPromoError("Дата окончания должна быть позже даты начала.");return;}
+    setPromoSaving(true);setPromoError("");
+    const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true});
+    if(error)setPromoError("Не удалось создать промокод: "+error.message);
+    else {setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");await loadPromos();}
+    setPromoSaving(false);
+  };
+  const togglePromo = async(promo:any)=>{
+    if(!supabase)return;
+    setPromoError("");
+    const {error}=await supabase.from("promo_codes").update({is_active:!promo.is_active}).eq("id",promo.id);
+    if(error)setPromoError("Не удалось изменить промокод: "+error.message);
+    else setPromos(old=>old.map(item=>item.id===promo.id?{...item,is_active:!item.is_active}:item));
+  };
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
     setReviewsLoading(true);setReviewsError("");
@@ -370,7 +411,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setOrdersLoading(false);
   };
-  useEffect(()=>{void loadOrders();void loadReviews();},[]);
+  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -456,6 +497,23 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <div className="admin-price-grid">{packages.map(p=><label className="admin-price" key={p.id}><span>{p.gb} ГБ</span><input className="admin-input" type="number" min="0" step="0.01" value={prices[p.gb] ?? ""} onChange={e=>setPrices(old=>({...old,[p.gb]:e.target.value}))} aria-label={"Цена за "+p.gb+" ГБ"}/><small>₽</small></label>)}</div>
       {message&&<p className="admin-message" role="status">{message}</p>}
       <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
+    </div>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>Промокоды</h2><p className="hint">Создание кодов со скидкой, сроком действия и общим лимитом применений.</p></div><button className="button button-outline small" onClick={()=>void loadPromos()} disabled={promoLoading}>Обновить</button></div>
+      <div className="admin-form-grid">
+        <label className="admin-field">Код<input className="admin-input" value={promoCodeInput} onChange={e=>setPromoCodeInput(e.target.value.toUpperCase())} maxLength={40} placeholder="T2WELCOME"/></label>
+        <label className="admin-field">Скидка, %<input className="admin-input" type="number" min="0.01" max="100" step="0.01" value={promoDiscount} onChange={e=>setPromoDiscount(e.target.value)}/></label>
+        <label className="admin-field">Лимит применений<input className="admin-input" type="number" min="1" step="1" value={promoMaxUses} onChange={e=>setPromoMaxUses(e.target.value)} placeholder="Без лимита"/></label>
+        <label className="admin-field">Начало действия<input className="admin-input" type="datetime-local" value={promoStarts} onChange={e=>setPromoStarts(e.target.value)}/></label>
+        <label className="admin-field">Окончание действия<input className="admin-input" type="datetime-local" value={promoEnds} onChange={e=>setPromoEnds(e.target.value)}/></label>
+      </div>
+      {promoError&&<p className="admin-message admin-error" role="alert">{promoError}</p>}
+      <button className="button button-primary full" disabled={promoSaving||!promoCodeInput.trim()} onClick={()=>void savePromo()}>{promoSaving?"Сохраняем…":"Создать промокод"}</button>
+      {promoLoading?<p className="hint">Загружаем промокоды…</p>:promos.length===0?<p className="hint">Промокодов пока нет.</p>:<div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
+        <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>{promo.is_active?"Активен":"Выключен"}</span></div>
+        <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.starts_at?`с ${new Date(promo.starts_at).toLocaleString("ru-RU")}`:"без даты начала"} · {promo.ends_at?`до ${new Date(promo.ends_at).toLocaleString("ru-RU")}`:"без срока окончания"}</p>
+        <button className="button button-outline small" onClick={()=>void togglePromo(promo)}>{promo.is_active?"Отключить":"Включить"}</button>
+      </article>)}</div>}
     </div>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Найдите заказ по ID, клиенту, поставщику, объёму или сумме.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
