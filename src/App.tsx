@@ -3,11 +3,11 @@ import { supabase } from "./lib/supabase";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle,
-  History, Ticket, Bell, FileText, CircleHelp
+  History, Ticket, Bell, FileText, CircleHelp, UserRound
 } from "lucide-react";
 
-type Tab = "home" | "shop" | "suppliers" | "actions" | "more";
-type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos" | "admin";
+type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
+type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -199,9 +199,11 @@ export default function App() {
     if (page === "log") return <LogPage />;
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
     if (page === "promos") return <PersonalPromosPage authenticated={authStatus === "authenticated"} />;
+    if (page === "notifications") return <NotificationsPage authenticated={authStatus === "authenticated"} />;
     if (page === "admin") return authRole === "owner"
       ? <AdminPage suppliers={suppliers} packages={packages} />
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
+    if (tab === "profile") return <ProfilePage open={setPage} authenticated={authStatus === "authenticated"} authName={authName} />;
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} loading={catalogLoading} onBuy={buySupplier} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
@@ -231,6 +233,7 @@ export default function App() {
       <NavItem active={tab==="shop"} icon={<ShoppingBag/>} label="Магазин" onClick={() => goTab("shop")}/>
       <NavItem active={tab==="suppliers"} icon={<Users/>} label="Поставщики" onClick={() => goTab("suppliers")}/>
       <NavItem active={tab==="actions"} icon={<Percent/>} label="Акции" onClick={() => goTab("actions")}/>
+      <NavItem active={tab==="profile"} icon={<UserRound/>} label="Профиль" onClick={() => goTab("profile")}/>
       <NavItem active={tab==="more"} icon={<Menu/>} label="Ещё" onClick={() => goTab("more")}/>
     </nav>}
     {toast && <div className="toast">{toast}</div>}
@@ -354,8 +357,24 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   </>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
-  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Мои заказы",d:"История ваших покупок",i:<ShoppingBag/>,p:"orders" as Page},{t:"Мои промокоды",d:"Персональные предложения",i:<Ticket/>,p:"promos" as Page},{t:"Уведомления",d:"События и изменения заказов",i:<Bell/>,p:"orders" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
+  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
+}
+function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
+  const items = [
+    {t:"Мои заказы",d:"История покупок и статусы заказов",i:<ShoppingBag/>,p:"orders" as Page},
+    {t:"Мои промокоды",d:"Персональные предложения для вашего аккаунта",i:<Ticket/>,p:"promos" as Page},
+    {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
+  ];
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
+    <div className="profile-hero"><div className="avatar big"><UserRound/></div><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
+    <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div>
+  </>;
+}
+function NotificationsPage({authenticated}:{authenticated:boolean}) {
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Важная информация по вашему аккаунту и заказам."/>
+    {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Войдите, чтобы пользоваться личными разделами.</span></div> : <div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Сейчас отдельная лента уведомлений ещё не подключена. Актуальные статусы и сообщения по покупкам смотрите в разделе «Мои заказы».</span></div>}
+  </>;
 }
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
   const [supplierId,setSupplierId] = useState(suppliers[0]?.id ?? "");
