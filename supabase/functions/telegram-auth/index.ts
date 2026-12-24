@@ -45,13 +45,17 @@ async function validateInitData(initData: string, botToken: string) {
     throw new Error("Сессия Telegram устарела. Откройте приложение заново.");
   }
 
+  // Telegram WebApp HMAC validation: exclude only "hash".
+  // "signature", when present, remains part of the data-check string.
   const dataCheckString = [...params.entries()]
-    .filter(([key]) => key !== "hash" && key !== "signature")
-    .sort(([a], [b]) => a.localeCompare(b))
+    .filter(([key]) => key !== "hash")
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
 
+  // secret_key = HMAC_SHA256(key="WebAppData", message=bot_token)
   const secretKey = await hmac(new TextEncoder().encode("WebAppData"), botToken);
+  // calculated_hash = HMAC_SHA256(key=secret_key, message=data_check_string)
   const calculatedHash = hex(await crypto.subtle.sign(
     "HMAC",
     await crypto.subtle.importKey("raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
@@ -105,7 +109,7 @@ Deno.serve(async (req) => {
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
         email_confirm: true,
-        password: `${crypto.randomUUID()}-${crypto.randomUUID()}`,
+        password: crypto.randomUUID(),
         user_metadata: { telegram_id: telegramId },
       });
       if (createError) throw createError;
