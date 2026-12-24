@@ -1,7 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 async function sendTelegram(token: string, chatId: number, text: string) {
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -40,7 +45,7 @@ Deno.serve(async (req) => {
     if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return json({ error: "Некорректный заказ." }, 400);
     const { data: notification, error: notificationError } = await admin.from("notifications")
       .select("id,user_id,order_id,order_status,title,body,telegram_delivery_status")
-      .eq("order_id", orderId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      .eq("order_id", orderId).eq("order_status", body?.status).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (notificationError) throw notificationError;
     if (!notification) return json({ ok: true, delivery: "no_notification" });
     if (notification.telegram_delivery_status === "sent") return json({ ok: true, delivery: "already_sent" });
