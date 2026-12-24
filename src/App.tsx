@@ -13,7 +13,7 @@ type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
   avatar: string; prices: Record<number, number>;
 };
-type Review = { author: string; review_date: string; package_label: string; body: string };
+type Review = { author: string; review_date: string; package_label: string; body: string; supplier_id?: string | null };
 
 declare global {
   interface Window {
@@ -103,7 +103,7 @@ export default function App() {
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
-        supabase!.from("historical_reviews").select("author,review_date,package_label,body").eq("is_published", true).order("source_order")
+        supabase!.from("historical_reviews").select("author,review_date,package_label,body,supplier_id").eq("is_published", true).order("source_order")
       ]);
       if (!active) return;
       const failedQueries = [
@@ -274,7 +274,7 @@ function HomePage({suppliers,loading,onShop,onSupplier}:{suppliers:Supplier[];lo
         <Feature icon={<ShieldCheck/>} title="Прозрачные условия" text="Показываем объём и стоимость до оформления. Скрытых доплат в каталоге нет."/>
         <Feature icon={<Zap/>} title="Удобный способ оплаты" text="Способ перевода согласовывается с владельцем перед оплатой заказа."/>
         <Feature icon={<ShoppingBag/>} title="Широкий ассортимент" text="Сравнивайте предложения нескольких поставщиков и выбирайте подходящий объём."/>
-        <Feature icon={<Star/>} title="Отзывы покупателей" text="Читайте опубликованные отзывы. Исторические отзывы отдельно обозначены и не приписываются продавцам."/>
+        <Feature icon={<Star/>} title="Отзывы покупателей" text="Читайте опубликованные отзывы. Исторические отзывы сохраняются, а продавец указывается только после подтверждения."/>
         <Feature icon={<Percent/>} title="Выгодные предложения" text="Следите за разделом акций — там появятся опубликованные цены и промокоды."/>
         <Feature icon={<BookOpen/>} title="Простые инструкции" text="В разделе помощи собраны основные шаги и пояснения по покупке."/>
         <Feature icon={<MessageCircle/>} title="Связь с владельцем" text="Можно обратиться через Telegram, если нужен ответ или помощь."/>
@@ -511,16 +511,16 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   };
   const loadHistoricalReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");return;}
-    const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published").order("source_order");
+    const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published,supplier_id").order("source_order");
     if(error)setReviewsError("Не удалось загрузить исторические отзывы: "+error.message);
     else setHistoricalAdminReviews(data??[]);
   };
-  const setHistoricalReviewPublished = async(reviewId:number,published:boolean)=>{
+  const setHistoricalReviewSupplier = async(reviewId:number,supplierId:string)=>{
     if(!supabase)return;
     setReviewsError("");
-    const {error}=await supabase.from("historical_reviews").update({is_published:published}).eq("id",reviewId);
-    if(error)setReviewsError("Не удалось изменить публикацию исторического отзыва: "+error.message);
-    else setHistoricalAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
+    const {error}=await supabase.from("historical_reviews").update({supplier_id:supplierId||null}).eq("id",reviewId);
+    if(error)setReviewsError("Не удалось привязать продавца к отзыву: "+error.message);
+    else setHistoricalAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,supplier_id:supplierId||null}:review));
   };
   const loadOrders = async()=>{
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
@@ -783,11 +783,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
         </article>;
       })}</div>}
-      <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">25 исходных отзывов. Текст и даты сохраняются без изменений; доступно только скрытие и публикация.</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
+      <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
       {historicalAdminReviews.length===0?<p className="hint">Исторические отзывы не загружены.</p>:<div className="admin-order-list">{historicalAdminReviews.map(review=><article className="admin-order" key={review.id}>
-        <div className="admin-order-top"><b>{review.author} · {review.package_label}</b><span>{review.is_published?"Опубликован":"Скрыт"}</span></div>
+        <div className="admin-order-top"><b>{review.author} · {review.package_label}</b><span>{review.supplier_id?suppliers.find(item=>item.id===review.supplier_id)?.name??"Продавец": "Общий отзыв"}</span></div>
         <p>{review.body}</p><p className="hint">{review.review_date}</p>
-        <button className="button button-outline small" onClick={()=>void setHistoricalReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
+        <label className="admin-field">Продавец<select className="admin-input" value={review.supplier_id??""} onChange={e=>void setHistoricalReviewSupplier(review.id,e.target.value)}><option value="">Не указан — общий отзыв</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
       </article>)}</div>}
     </div>
     </details>
@@ -901,7 +901,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
       return <article className="review" key={review.id}><div className="review-top"><b>{supplier?.name??"Поставщик"}</b><span><span style={{color:"#eab308"}} aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span> · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
     })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
-    {reviews.map((r,i)=><article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label} · без оценки</span></div><p>{r.body}</p></article>)}</div>
+    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span>{r.review_date} · {r.package_label} · без оценки</span></div>{supplier&&<p className="hint">Продавец: {supplier.name}</p>}<p>{r.body}</p></article>;})}</div>
   </>;
 }
 function LogPage() {return <><SectionTitle eyebrow="ПРОЗРАЧНОСТЬ" title="Журнал продаж" description="Публичные записи будут появляться после фактической передачи гигабайтов."/><div className="empty-panel"><History/><b>Пока нет новых событий</b><span>Исторические объёмы не превращаются в фиктивные записи журнала.</span></div></>}
