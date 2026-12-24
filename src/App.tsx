@@ -529,7 +529,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     setSavingReview(order.id);setReviewMessage(old=>({...old,[order.id]:""}));
     const {data:userData,error:userError}=await supabase.auth.getUser();
     if(userError||!userData.user){setReviewMessage(old=>({...old,[order.id]:"Не удалось определить аккаунт. Повторите вход через Telegram."}));setSavingReview("");return;}
-    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,is_published:true});
+    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body});
     if(error)setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+error.message}));
     else {
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
