@@ -38,3 +38,11 @@ comment on column public.profiles.public_number is 'Stable display identifier, f
 comment on column public.suppliers.public_number is 'Stable display identifier, formatted as SUP-0001.';
 comment on column public.package_catalog.public_number is 'Stable display identifier, formatted as PKG-0001.';
 comment on column public.orders.public_number is 'Stable display identifier, formatted as ORD-000001.';
+
+-- Inserts are performed by the authenticated owner and the trusted Edge Function.
+grant usage, select on sequence
+  public.profile_public_number_seq,
+  public.supplier_public_number_seq,
+  public.package_public_number_seq,
+  public.order_public_number_seq
+to authenticated, service_role;
