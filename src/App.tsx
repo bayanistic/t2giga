@@ -458,6 +458,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [reviewsError,setReviewsError] = useState("");
   const [botSetupBusy,setBotSetupBusy] = useState(false);
   const [botSetupMessage,setBotSetupMessage] = useState("");
+  const [botWebhookStatus,setBotWebhookStatus] = useState<"checking"|"connected"|"disconnected"|"error">("checking");
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
@@ -534,7 +535,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else setCustomers(data??[]);
     setCustomersLoading(false);
   };
-  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();void loadCustomers();},[]);
+  useEffect(()=>{void loadOrders();void loadReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -606,12 +607,29 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setUpdatingOrder("");
   };
+  const checkTelegramWebhook=async()=>{
+    if(!supabase)return;
+    setBotWebhookStatus("checking");
+    const {data,error}=await supabase.functions.invoke("telegram-webhook-setup",{body:{action:"status"}});
+    if(error||!data?.ok){
+      setBotWebhookStatus("error");
+      setBotSetupMessage("Не удалось проверить подключение: "+(error?.message||data?.error||"неизвестная ошибка"));
+      return;
+    }
+    setBotWebhookStatus(data.connected?"connected":"disconnected");
+    setBotSetupMessage(data.lastError ? "Последняя ошибка Telegram: "+data.lastError : "");
+  };
   const setupTelegramBot=async()=>{
     if(!supabase||botSetupBusy)return;
     setBotSetupBusy(true);setBotSetupMessage("");
     const {data,error}=await supabase.functions.invoke("telegram-webhook-setup",{body:{}});
-    if(error)setBotSetupMessage("Не удалось подключить бота: "+error.message);
-    else setBotSetupMessage(data?.message||"Webhook Telegram подключён.");
+    if(error||!data?.ok){
+      setBotSetupMessage("Не удалось подключить бота: "+(error?.message||data?.error||"неизвестная ошибка"));
+      setBotWebhookStatus("error");
+    } else {
+      setBotSetupMessage(data?.message||"Webhook Telegram подключён.");
+      setBotWebhookStatus("connected");
+    }
     setBotSetupBusy(false);
   };
   const filteredCustomers=customers.filter(customer=>{
@@ -641,9 +659,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <details className="admin-section">
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
-        <p className="hint">Подключите webhook один раз. Покупатели затем запускают бота командой /start, а уведомления отправляются после ручной смены статуса заказа.</p>
-        {botSetupMessage&&<p className="admin-message" role="status">{botSetupMessage}</p>}
-        <button className="button button-primary" disabled={botSetupBusy} onClick={()=>void setupTelegramBot()}>{botSetupBusy?"Подключаем…":"Подключить Telegram-бота"}</button>
+        <p className="hint">Состояние webhook проверяется напрямую через Telegram. Покупатели отдельно запускают бота командой /start.</p>
+        {botWebhookStatus==="checking"&&<p className="admin-message" role="status">Проверяем подключение webhook…</p>}
+        {botWebhookStatus==="connected"&&<p className="admin-message" role="status">✓ Webhook подключён и зарегистрирован в Telegram.</p>}
+        {botWebhookStatus==="disconnected"&&<p className="admin-message" role="status">Webhook не подключён. Для доставки уведомлений подключите бота.</p>}
+        {botWebhookStatus==="error"&&<p className="admin-message admin-error" role="alert">{botSetupMessage||"Не удалось проверить состояние webhook."}</p>}
+        {botSetupMessage&&botWebhookStatus!=="error"&&<p className="hint" role="status">{botSetupMessage}</p>}
+        <button className="button button-primary" disabled={botSetupBusy||botWebhookStatus==="checking"} onClick={()=>void setupTelegramBot()}>{botSetupBusy?"Подключаем…":botWebhookStatus==="connected"?"Переподключить webhook":"Подключить Telegram-бота"}</button>
+        <button className="button button-outline small" disabled={botSetupBusy||botWebhookStatus==="checking"} onClick={()=>void checkTelegramWebhook()}>Проверить ещё раз</button>
       </div>
     </details>
     <details className="admin-section">
