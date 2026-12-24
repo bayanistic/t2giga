@@ -160,7 +160,7 @@ export default function App() {
   const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); };
   const buySupplier = (supplier: Supplier) => { setChosen(supplier); setSelectedPackage(null); setOrderNotice(""); orderKeyRef.current = null; setPage("buy"); setTab("shop"); };
   const selectPackage = (gb: number) => { setSelectedPackage(gb); setOrderNotice(""); };
-  const createOrder = async () => {
+  const createOrder = async (promoCode: string) => {
     if (!supabase || !chosen || selectedPackage === null || orderBusy) return;
     if (authStatus !== "authenticated") { notify("Откройте мини-приложение через Telegram и дождитесь входа."); return; }
     const selected = packages.find((item) => item.gb === selectedPackage);
@@ -171,19 +171,20 @@ export default function App() {
       orderKeyRef.current = { signature, key: crypto.randomUUID() };
     }
     try {
-      const { data, error } = await supabase.rpc("create_order", {
+      const { data, error } = await supabase.rpc("create_order_with_promo", {
         p_supplier_id: chosen.id,
         p_package_id: selected.id,
         p_idempotency_key: orderKeyRef.current.key,
+        p_promo_code: promoCode.trim() || null,
       });
       if (error) throw error;
       const orderId = String(data);
-      const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number").eq("id", orderId).single();
+      const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number,amount_kopecks,discount_kopecks").eq("id", orderId).single();
       orderKeyRef.current = null;
       if (numberError || !createdOrder) {
         setOrderNotice("Заказ создан и зарезервирован на 30 минут. Короткий номер пока не загрузился — откройте «Мои заказы» чуть позже.");
       } else {
-        setOrderNotice(`Заказ создан. Номер: ${publicId("ORD", createdOrder.public_number)}. Остаток зарезервирован на 30 минут. Ожидайте согласования оплаты с владельцем.`);
+        setOrderNotice(`Заказ создан. Номер: ${publicId("ORD", createdOrder.public_number)}. К оплате: ${money(createdOrder.amount_kopecks / 100)}${createdOrder.discount_kopecks > 0 ? ` (скидка ${money(createdOrder.discount_kopecks / 100)})` : ""}. Остаток зарезервирован на 30 минут. Ожидайте согласования оплаты с владельцем.`);
       }
       notify("Заказ успешно создан");
     } catch (error) {
@@ -300,9 +301,10 @@ function Metric({label,value}:{label:string;value:string}) {return <div classNam
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
   return <div className="package-list">{packages.map(p=><div className="package-row" key={p.id}><div><b>{p.gb} ГБ</b></div><strong>{s.prices[p.gb] === undefined ? "Нет цены" : money(s.prices[p.gb])}</strong></div>)}</div>;
 }
-function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:()=>void;busy:boolean;notice:string}) {
+function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string)=>void;busy:boolean;notice:string}) {
   const [checked,setChecked] = useState(false);
-  return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={onOrder}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
+  const [promoCode,setPromoCode] = useState("");
+  return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label><p className="hint">Скидка и срок действия проверяются сервером при создании заказа. Итоговая сумма будет показана после оформления.</p><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
 }
 function ActionsPage({showCode,setShowCode,onCopy}:{showCode:boolean;setShowCode:(v:boolean)=>void;onCopy:()=>void}) {
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Актуальные предложения T2 Giga и поставщиков."/><div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Новые предложения появятся здесь.</span></div><div className="promo-card"><span className="eyebrow">ДЕМОНСТРАЦИОННЫЙ ПРИМЕР</span><h2>Промокоды</h2><p>Это не действующее предложение и не даёт скидку при покупке.</p>{showCode&&<code>GIGA5</code>}<button className="button button-outline full" onClick={()=>showCode?onCopy():setShowCode(true)}>{showCode?<><Copy size={16}/> Скопировать пример</>:"Показать пример"}</button></div></>;
