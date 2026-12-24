@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     const [{ data: owner, error: ownerError }, { data: buyer, error: buyerError }, { data: supplier, error: supplierError }] =
       await Promise.all([
         admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
-        admin.from("profiles").select("display_name,telegram_username,telegram_id").eq("id", order.customer_id).single(),
+        admin.from("profiles").select("display_name,telegram_username,telegram_id,telegram_chat_id").eq("id", order.customer_id).single(),
         admin.from("suppliers").select("name").eq("id", order.supplier_id).single(),
       ]);
     if (ownerError) throw ownerError;
@@ -111,7 +111,31 @@ Deno.serve(async (req) => {
     await admin.from("owner_order_alerts").update({
       telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
     }).eq("order_id", orderId);
-    return json({ ok: true, delivery: "sent" });
+
+    // Buyer notification is independent from the owner's alert and never changes order state.
+    let buyerDelivery = "not_linked";
+    if (buyer.telegram_chat_id) {
+      const buyerLines = [
+        "🛒 Заказ принят в T2 Giga",
+        `Номер заказа: ORD-${String(order.public_number).padStart(6, "0")}`,
+        `Поставщик: ${supplier.name}`,
+        `Объём: ${order.gigabytes} ГБ`,
+        `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
+        promoCode ? `Промокод: ${promoCode}` : "",
+        discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
+        "Статус: Зарезервирован",
+        "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
+        "Связаться с владельцем: https://t.me/T2_Giga?direct",
+      ].filter(Boolean);
+      try {
+        await sendTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
+        buyerDelivery = "sent";
+      } catch (buyerError) {
+        buyerDelivery = "failed";
+        console.error("Buyer new-order Telegram notification failed:", buyerError);
+      }
+    }
+    return json({ ok: true, owner_delivery: "sent", buyer_delivery: buyerDelivery });
   } catch (error) {
     const details = error && typeof error === "object"
       ? {
