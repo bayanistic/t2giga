@@ -8,9 +8,9 @@ import {
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "more";
 type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos" | "admin";
-type PackageItem = { id: string; gb: number };
+type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
-  id: string; name: string; role: string; stock: number;
+  id: string; publicNumber: number; name: string; role: string; stock: number;
   avatar: string; prices: Record<number, number>;
 };
 type Review = { author: string; review_date: string; package_label: string; body: string };
@@ -21,6 +21,7 @@ declare global {
   }
 }
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
+const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("home");
@@ -99,8 +100,8 @@ export default function App() {
     let active = true;
     async function loadCatalog() {
       const [supplierRes, packageRes, priceRes, stockRes, reviewRes] = await Promise.all([
-        supabase!.from("suppliers").select("id,name,description,sort_order,is_active").eq("is_active", true).order("sort_order"),
-        supabase!.from("package_catalog").select("id,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
+        supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active").eq("is_active", true).order("sort_order"),
+        supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
         supabase!.from("historical_reviews").select("author,review_date,package_label,body").order("source_order")
@@ -133,6 +134,7 @@ export default function App() {
       const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb] as [string, number]));
       const loadedSuppliers: Supplier[] = (supplierRes.data ?? []).map((s: any) => ({
         id: s.id,
+        publicNumber: s.public_number,
         name: s.name,
         role: s.description || "Поставщик",
         stock: stockBySupplier.get(s.id) ?? 0,
@@ -141,7 +143,7 @@ export default function App() {
       }));
       setDbError("");
       setSuppliers(loadedSuppliers);
-      setPackages(packageRows.map((p: any) => ({ id: p.id, gb: p.gigabytes })));
+      setPackages(packageRows.map((p: any) => ({ id: p.id, gb: p.gigabytes, publicNumber: p.public_number })));
       setHistoricalReviews((reviewRes.data ?? []) as Review[]);
       setChosen(loadedSuppliers[0] ?? null);
       setDbStatus("connected");
@@ -176,8 +178,13 @@ export default function App() {
       });
       if (error) throw error;
       const orderId = String(data);
+      const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number").eq("id", orderId).single();
       orderKeyRef.current = null;
-      setOrderNotice(`Заказ создан. Номер: ${orderId}. Остаток зарезервирован на 30 минут. Ожидайте согласования оплаты с владельцем.`);
+      if (numberError || !createdOrder) {
+        setOrderNotice("Заказ создан и зарезервирован на 30 минут. Короткий номер пока не загрузился — откройте «Мои заказы» чуть позже.");
+      } else {
+        setOrderNotice(`Заказ создан. Номер: ${publicId("ORD", createdOrder.public_number)}. Остаток зарезервирован на 30 минут. Ожидайте согласования оплаты с владельцем.`);
+      }
       notify("Заказ успешно создан");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Не удалось создать заказ.";
@@ -316,6 +323,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [saving,setSaving] = useState(false);
   const [message,setMessage] = useState("");
   const [orders,setOrders] = useState<any[]>([]);
+  const [customerNumbers,setCustomerNumbers] = useState<Record<string,number>>({});
   const [ordersLoading,setOrdersLoading] = useState(true);
   const [ordersError,setOrdersError] = useState("");
   const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
@@ -327,10 +335,19 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
     setOrdersLoading(true);setOrdersError("");
     const {data,error}=await supabase.from("orders")
-      .select("id,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
+      .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
       .order("created_at",{ascending:false}).limit(100);
     if(error){setOrdersError("Не удалось загрузить заказы: "+error.message);setOrders([]);}
-    else {setOrders(data??[]);setOrderTargets({});}
+    else {
+      const rows=data??[];
+      setOrders(rows);setOrderTargets({});
+      const customerIds=[...new Set(rows.map((order:any)=>order.customer_id))];
+      if(customerIds.length){
+        const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
+        if(profilesError)setOrdersError("Не удалось загрузить короткие номера клиентов: "+profilesError.message);
+        else setCustomerNumbers(Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number])));
+      } else setCustomerNumbers({});
+    }
     setOrdersLoading(false);
   };
   useEffect(()=>{void loadOrders();},[]);
@@ -403,7 +420,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const matchesStatus=orderStatusFilter==="all"||order.status===orderStatusFilter;
     const supplierName=suppliers.find(s=>s.id===order.supplier_id)?.name??"";
     const query=orderSearch.trim().toLocaleLowerCase("ru-RU");
-    const matchesSearch=!query||[order.id,order.customer_id,supplierName,String(order.gigabytes),String(order.amount_kopecks/100)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(query));
+    const matchesSearch=!query||[publicId("ORD",order.public_number),order.id,publicId("USR",customerNumbers[order.customer_id]??0),order.customer_id,supplierName,publicId("SUP",suppliers.find(s=>s.id===order.supplier_id)?.publicNumber??0,4),publicId("PKG",packages.find(p=>p.id===order.package_id)?.publicNumber??0,4),String(order.gigabytes),String(order.amount_kopecks/100)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(query));
     return matchesStatus&&matchesSearch;
   });
   return <><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление поставщиками, ценами, остатками и заказами."/>
@@ -440,13 +457,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           return <article className="admin-order" key={order.id}>
             <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</b><span>{statusLabels[order.status]??order.status}</span></div>
             <div className="admin-order-meta"><span>{money(order.amount_kopecks/100)}</span><span>{new Date(order.created_at).toLocaleString("ru-RU")}</span></div>
-            <p className="hint">Заказ: {order.id.slice(0,8)} · Клиент: {order.customer_id.slice(0,8)} · Пакет: {pack?.gb??order.gigabytes} ГБ</p>
+            <p className="hint">Заказ: {publicId("ORD",order.public_number)} · Клиент: {publicId("USR",customerNumbers[order.customer_id]??0)} · Поставщик: {publicId("SUP",supplier?.publicNumber??0,4)} · Пакет: {publicId("PKG",pack?.publicNumber??0,4)}</p>
             <button className="button button-outline small admin-detail-toggle" onClick={()=>setExpandedOrder(expanded? "":order.id)}>{expanded?"Скрыть подробности":"Подробности заказа"}</button>
             {expanded&&<div className="admin-order-details">
-              <div><span>ID заказа</span><code>{order.id}</code></div>
-              <div><span>ID клиента</span><code>{order.customer_id}</code></div>
-              <div><span>ID поставщика</span><code>{order.supplier_id}</code></div>
-              <div><span>ID пакета</span><code>{order.package_id}</code></div>
+              <div><span>Номер заказа</span><b>{publicId("ORD",order.public_number)}</b></div>
+              <div><span>Номер клиента</span><b>{publicId("USR",customerNumbers[order.customer_id]??0)}</b></div>
+              <div><span>Номер поставщика</span><b>{publicId("SUP",supplier?.publicNumber??0,4)}</b></div>
+              <div><span>Номер пакета</span><b>{publicId("PKG",pack?.publicNumber??0,4)}</b></div>
               <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
             </div>}
             {next.length>0&&<div className="admin-order-actions">
