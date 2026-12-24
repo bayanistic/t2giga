@@ -294,9 +294,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     void supabase.from("supplier_inventory").select("total_gb,reserved_gb").eq("supplier_id",selected.id).single()
       .then(({data,error})=>{
         if(!active)return;
-        if(error){setMessage("Не удалось загрузить остаток: "+error.message);return;}
-        setTotalGb(data.total_gb);setReservedGb(data.reserved_gb);
-      }).finally(()=>{if(active)setLoading(false);});
+        if(error){setMessage("Не удалось загрузить остаток: "+error.message);}
+        else {setTotalGb(data.total_gb);setReservedGb(data.reserved_gb);}
+        setLoading(false);
+      },(error:unknown)=>{
+        if(!active)return;
+        setMessage("Не удалось загрузить остаток: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+        setLoading(false);
+      });
     return ()=>{active=false;};
   },[supplierId,suppliers,packages]);
   const save = async()=>{
