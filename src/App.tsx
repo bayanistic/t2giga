@@ -538,7 +538,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setUpdatingOrder("");
   };
   const filteredCustomers=customers.filter(customer=>{
-    const q=customerSearch.trim().toLocaleLowerCase("ru-RU");
+    const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
     return !q || [customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
   });
   const filteredOrders=orders.filter(order=>{
