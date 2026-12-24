@@ -593,7 +593,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     });
     if(error)setOrdersError("Статус заказа не изменён: "+error.message);
     else {
-      const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId}});
+      const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
       await loadOrders();
       if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+deliveryError.message);
       else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
