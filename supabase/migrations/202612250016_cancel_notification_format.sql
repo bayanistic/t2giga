@@ -88,22 +88,14 @@ begin
       'reason', case when p_new_status = 'cancelled' then btrim(p_reason) else null end)
   );
 
-  v_title := case p_new_status
-    when 'awaiting_payment' then 'Заказ принят'
-    when 'paid' then 'Оплата подтверждена'
-    when 'transferring' then 'Передача гигабайтов началась'
-    when 'completed' then 'Заказ завершён'
-    when 'cancelled' then 'Изменение статуса заказа'
-    when 'expired' then 'Заказ закрыт владельцем'
-    else 'Обновление заказа'
-  end;
+  v_title := 'Изменение статуса заказа';
   v_body := case p_new_status
-    when 'awaiting_payment' then 'Владелец получил заказ и свяжется с вами для согласования оплаты.'
-    when 'paid' then 'Оплата отмечена владельцем. Ожидайте передачи гигабайтов.'
-    when 'transferring' then 'Владелец начал передачу гигабайтов. Следите за обновлением.'
+    when 'awaiting_payment' then 'Заказ принят владельцем. Он свяжется с вами для согласования оплаты.'
+    when 'paid' then 'Оплата подтверждена владельцем. Ожидайте передачи гигабайтов.'
+    when 'transferring' then 'Владелец начал передачу гигабайтов.'
     when 'completed' then 'Передача гигабайтов завершена. Спасибо за покупку!'
-    when 'cancelled' then 'Заказ отменён владельцем.' || E'\n' ||
-      'Причина: ' || btrim(p_reason) || '.' || E'\n' ||
+    when 'cancelled' then 'Заказ отменён владельцем.' || E'\\n' ||
+      'Причина: ' || btrim(p_reason) || '.' || E'\\n' ||
       'Резерв освобождён.'
     when 'expired' then 'Заказ закрыт владельцем. Резерв освобождён.'
     else 'Статус вашего заказа обновлён.'
@@ -112,13 +104,17 @@ begin
   insert into public.notifications(user_id, order_id, order_status, title, body)
   values (
     v_order.customer_id, v_order.id, p_new_status, v_title,
-    case when p_new_status = 'cancelled' then
-      'Заказ ORD-' || lpad(v_order.public_number::text, 6, '0') ||
-      ' на ' || v_order.gigabytes::text || ' ГБ отменён.' || E'\n\n' || v_body
-    else
-      v_body || ' Заказ ORD-' || lpad(v_order.public_number::text, 6, '0') ||
-      ', объём ' || v_order.gigabytes::text || ' ГБ.'
-    end
+    'Заказ ORD-' || lpad(v_order.public_number::text, 6, '0') ||
+    ' на ' || v_order.gigabytes::text || ' ГБ — ' ||
+    case p_new_status
+      when 'awaiting_payment' then 'принят.'
+      when 'paid' then 'оплачен.'
+      when 'transferring' then 'передаётся.'
+      when 'completed' then 'завершён.'
+      when 'cancelled' then 'отменён.'
+      when 'expired' then 'закрыт.'
+      else 'обновлён.'
+    end || E'\\n\\n' || v_body
   )
   on conflict (order_id, order_status) do nothing;
 end;
