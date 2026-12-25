@@ -44,6 +44,7 @@ export default function App() {
   const [authName, setAuthName] = useState("");
   const [authRole, setAuthRole] = useState<"owner" | "customer" | null>(null);
   const [authError, setAuthError] = useState("");
+  const [authRetryKey, setAuthRetryKey] = useState(0);
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderNotice, setOrderNotice] = useState("");
   const orderKeyRef = useRef<{ signature: string; key: string } | null>(null);
@@ -51,6 +52,8 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    setAuthStatus("checking");
+    setAuthError("");
     async function authenticateTelegram() {
       const webApp = window.Telegram?.WebApp;
       if (!webApp?.initData) {
@@ -93,7 +96,7 @@ export default function App() {
     }
     void authenticateTelegram();
     return () => { active = false; };
-  }, []);
+  }, [authRetryKey]);
 
   useEffect(() => {
     if (!supabase) {
@@ -270,7 +273,7 @@ export default function App() {
       <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Проверка Telegram" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
     </header>
     {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span>{dbStatus === "error" && <button className="button button-outline small" onClick={() => setCatalogRefreshKey(value => value + 1)}>Повторить загрузку</button>}</div> : null}
-    {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{authError}</span></div> : null}
+    {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{/устарела|заново|войдите/i.test(authError) ? "Сессия Telegram устарела. Закройте мини-приложение и откройте его снова через бота @T2_Giga." : authError}</span><button className="button button-outline small" onClick={() => setAuthRetryKey(value => value + 1)}>Повторить вход</button></div> : null}
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
