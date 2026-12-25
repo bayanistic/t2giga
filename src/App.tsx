@@ -1088,7 +1088,16 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     async function load(){
       if(!supabase){setLoading(false);return;}
       const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,created_at").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-      if(active){setPublished(error?[]:data??[]);setLoading(false);}
+      let enriched=data??[];
+      if(!error&&enriched.length){
+        const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
+        if(orderIds.length){
+          const {data:orderRows}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
+          const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
+          enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
+        }
+      }
+      if(active){setPublished(error?[]:enriched);setLoading(false);}
     }
     void load();
     return ()=>{active=false;};
@@ -1102,7 +1111,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
           <div className="review-person-meta"><b>Покупатель</b><small>{new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
         </div>
         <div className="review-details">
-          <div className="review-product-row"><span className="review-stars" aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}</span><span className="review-package">Пакет по заказу</span></div>
+          <div className="review-product-row"><span className="review-stars" aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}</span><span className="review-package">{review.gigabytes?`${review.gigabytes} ГБ`:"Объём не указан"}</span></div>
           <div className="review-supplier">Продавец: {supplier?.name??"Не указан"}</div>
         </div>
         <p>{review.body}</p>
