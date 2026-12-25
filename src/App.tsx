@@ -213,7 +213,7 @@ export default function App() {
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
     if (tab === "profile") return <ProfilePage open={setPage} authenticated={authStatus === "authenticated"} authName={authName} />;
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onBuy={buySupplier} />;
+    if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "actions") return <ActionsPage />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
@@ -296,11 +296,11 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   <div className="metric-grid"><Metric label="Поставщиков" value={String(suppliers.length)}/><Metric label="Доступно всего" value={`${totalStock} ГБ`}/></div>
   {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><span className="supplier-stock-stat">{s.stock} ГБ доступно</span></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
-function ShopPage({suppliers,packages,loading,onBuy}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onBuy:(s:Supplier,gb?:number)=>void}) {
+function ShopPage({suppliers,packages,loading,onSelectPackage}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onSelectPackage:(gb:number)=>void}) {
   return <><SectionTitle eyebrow="КАТАЛОГ ТОВАРОВ" title="Магазин" description="Выберите пакет гигабайтов. На следующем шаге сравните цены разных продавцов."/>
     {packages.length ? <div className="product-grid">{packages.map(p=>{
       const available=suppliers.filter(s=>p.gb<=s.stock&&s.prices[p.gb]!==undefined);
-      return <button type="button" className="product-card product-card-button" key={p.id} onClick={()=>onBuy(available[0] || suppliers[0],p.gb)} disabled={!available.length}>
+      return <button type="button" className="product-card product-card-button" key={p.id} onClick={()=>onSelectPackage(p.gb)}>
         <div className="product-visual"><ShoppingBag size={30}/><span>{p.gb} ГБ</span></div>
         <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span><h2>{p.gb} ГБ</h2><p>{available.length ? `Предложений продавцов: ${available.length}` : "Сейчас нет в наличии"}</p><small>{available.length ? "Нажмите, чтобы сравнить продавцов и цены" : "Пакет временно недоступен"}</small></div>
       </button>;
