@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     if (!response.ok || !result.ok) throw new Error(result.description || "Telegram setWebhook failed");
     return json({ ok: true, message: "Webhook Telegram успешно подключён." });
   } catch (error) {
-    console.error("telegram-webhook-setup:", error);
-    return json({ error: error instanceof Error ? error.message : "Ошибка подключения webhook." }, 500);
+    console.error("telegram-webhook-setup: internal error");
+    return json({ error: "Не удалось подключить Telegram. Попробуйте позже." }, 500);
   }
 });
