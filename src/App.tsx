@@ -109,7 +109,7 @@ export default function App() {
     async function loadCatalog() {
       try {
       const [supplierRes, packageRes, priceRes, stockRes, reviewRes] = await Promise.all([
-        supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active").eq("is_active", true).order("sort_order"),
+        supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active,next_restock_date").eq("is_active", true).order("sort_order"),
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
@@ -140,13 +140,6 @@ export default function App() {
         }
       }
       const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb] as [string, number]));
-      const restockRes = await supabase!.from("suppliers").select("id,next_restock_date").eq("is_active", true);
-      if (restockRes.error) {
-        setDbError(`suppliers (next_restock_date): ${restockRes.error.code || "без кода"} — ${restockRes.error.message}`);
-        setDbStatus("error");
-        return;
-      }
-      const restockBySupplier = new Map<string, string | null>((restockRes.data ?? []).map((s: any) => [s.id, s.next_restock_date ?? null] as [string, string | null]));
       const loadedSuppliers: Supplier[] = (supplierRes.data ?? []).map((s: any) => ({
         id: s.id,
         publicNumber: s.public_number,
@@ -155,7 +148,7 @@ export default function App() {
         stock: stockBySupplier.get(s.id) ?? 0,
         avatar: s.name.trim().charAt(0).toUpperCase(),
         prices: pricesBySupplier.get(s.id) ?? {},
-        nextRestockDate: restockBySupplier.get(s.id) ?? null
+        nextRestockDate: s.next_restock_date ?? null
       }));
       setDbError("");
       setSuppliers(loadedSuppliers);
@@ -374,7 +367,7 @@ function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void})
 function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void}) {
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
   const [clock,setClock]=useState(Date.now());
-  useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),1000);return ()=>window.clearInterval(timer);},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),60000);return ()=>window.clearInterval(timer);},[]);
   const legacyDays:Record<string,number>={"никита":7,"роман":8,"вениамин":10,"елена":23};
   const restockDates=suppliers.map(s=>{
     if(s.nextRestockDate){
