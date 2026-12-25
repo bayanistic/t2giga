@@ -334,3 +334,14 @@
 .supplier-rating-stars{display:flex;gap:2px;align-items:center}
 .supplier-rating-stars .rating-star{display:inline-block;font-size:23px;line-height:1;background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent}
 .supplier-rating-content>small{font-size:11px;color:var(--muted)}
+
+
+/* Square product artwork and compact package card copy */
+.product-card-button .product-visual{height:auto;aspect-ratio:1/1;flex-direction:column;gap:10px}
+.product-card-button .product-details{min-height:76px}
+.product-card-button .product-details .product-price{font-size:clamp(15px,3vw,20px)}
+@media(max-width:560px){
+ .product-card-button .product-visual{height:auto;aspect-ratio:1/1;gap:8px}
+ .product-card-button .product-details{min-height:64px}
+ .product-card-button .product-details .product-price{font-size:15px}
+}
