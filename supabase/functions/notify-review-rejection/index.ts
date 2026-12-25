@@ -44,6 +44,9 @@ Deno.serve(async (req) => {
     if (eventError || !event) return json({ error: "Событие отклонения не найдено." }, 404);
     if (event.telegram_delivery_status === "sent") return json({ ok: true, delivery: "already_sent" });
 
+    const { data: order, error: orderError } = await admin.from("orders")
+      .select("public_number,gigabytes").eq("id", event.order_id).single();
+    if (orderError) throw orderError;
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("telegram_chat_id").eq("id", event.customer_id).single();
     if (profileError) throw profileError;
@@ -55,8 +58,16 @@ Deno.serve(async (req) => {
     }
     if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
     try {
-      await sendTelegram(botToken, Number(profile.telegram_chat_id),
-        `T2 Giga\nОтзыв отклонён\n\nПричина: ${event.reason}`);
+      await sendTelegram(botToken, Number(profile.telegram_chat_id), [
+        "T2 Giga",
+        "",
+        "Изменение статуса отзыва",
+        "",
+        `Заказ ORD-${String(order.public_number).padStart(6, "0")} на ${order.gigabytes} ГБ — отзыв отклонён.`,
+        "",
+        "Отзыв не прошёл модерацию.",
+        `Причина: ${event.reason}`,
+      ].join("\n"));
       await admin.from("review_rejection_events").update({
         telegram_delivery_status: "sent", telegram_error: null,
       }).eq("id", event.id);
