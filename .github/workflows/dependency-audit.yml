@@ -5,20 +5,23 @@ on:
     branches: [main]
     paths:
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/dependency-audit.yml"
   pull_request:
     paths:
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/dependency-audit.yml"
   schedule:
     - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   audit:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,7 +30,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Generate dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile when running on main
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "build: add or refresh npm lockfile"
+            git push
+          fi
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit dependencies
         run: npm audit --audit-level=high
