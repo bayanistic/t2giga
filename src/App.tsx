@@ -612,6 +612,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [orders,setOrders] = useState<any[]>([]);
   const [customerNumbers,setCustomerNumbers] = useState<Record<string,number>>({});
   const [ordersLoading,setOrdersLoading] = useState(true);
+  const [ordersLoadingMore,setOrdersLoadingMore] = useState(false);
+  const [ordersHasMore,setOrdersHasMore] = useState(true);
   const [ordersError,setOrdersError] = useState("");
   const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
   const [updatingOrder,setUpdatingOrder] = useState("");
@@ -767,11 +769,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setOrdersLoading(true);setOrdersError("");
     const {data,error}=await supabase.from("orders")
       .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
-      .order("created_at",{ascending:false}).limit(100);
-    if(error){setOrdersError("Не удалось загрузить заказы: "+error.message);setOrders([]);}
+      .order("created_at",{ascending:false}).range(0,99);
+    if(error){setOrdersError("Не удалось загрузить заказы: "+error.message);setOrders([]);setOrdersHasMore(false);}
     else {
       const rows=data??[];
-      setOrders(rows);setOrderTargets({});
+      setOrders(rows);setOrdersHasMore(rows.length===100);setOrderTargets({});
       const customerIds=[...new Set(rows.map((order:any)=>order.customer_id))];
       if(customerIds.length){
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
@@ -780,6 +782,27 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       } else setCustomerNumbers({});
     }
     setOrdersLoading(false);
+  };
+  const loadMoreOrders = async()=>{
+    if(!supabase||ordersLoadingMore||!ordersHasMore)return;
+    setOrdersLoadingMore(true);setOrdersError("");
+    const from=orders.length;
+    const {data,error}=await supabase.from("orders")
+      .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
+      .order("created_at",{ascending:false}).range(from,from+99);
+    if(error)setOrdersError("Не удалось загрузить следующие заказы: "+error.message);
+    else {
+      const rows=data??[];
+      setOrders(old=>[...old,...rows]);
+      setOrdersHasMore(rows.length===100);
+      const customerIds=[...new Set(rows.map((order:any)=>order.customer_id).filter((id:string)=>customerNumbers[id]===undefined))];
+      if(customerIds.length){
+        const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
+        if(profilesError)setOrdersError("Заказы загружены, но не удалось получить номера клиентов: "+profilesError.message);
+        else setCustomerNumbers(old=>({...old,...Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number]))}));
+      }
+    }
+    setOrdersLoadingMore(false);
   };
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
@@ -1039,7 +1062,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">Последние 100 заказов. Найдите заказ по ID, клиенту, поставщику, объёму или сумме.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История заказов загружается блоками по 100 записей. Поиск работает по уже загруженным заказам.</p></div><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
@@ -1076,6 +1099,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
             </div>}
           </article>;
         })}</div>}
+      {ordersHasMore&&<button className="button button-outline full" disabled={ordersLoadingMore||ordersLoading} onClick={()=>void loadMoreOrders()}>{ordersLoadingMore?"Загружаем…":`Загрузить ещё 100 заказов (${orders.length} загружено)`}</button>}
+      {!ordersHasMore&&orders.length>0&&<p className="hint">Показана вся история заказов: {orders.length} записей.</p>}
     </div>
      </details>
    <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
