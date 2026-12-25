@@ -546,3 +546,30 @@
   .review-supplier{font-size:13px}
   .review-list .review p{font-size:15px;line-height:1.7}
 }
+
+
+/* Compact historical review metadata: seller sits directly below rating */
+.review-list .review-details{gap:2px}
+.review-list .review-product-row{gap:8px}
+.review-list .review-stars{font-size:15px;letter-spacing:1.5px}
+.review-list .review-package{font-size:12px}
+.review-list .review-supplier{font-size:10px;line-height:1.2;margin-top:0}
+@media(max-width:700px){
+ .review-list .review-stars{font-size:14px}
+ .review-list .review-package{font-size:12px}
+ .review-list .review-supplier{font-size:10px}
+}
+/* Supplier rating hierarchy and shared review-card layout */
+.supplier-rating-panel{align-items:flex-start;padding:20px}
+.supplier-rating-content{display:grid;gap:10px}
+.supplier-rating-label{grid-column:auto;color:#f2f5eb;font-size:clamp(23px,5vw,30px);font-weight:800;letter-spacing:-.03em}
+.supplier-rating-value{gap:12px}
+.supplier-rating-value strong{font-size:clamp(32px,7vw,42px)}
+.supplier-rating-stars .rating-star{font-size:clamp(22px,5vw,28px)}
+.supplier-rating-content>small{font-size:12px;text-align:left}
+.supplier-profile-page .review-list .review{display:grid;gap:12px;padding:18px}
+.supplier-profile-page .review-details{gap:2px}
+.supplier-profile-page .review-product-row{gap:8px}
+.supplier-profile-page .review-stars{font-size:15px;letter-spacing:1.5px}
+.supplier-profile-page .review-package{font-size:12px}
+.supplier-profile-page .review-supplier{font-size:10px;line-height:1.2}
