@@ -1087,7 +1087,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     let active=true;
     async function load(){
       if(!supabase){setLoading(false);return;}
-      const {data,error}=await supabase.from("reviews").select("id,supplier_id,rating,body,created_at").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,created_at").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
       if(active){setPublished(error?[]:data??[]);setLoading(false);}
     }
     void load();
@@ -1096,9 +1096,29 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
   return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы публикуются по завершённым заказам."/>
     <div className="review-list">{published.map(review=>{
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
-      return <article className="review" key={review.id}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/><b>Покупатель</b></div><span><span style={{color:"#eab308"}} aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span> · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
+      return <article className="review" key={review.id}>
+        <div className="review-person">
+          <img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/>
+          <div className="review-person-meta"><b>Покупатель</b><small>{new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
+        </div>
+        <div className="review-details">
+          <div className="review-product-row"><span className="review-stars" aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}</span><span className="review-package">Пакет по заказу</span></div>
+          <div className="review-supplier">Продавец: {supplier?.name??"Не указан"}</div>
+        </div>
+        <p>{review.body}</p>
+      </article>;
     })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
-    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/><b>{r.author}</b></div><span><span style={{color:"#eab308"}} aria-label="Оценка 5 из 5">★★★★★</span> · {r.review_date} · {r.package_label}</span></div>{supplier&&<p className="hint">Продавец: {supplier.name}</p>}<p>{r.body}</p></article>;})}</div>
+    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}>
+      <div className="review-person">
+        <img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/>
+        <div className="review-person-meta"><b>{r.author}</b><small>{r.review_date}</small></div>
+      </div>
+      <div className="review-details">
+        <div className="review-product-row"><span className="review-stars" aria-label="Оценка 5 из 5">★★★★★</span><span className="review-package">{r.package_label}</span></div>
+        <div className="review-supplier">Продавец: {supplier?.name??"Не указан"}</div>
+      </div>
+      <p>{r.body}</p>
+    </article>;})}</div>
   </>;
 }
 function LogPage() {return <><SectionTitle eyebrow="ПРОЗРАЧНОСТЬ" title="Журнал продаж" description="Публичные записи будут появляться после фактической передачи гигабайтов."/><div className="empty-panel"><History/><b>Пока нет новых событий</b><span>Исторические объёмы не превращаются в фиктивные записи журнала.</span></div></>}
