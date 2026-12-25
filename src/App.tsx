@@ -645,6 +645,35 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [broadcastBusy,setBroadcastBusy] = useState<"preview"|"test"|"send"| "">("");
   const [broadcastResult,setBroadcastResult] = useState("");
   const [broadcastError,setBroadcastError] = useState("");
+  const [stats,setStats] = useState({totalOrders:0,todayOrders:0,completedOrders:0,cancelledOrders:0,customers:0,suppliers:0,pendingReviews:0,averageRating:0});
+  const [statsLoading,setStatsLoading] = useState(true);
+  const [statsError,setStatsError] = useState("");
+  const loadStats = async()=>{
+    if(!supabase){setStatsError("Нет подключения к Supabase.");setStatsLoading(false);return;}
+    setStatsLoading(true);setStatsError("");
+    const now=new Date();
+    const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).toISOString();
+    const dayEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).toISOString();
+    const [total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows]=await Promise.all([
+      supabase.from("orders").select("id",{count:"exact",head:true}),
+      supabase.from("orders").select("id",{count:"exact",head:true}).gte("created_at",dayStart).lt("created_at",dayEnd),
+      supabase.from("orders").select("id",{count:"exact",head:true}).eq("status","completed"),
+      supabase.from("orders").select("id",{count:"exact",head:true}).in("status",["cancelled","expired"]),
+      supabase.from("profiles").select("id",{count:"exact",head:true}).eq("role","customer"),
+      supabase.from("suppliers").select("id",{count:"exact",head:true}).eq("is_active",true),
+      supabase.from("reviews").select("id",{count:"exact",head:true}).eq("is_published",false),
+      supabase.from("reviews").select("rating").eq("is_published",true).limit(10000)
+    ]);
+    const failed=[total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows].find(result=>result.error);
+    if(failed?.error){setStatsError("Не удалось загрузить статистику: "+failed.error.message);setStatsLoading(false);return;}
+    const ratings=(ratingRows.data??[]).map((row:any)=>Number(row.rating)).filter((value:number)=>Number.isFinite(value)&&value>=1&&value<=5);
+    setStats({
+      totalOrders:total.count??0,todayOrders:today.count??0,completedOrders:completed.count??0,
+      cancelledOrders:cancelled.count??0,customers:customersCount.count??0,suppliers:suppliersCount.count??0,
+      pendingReviews:pending.count??0,averageRating:ratings.length?ratings.reduce((sum:number,value:number)=>sum+value,0)/ratings.length:0
+    });
+    setStatsLoading(false);
+  };
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
@@ -786,6 +815,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBroadcastBusy("");
   };
   useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
+  useEffect(()=>{void loadStats();},[]);
   useEffect(()=>{const timer=window.setInterval(()=>{void loadReviews();},30000);return ()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
@@ -904,7 +934,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     return matchesStatus&&matchesSearch;
   });
   return <><style>{`
-    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
+    .admin-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}\n    .admin-stats-panel{margin:14px 0;padding:16px;border:1px solid var(--border,#26352d);border-radius:16px;background:var(--surface,#101813)}\n    .admin-stats-panel .admin-orders-heading{margin-bottom:12px}\n    .admin-stats-grid .metric{min-width:0}\n    @media(max-width:520px){.admin-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
     .admin-section>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px;cursor:pointer;min-height:64px}
     .admin-section>summary::-webkit-details-marker{display:none}
     .admin-section>summary:after{content:"＋";font-size:20px;opacity:.8}
@@ -916,6 +946,20 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     .admin-section>.admin-editor{margin:0;border:0;border-top:1px solid var(--border,#26352d);border-radius:0}
   `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление T2 Giga в отдельных раскрывающихся разделах."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
+    <section className="admin-stats-panel">
+      <div className="admin-orders-heading"><div><h2>Статистика T2 Giga</h2><p className="hint">Показатели загружены напрямую из базы данных.</p></div><button className="button button-outline small" disabled={statsLoading} onClick={()=>void loadStats()}>{statsLoading?"Обновляем…":"Обновить"}</button></div>
+      {statsError&&<p className="admin-message admin-error" role="alert">{statsError}</p>}
+      <div className="admin-stats-grid">
+        <Metric label="Всего заказов" value={statsLoading?"…":String(stats.totalOrders)}/>
+        <Metric label="Заказов сегодня" value={statsLoading?"…":String(stats.todayOrders)}/>
+        <Metric label="Завершено" value={statsLoading?"…":String(stats.completedOrders)}/>
+        <Metric label="Отменено / истекло" value={statsLoading?"…":String(stats.cancelledOrders)}/>
+        <Metric label="Покупатели" value={statsLoading?"…":String(stats.customers)}/>
+        <Metric label="Активные продавцы" value={statsLoading?"…":String(stats.suppliers)}/>
+        <Metric label="Отзывы на проверке" value={statsLoading?"…":String(stats.pendingReviews)}/>
+        <Metric label="Средний рейтинг" value={statsLoading?"…":stats.averageRating?stats.averageRating.toFixed(1)+" / 5":"—"}/>
+      </div>
+    </section>
     <details className="admin-section">
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
