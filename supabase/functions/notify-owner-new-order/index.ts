@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
   if (!authorization) return json({ error: "Требуется авторизация." }, 401);
 
   let alertClaimed = false;
+  let alertOrderId: string | null = null;
   try {
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: authorization } },
@@ -60,6 +61,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const orderId = body?.orderId;
+    alertOrderId = typeof orderId === "string" ? orderId : null;
     if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) {
       return json({ error: "Некорректный заказ." }, 400);
     }
@@ -164,7 +166,7 @@ Deno.serve(async (req) => {
       const { error: failedUpdateError } = await admin.from("owner_order_alerts").update({
         telegram_delivery_status: "failed",
         telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
-      }).eq("order_id", typeof orderId === "string" ? orderId : "");
+      }).eq("order_id", alertOrderId ?? "");
       if (failedUpdateError) console.error("owner order alert failure update:", failedUpdateError);
     }
     const details = error && typeof error === "object"
