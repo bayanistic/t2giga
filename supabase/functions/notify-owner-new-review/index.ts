@@ -26,12 +26,15 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  let alertClaimed = false;
+  let alertReviewId: string | null = null;
   try {
     const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
     const body = await req.json();
     const reviewId = body?.reviewId;
+    alertReviewId = typeof reviewId === "string" ? reviewId : null;
     if (typeof reviewId !== "string" || !/^[0-9a-f-]{36}$/i.test(reviewId)) return json({ error: "Некорректный отзыв." }, 400);
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,order_id,rating,body,author_name,is_anonymous,supplier_id").eq("id", reviewId).maybeSingle();
@@ -40,12 +43,10 @@ Deno.serve(async (req) => {
     const { data: order, error: orderError } = await admin.from("orders")
       .select("public_number,gigabytes").eq("id", review.order_id).single();
     if (orderError) throw orderError;
-    const { data: inserted, error: insertError } = await admin.from("owner_review_alerts").insert({ review_id: reviewId, telegram_delivery_status: "pending" }).select("review_id").maybeSingle();
-    if (insertError) {
-      if (insertError.code === "23505") return json({ ok: true, delivery: "already_processed" });
-      throw insertError;
-    }
-    if (!inserted) return json({ ok: true, delivery: "already_processed" });
+    const { data: claimed, error: claimError } = await admin.rpc("claim_owner_review_alert", { p_review_id: reviewId });
+    if (claimError) throw claimError;
+    if (!claimed) return json({ ok: true, delivery: "already_processed" });
+    alertClaimed = true;
     const [{ data: owner, error: ownerError }, { data: supplier, error: supplierError }] = await Promise.all([
       admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
       admin.from("suppliers").select("name").eq("id", review.supplier_id).single(),
@@ -53,7 +54,12 @@ Deno.serve(async (req) => {
     if (ownerError) throw ownerError;
     if (supplierError) throw supplierError;
     if (!owner?.telegram_chat_id) {
-      await admin.from("owner_review_alerts").update({ telegram_delivery_status: "not_linked", telegram_error: "Владелец ещё не подключил Telegram-бота командой /start." }).eq("review_id", reviewId);
+      const { error: notLinkedError } = await admin.from("owner_review_alerts").update({
+        telegram_delivery_status: "not_linked",
+        telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
+      }).eq("review_id", reviewId);
+      if (notLinkedError) throw notLinkedError;
+      alertClaimed = false;
       return json({ ok: true, delivery: "not_linked" });
     }
     if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
@@ -71,9 +77,20 @@ Deno.serve(async (req) => {
       "Статус: ожидает проверки владельцем.",
     ].join("\n");
     await sendTelegram(botToken, Number(owner.telegram_chat_id), message);
-    await admin.from("owner_review_alerts").update({ telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString() }).eq("review_id", reviewId);
+    const { error: sentUpdateError } = await admin.from("owner_review_alerts").update({
+      telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
+    }).eq("review_id", reviewId);
+    if (sentUpdateError) throw sentUpdateError;
+    alertClaimed = false;
     return json({ ok: true, delivery: "sent" });
   } catch (error) {
+    if (alertClaimed && alertReviewId) {
+      const { error: failedUpdateError } = await admin.from("owner_review_alerts").update({
+        telegram_delivery_status: "failed",
+        telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
+      }).eq("review_id", alertReviewId);
+      if (failedUpdateError) console.error("owner review alert failure update:", failedUpdateError);
+    }
     console.error("notify-owner-new-review:", error);
     return json({ error: error instanceof Error ? error.message : "Notification error" }, 500);
   }
