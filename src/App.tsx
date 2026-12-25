@@ -688,7 +688,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [message,setMessage] = useState("");
   const [orders,setOrders] = useState<any[]>([]);
   const [customerNumbers,setCustomerNumbers] = useState<Record<string,number>>({});
-  const [ordersLoading,setOrdersLoading] = useState(true);
+  const [ordersLoading,setOrdersLoading] = useState(false);
   const [ordersLoadingMore,setOrdersLoadingMore] = useState(false);
   const [ordersHasMore,setOrdersHasMore] = useState(true);
   const [ordersError,setOrdersError] = useState("");
@@ -702,7 +702,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [adminReviews,setAdminReviews] = useState<any[]>([]);
   const [historicalAdminReviews,setHistoricalAdminReviews] = useState<any[]>([]);
   const [customers,setCustomers] = useState<any[]>([]);
-  const [customersLoading,setCustomersLoading] = useState(true);
+  const [customersLoading,setCustomersLoading] = useState(false);
   const [customersError,setCustomersError] = useState("");
   const [customerSearch,setCustomerSearch] = useState("");
   const [promos,setPromos] = useState<any[]>([]);
@@ -720,7 +720,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promoEnds,setPromoEnds] = useState("");
   const [promoType,setPromoType] = useState<"public"|"private"|"personal">("public");
   const [promoTelegramId,setPromoTelegramId] = useState("");
-  const [reviewsLoading,setReviewsLoading] = useState(true);
+  const [reviewsLoading,setReviewsLoading] = useState(false);
   const [reviewsError,setReviewsError] = useState("");
   const [botSetupBusy,setBotSetupBusy] = useState(false);
   const [botSetupMessage,setBotSetupMessage] = useState("");
@@ -734,6 +734,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [broadcastHistoryLoading,setBroadcastHistoryLoading] = useState(false);
   const [stats,setStats] = useState({totalOrders:0,todayOrders:0,completedOrders:0,cancelledOrders:0,customers:0,suppliers:0,pendingReviews:0,averageRating:0});
   const [statsLoading,setStatsLoading] = useState(true);
+  const loadedAdminSections = useRef(new Set<string>());
+  const [supplierSectionOpen,setSupplierSectionOpen] = useState(false);
+  const [reviewsSectionOpen,setReviewsSectionOpen] = useState(false);
   const [statsError,setStatsError] = useState("");
   const loadStats = async()=>{
     if(!supabase){setStatsError("Нет подключения к Supabase.");setStatsLoading(false);return;}
@@ -992,11 +995,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось выполнить рассылку.");}
     finally{setBroadcastBusy("");}
   };
-  useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();void loadBroadcastHistory();},[]);
+  const ensureSectionLoaded=(section:string)=>{
+    if(loadedAdminSections.current.has(section))return;
+    loadedAdminSections.current.add(section);
+    if(section==="orders")void loadOrders();
+    if(section==="customers")void loadCustomers();
+    if(section==="promos"){void loadPromos();if(!loadedAdminSections.current.has("customers")){loadedAdminSections.current.add("customers");void loadCustomers();}}
+    if(section==="reviews"){void loadReviews();void loadHistoricalReviews();}
+    if(section==="telegram")void checkTelegramWebhook();
+    if(section==="broadcast")void loadBroadcastHistory();
+  };
   useEffect(()=>{void loadStats();},[]);
-  useEffect(()=>{const timer=window.setInterval(()=>{void loadReviews();},30000);return ()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
-    if(!selected || !supabase) return;
+    if(!reviewsSectionOpen)return;
+    const timer=window.setInterval(()=>{void loadReviews();},30000);
+    return ()=>window.clearInterval(timer);
+  },[reviewsSectionOpen]);
+  useEffect(()=>{
+    if(!supplierSectionOpen || !selected || !supabase) return;
     let active=true;
     setName(selected.name); setDescription(selected.role); setRestockDate(selected.nextRestockDate ?? ""); setMessage("");
     setPrices(Object.fromEntries(packages.map(p=>[p.gb,String(selected.prices[p.gb] ?? "")])));
@@ -1013,7 +1029,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         setLoading(false);
       });
     return ()=>{active=false;};
-  },[supplierId,suppliers,packages]);
+  },[supplierSectionOpen,supplierId,suppliers,packages]);
   const save = async()=>{
     if(!selected || !supabase || saving)return;
     const total=Number(totalGb);
@@ -1206,7 +1222,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <Metric label="Средний рейтинг" value={statsLoading?"…":stats.averageRating?stats.averageRating.toFixed(1)+" / 5":"—"}/>
       </div>
     </section>
-    <details className="admin-section">
+    <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
         <p className="hint">Состояние webhook проверяется напрямую через Telegram. Покупатели отдельно запускают бота командой /start.</p>
@@ -1219,7 +1235,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="button button-outline small" disabled={botSetupBusy||botWebhookStatus==="checking"} onClick={()=>void checkTelegramWebhook()}>Проверить ещё раз</button>
       </div>
     </details>
-    <details className="admin-section">
+    <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("broadcast");}}>
       <summary><span><b>Массовая рассылка</b><small>Сообщение всем покупателям в Telegram</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
         <h2>Рассылка покупателям</h2>
@@ -1248,7 +1264,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         </article>)}</div>
       </div>
     </details>
-    <details className="admin-section">
+    <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("customers");}}>
       <summary><span><b>Покупатели</b><small>Пользователи, вошедшие через Telegram</small></span><span className="admin-section-count">{customers.length}</span></summary>
       <div className="help-block admin-editor">
         <div className="admin-orders-heading"><div><h2>Покупатели</h2><p className="hint">Профили создаются автоматически при первом успешном входе через Telegram.</p></div><button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Обновить</button></div>
@@ -1257,7 +1273,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         {customersLoading?<p className="hint">Загружаем покупателей…</p>:!customersError&&customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:!customersError&&filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Бот: {customer.telegram_chat_id?"подключён":"не подключён"} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
       </div>
     </details>
-    <details className="admin-section"><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
+    <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)setSupplierSectionOpen(true);}}><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
     <div className="help-block admin-editor">
       <h2>Редактирование поставщика</h2>
       <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -1272,7 +1288,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <button className="button button-primary full" disabled={saving||loading||!selected} onClick={()=>void save()}>{saving?"Сохраняем…":"Сохранить изменения"}</button>
     </div>
      </details>
-   <details className="admin-section"><summary><span><b>Промокоды</b><small>Создание, назначение и отключение скидок</small></span></summary>
+   <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("promos");}}><summary><span><b>Промокоды</b><small>Создание, назначение и отключение скидок</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Промокоды</h2><p className="hint">Создание кодов со скидкой, сроком действия и общим лимитом применений.</p></div><button className="button button-outline small" onClick={()=>void loadPromos()} disabled={promoLoading}>Обновить</button></div>
       <div className="admin-form-grid">
@@ -1294,7 +1310,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       </article>)}</div>}
     </div>
      </details>
-   <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
+   <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("orders");}}><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<div className="admin-message admin-error" role="alert">{ordersError}<button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Повторить загрузку</button></div>}
@@ -1338,7 +1354,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {!ordersHasMore&&orders.length>0&&<p className="hint">Показана вся история заказов: {orders.length} записей.</p>}
     </div>
      </details>
-   <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
+   <details className="admin-section" onToggle={e=>{if(e.currentTarget.open){ensureSectionLoaded("reviews");setReviewsSectionOpen(true);}else setReviewsSectionOpen(false);}}><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Новые отзывы ждут ручного одобрения. Отклонённые отзывы удаляются безвозвратно.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
       {reviewsError&&<div className="admin-message admin-error" role="alert">{reviewsError}<button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Повторить загрузку</button></div>}
