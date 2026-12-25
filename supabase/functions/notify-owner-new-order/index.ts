@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization");
   if (!authorization) return json({ error: "Требуется авторизация." }, 401);
 
+  let alertClaimed = false;
   try {
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: authorization } },
@@ -75,15 +76,11 @@ Deno.serve(async (req) => {
       return json({ error: "Заказ не найден или не принадлежит пользователю." }, 404);
     }
 
-    // Claim a unique alert row. Duplicate invocations never send a second message.
-    const { data: inserted, error: insertError } = await admin.from("owner_order_alerts")
-      .insert({ order_id: orderId, telegram_delivery_status: "pending" })
-      .select("id").maybeSingle();
-    if (insertError) {
-      if (insertError.code === "23505") return json({ ok: true, delivery: "already_processed" });
-      throw insertError;
-    }
-    if (!inserted) return json({ ok: true, delivery: "already_processed" });
+    // Atomically claim a new alert or retry a failed/abandoned attempt.
+    const { data: claimed, error: claimError } = await admin.rpc("claim_owner_order_alert", { p_order_id: orderId });
+    if (claimError) throw claimError;
+    if (!claimed) return json({ ok: true, delivery: "already_processed" });
+    alertClaimed = true;
 
     const [{ data: owner, error: ownerError }, { data: buyer, error: buyerError }, { data: supplier, error: supplierError }] =
       await Promise.all([
@@ -96,10 +93,12 @@ Deno.serve(async (req) => {
     if (supplierError) throw supplierError;
 
     if (!owner?.telegram_chat_id) {
-      await admin.from("owner_order_alerts").update({
+      const { error: notLinkedError } = await admin.from("owner_order_alerts").update({
         telegram_delivery_status: "not_linked",
         telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
       }).eq("order_id", orderId);
+      if (notLinkedError) throw notLinkedError;
+      alertClaimed = false;
       return json({ ok: true, delivery: "not_linked" });
     }
     if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
@@ -130,9 +129,11 @@ Deno.serve(async (req) => {
     ].filter(Boolean);
 
     await sendTelegram(botToken, Number(owner.telegram_chat_id), lines.join("\n"));
-    await admin.from("owner_order_alerts").update({
+    const { error: sentUpdateError } = await admin.from("owner_order_alerts").update({
       telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
     }).eq("order_id", orderId);
+    if (sentUpdateError) throw sentUpdateError;
+    alertClaimed = false;
 
     // Buyer notification is independent from the owner's alert and never changes order state.
     let buyerDelivery = "not_linked";
@@ -159,6 +160,13 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true, owner_delivery: "sent", buyer_delivery: buyerDelivery });
   } catch (error) {
+    if (alertClaimed) {
+      const { error: failedUpdateError } = await admin.from("owner_order_alerts").update({
+        telegram_delivery_status: "failed",
+        telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
+      }).eq("order_id", typeof orderId === "string" ? orderId : "");
+      if (failedUpdateError) console.error("owner order alert failure update:", failedUpdateError);
+    }
     const details = error && typeof error === "object"
       ? {
           message: "message" in error ? String(error.message) : null,
