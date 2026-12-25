@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import * as XLSX from "xlsx";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle, Wifi,
@@ -947,53 +948,57 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setBotSetupBusy(false);
   };
-  const ordersCsvText=()=>{
-    const escapeCsv=(value:unknown)=>{const text=String(value??"");return /[;\"\\n\\r]/.test(text)?'"'+text.replace(/\"/g,'\"\"')+'"':text;};
-    const rows=[
-      ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
-      ...filteredOrders.map(order=>[
-        publicId("ORD",order.public_number),
-        new Date(order.created_at).toLocaleString("ru-RU"),
-        publicId("USR",customerNumbers[order.customer_id]??0),
-        suppliers.find(s=>s.id===order.supplier_id)?.name??order.supplier_id,
-        order.gigabytes,
-        (order.amount_kopecks/100).toFixed(2).replace(".",","),
-        statusLabels[order.status]??order.status,
-        order.id
-      ])
-    ];
-    return "\\uFEFF"+rows.map(row=>row.map(escapeCsv).join(";")).join("\\r\\n");
-  };
-  const exportOrdersCsv=async()=>{
+  const exportOrdersXlsx=async()=>{
     if(!supabase||ordersExportBusy||filteredOrders.length===0)return;
     setOrdersExportBusy(true);setOrdersExportMessage("");
     try{
+      const rows=[
+        ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
+        ...filteredOrders.map(order=>[
+          publicId("ORD",order.public_number),
+          new Date(order.created_at).toLocaleString("ru-RU"),
+          publicId("USR",customerNumbers[order.customer_id]??0),
+          suppliers.find(s=>s.id===order.supplier_id)?.name??order.supplier_id,
+          Number(order.gigabytes),
+          Number((order.amount_kopecks/100).toFixed(2)),
+          statusLabels[order.status]??order.status,
+          order.id
+        ])
+      ];
+      const worksheet=XLSX.utils.aoa_to_sheet(rows);
+      worksheet["!cols"]=[{wch:18},{wch:22},{wch:16},{wch:26},{wch:14},{wch:16},{wch:22},{wch:38}];
+      if(worksheet["!ref"])worksheet["!autofilter"]={ref:worksheet["!ref"]};
+      const workbook=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook,worksheet,"Заказы");
+      const output=XLSX.write(workbook,{bookType:"xlsx",type:"array",cellStyles:true});
+      const filename="t2-giga-orders-"+new Date().toISOString().slice(0,10)+".xlsx";
       const {data:userData,error:userError}=await supabase.auth.getUser();
       if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт владельца.");
-      const filename="t2-giga-orders-"+new Date().toISOString().slice(0,10)+".csv";
-      const path=userData.user.id+"/orders-export.csv";
-      const file=new Blob([ordersCsvText()],{type:"text/csv;charset=utf-8"});
-      const {error:uploadError}=await supabase.storage.from("exports").upload(path,file,{contentType:"text/csv;charset=utf-8",upsert:true});
+      const ownerPath=userData.user.id+"/orders-export.xlsx";
+      const file=new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+      const {error:uploadError}=await supabase.storage.from("exports").upload(ownerPath,file,{
+        contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",upsert:true
+      });
       if(uploadError)throw uploadError;
-      const {data:signedData,error:signedError}=await supabase.storage.from("exports").createSignedUrl(path,600,{download:filename});
+      const {data:signedData,error:signedError}=await supabase.storage.from("exports").createSignedUrl(ownerPath,600,{download:filename});
       if(signedError||!signedData?.signedUrl)throw signedError||new Error("Не удалось подготовить ссылку для скачивания.");
       const webApp=window.Telegram?.WebApp;
       if(webApp?.downloadFile){
         webApp.downloadFile({url:signedData.signedUrl,file_name:filename},(accepted)=>{
-          setOrdersExportMessage(accepted?"Telegram принял файл для скачивания.":"Скачивание отменено в Telegram.");
+          setOrdersExportMessage(accepted?"Telegram принял XLSX-файл для скачивания.":"Скачивание отменено в Telegram.");
           setOrdersExportBusy(false);
         });
       }else if(webApp?.openLink){
         webApp.openLink(signedData.signedUrl);
-        setOrdersExportMessage("Ссылка на CSV открыта в Telegram.");
+        setOrdersExportMessage("Ссылка на XLSX-файл открыта в Telegram.");
         setOrdersExportBusy(false);
       }else{
         window.open(signedData.signedUrl,"_blank","noopener,noreferrer");
-        setOrdersExportMessage("Ссылка на CSV открыта в новой вкладке.");
+        setOrdersExportMessage("Ссылка на XLSX-файл открыта в новой вкладке.");
         setOrdersExportBusy(false);
       }
     }catch(error){
-      setOrdersExportMessage("Ошибка экспорта: "+(error instanceof Error?error.message:"не удалось подготовить CSV."));
+      setOrdersExportMessage("Ошибка экспорта: "+(error instanceof Error?error.message:"не удалось подготовить XLSX-файл."));
       setOrdersExportBusy(false);
     }
   };
@@ -1114,7 +1119,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersCsv()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (CSV)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
       {ordersExportMessage&&<p className="hint" role="status">{ordersExportMessage}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
