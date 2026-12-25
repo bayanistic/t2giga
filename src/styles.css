@@ -263,7 +263,7 @@
 
 
 /* Avatar image crops from the 3x3 project sprite */
-.supplier-list-avatar,.supplier-profile-avatar,.review-page-avatar{background-repeat:no-repeat!important;background-position:center;background-size:300% 300%;overflow:hidden;color:transparent}
+.supplier-list-avatar,.supplier-profile-avatar,.review-page-avatar{background-repeat:no-repeat!important;background-size:300% 300%;overflow:hidden;color:transparent}
 .supplier-list-avatar{border-radius:13px}
 .supplier-profile-avatar{border-radius:20px}
 .review-person{display:flex;align-items:center;gap:10px;min-width:0}
