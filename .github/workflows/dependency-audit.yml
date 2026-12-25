@@ -16,13 +16,12 @@ on:
     - cron: "23 6 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  audit:
-    if: github.actor != 'github-actions[bot]'
+  update-lockfile:
+    if: github.actor != 'github-actions[bot]' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -30,10 +29,9 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
-      - name: Generate dependency lockfile
+      - name: Refresh dependency lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile when running on main
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Commit lockfile when changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -42,6 +40,20 @@ jobs:
             git commit -m "build: add or refresh npm lockfile"
             git push
           fi
+
+  audit:
+    needs: update-lockfile
+    if: always() && github.actor != 'github-actions[bot]' && (needs.update-lockfile.result == 'success' || needs.update-lockfile.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit dependencies
