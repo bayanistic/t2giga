@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
-type Page = "root" | "supplier" | "buy" | "help" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
+type Page = "root" | "supplier" | "buy" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -157,7 +157,7 @@ export default function App() {
     window.setTimeout(() => setToast(""), 2200);
   };
   const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); };
-  const buySupplier = (supplier: Supplier) => { setChosen(supplier); setSelectedPackage(null); setOrderNotice(""); orderKeyRef.current = null; setPage("buy"); setTab("shop"); };
+  const buySupplier = (supplier: Supplier, gb?: number) => { setChosen(supplier); setSelectedPackage(gb ?? null); setOrderNotice(""); orderKeyRef.current = null; setPage("buy"); setTab("shop"); };
   const selectPackage = (gb: number) => { setSelectedPackage(gb); setOrderNotice(""); };
   const createOrder = async (promoCode: string) => {
     if (!supabase || !chosen || selectedPackage === null || orderBusy) return;
@@ -200,6 +200,8 @@ export default function App() {
     if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} onBuy={() => buySupplier(chosen)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
     if (page === "help") return <HelpPage />;
+    if (page === "privacy") return <LegalPage kind="privacy" />;
+    if (page === "terms") return <LegalPage kind="terms" />;
     if (page === "reviews") return <ReviewsPage reviews={historicalReviews} suppliers={suppliers} />;
     if (page === "log") return <LogPage />;
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
@@ -210,7 +212,7 @@ export default function App() {
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
     if (tab === "profile") return <ProfilePage open={setPage} authenticated={authStatus === "authenticated"} authName={authName} />;
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "shop") return <ShopPage suppliers={suppliers} loading={catalogLoading} onBuy={buySupplier} />;
+    if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onBuy={buySupplier} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
     if (tab === "actions") return <ActionsPage />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
@@ -227,11 +229,7 @@ export default function App() {
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
-      <footer className="footer">
-        <strong>T2 Giga</strong>
-        <a href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Telegram</a>
-        <span>© 2026 T2 Giga</span>
-      </footer>
+      <footer className="footer"><strong>"T2 Giga" © 2025</strong><a href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={15}/> Telegram</a></footer>
     </main>
     {page === "root" && <nav className="bottom-nav">
       <NavItem active={tab==="home"} icon={<Home/>} label="Главная" onClick={() => goTab("home")}/>
@@ -294,8 +292,10 @@ function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void})
 function SuppliersPage({suppliers,loading,onOpen,onBuy}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void;onBuy:(s:Supplier)=>void}) {
   return <><SectionTitle eyebrow="КАТАЛОГ" title="Поставщики" description="Выберите продавца, сравните доступный объём и перейдите к предложениям."/>{suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><button className="button button-primary small" onClick={()=>onBuy(s)}>Купить</button></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
-function ShopPage({suppliers,loading,onBuy}:{suppliers:Supplier[];loading:boolean;onBuy:(s:Supplier)=>void}) {
-  return <><SectionTitle eyebrow="ПОКУПКА ГИГАБАЙТОВ" title="Магазин" description="Выберите поставщика, пакет и цену. Доступность обновляется из базы."/>{suppliers.length ? <div className="supplier-grid">{suppliers.map(s=><div className="shop-supplier" key={s.id}><SupplierCard supplier={s} onClick={()=>onBuy(s)}/><button className="button button-primary full" onClick={()=>onBuy(s)}>Выбрать поставщика</button></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
+function ShopPage({suppliers,packages,loading,onBuy}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onBuy:(s:Supplier,gb?:number)=>void}) {
+  const offers=suppliers.flatMap(s=>packages.filter(p=>p.gb<=s.stock&&s.prices[p.gb]!==undefined).map(p=>({supplier:s,gb:p.gb,price:s.prices[p.gb]}))).sort((a,b)=>a.price-b.price);
+  return <><SectionTitle eyebrow="КАТАЛОГ ПРЕДЛОЖЕНИЙ" title="Магазин" description="Выберите объём гигабайтов. В карточке указаны реальная цена и поставщик."/>
+    {offers.length ? <div className="product-grid">{offers.map(o=><article className="product-card" key={o.supplier.id+"-"+o.gb}><div className="product-visual"><ShoppingBag size={30}/><span>{o.gb} ГБ</span></div><div className="product-details"><span className="eyebrow">ПАКЕТ ГИГАБАЙТОВ</span><h2>{o.gb} ГБ интернета</h2><p>Поставщик: <b>{o.supplier.name}</b></p><div className="product-price">{money(o.price)}</div><small>Доступно у поставщика: {o.supplier.stock} ГБ</small><button className="button button-primary full" onClick={()=>onBuy(o.supplier,o.gb)}>Выбрать пакет</button></div></article>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
 function SupplierProfile({supplier:s,packages,onBuy}:{supplier:Supplier;packages:PackageItem[];onBuy:()=>void}) {
   return <><SectionTitle eyebrow="ПРОФИЛЬ ПРОДАВЦА" title={s.name} description={s.role}/><div className="profile-hero"><div className="avatar big">{s.avatar}</div><div><h2>{s.name} · {s.role}</h2><p>Доступно для покупки: <b className="green">{s.stock} ГБ</b></p><span className="muted">Отзывы появятся после подтверждённых заказов.</span></div></div><div className="metric-grid"><Metric label="Доступно сейчас" value={`${s.stock} ГБ`}/></div><div className="section-heading"><h2>Пакеты и цены</h2></div><PackageList supplier={s} packages={packages}/><button className="button button-primary full" onClick={onBuy}>Выбрать пакет у {s.name}</button><div className="empty-panel"><Star/><b>Пока нет оценок</b><span>Новые отзывы будут привязаны к завершённым заказам.</span></div></>;
@@ -310,6 +310,7 @@ function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:
   return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label><p className="hint">Скидка и срок действия проверяются сервером при создании заказа. Итоговая сумма будет показана после оформления.</p><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
 }
 function ActionsPage() {
+  const [section,setSection]=useState<"events"|"codes">("events");
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
@@ -325,6 +326,8 @@ function ActionsPage() {
   },[]);
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
+    <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
+    {section==="events" ? <div className="empty-panel"><Percent/><b>Скоро здесь появятся события</b><span>Розыгрыши и специальные активности T2 Giga будут публиковаться здесь.</span></div> : <>
     {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
     {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:
       <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
@@ -332,7 +335,7 @@ function ActionsPage() {
         <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
         <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
       </article>)}</div>}
-  </>;
+  }</>;
 }
 function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [promos,setPromos] = useState<any[]>([]);
@@ -362,7 +365,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   </>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
-  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"help" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"help" as Page}];
+  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"privacy" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"terms" as Page}];
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
 }
 function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
@@ -373,7 +376,7 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   ];
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><div className="avatar big"><UserRound/></div><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
-    <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div>
+    <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
 function NotificationsPage({authenticated}:{authenticated:boolean}) {
@@ -881,7 +884,15 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
 }
 
 function HelpPage() {
-  return <><SectionTitle eyebrow="ПОДДЕРЖКА" title="Помощь" description="Как выбрать поставщика и оформить покупку."/><div className="help-block"><h2>Как приобрести ГБ</h2><ol><li>Откройте раздел «Поставщики» и выберите подходящего продавца.</li><li>Выберите пакет гигабайтов и проверьте стоимость.</li><li>До включения серверной авторизации реальные заказы недоступны.</li></ol></div><div className="help-block"><h2>Условия услуги</h2><p>Перед покупкой убедитесь, что ваш тариф поддерживает получение гигабайтов через услугу «Делитесь гигабайтами». Условия услуги уточняйте в официальных материалах T2.</p></div></>;
+ return <><SectionTitle eyebrow="ЦЕНТР ПОДДЕРЖКИ" title="Помощь" description="Ответы на основные вопросы о покупке гигабайтов."/>
+ <div className="help-block"><h2>Как оформить заказ</h2><ol><li>Откройте «Магазин» и выберите карточку нужного объёма.</li><li>Проверьте цену, поставщика и наличие.</li><li>При необходимости введите промокод и подтвердите заказ.</li><li>Дождитесь сообщения владельца для согласования оплаты и передачи гигабайтов.</li></ol></div>
+ <div className="help-block"><h2>Оплата и резерв</h2><p>Не переводите деньги до согласования с владельцем. После создания заказа резерв действует информационно 30 минут. Заказы, статусы и резервы обрабатываются владельцем вручную — автоматического списания оплаты или автоматической отмены нет.</p></div>
+ <div className="help-block"><h2>Условия оператора</h2><p>Возможность получения гигабайтов зависит от вашего тарифа и действующих условий оператора T2.</p></div>
+ <div className="help-block"><h2>Нужна помощь?</h2><a className="button button-outline" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={16}/> Написать в Telegram</a></div></>;
+}
+function LegalPage({kind}:{kind:"privacy"|"terms"}) {
+ if(kind==="privacy") return <><SectionTitle eyebrow="ДОКУМЕНТЫ" title="Политика конфиденциальности" description="Обработка данных при использовании T2 Giga."/><div className="help-block"><h2>Какие данные обрабатываются</h2><p>Для авторизации и работы сервиса могут обрабатываться Telegram ID, имя пользователя и публичное имя профиля, технические сведения авторизации, данные заказов, пакетов и промокодов.</p><h2>Цели обработки</h2><p>Вход в аккаунт, оформление и сопровождение заказов, история покупок, применение промокодов, уведомления и ответы на обращения.</p><h2>Хранение и передача</h2><p>Данные хранятся в инфраструктуре Supabase. Telegram используется для авторизации и отправки сообщений, если пользователь подключил бота.</p><h2>Обращения</h2><p>По вопросам обработки данных можно обратиться через Telegram T2 Giga.</p><p className="hint">Перед публичным коммерческим запуском необходимо указать юридическое наименование и контакты оператора данных, страну регистрации, сроки хранения и применимое законодательство.</p></div></>;
+ return <><SectionTitle eyebrow="ДОКУМЕНТЫ" title="Условия покупки" description="Правила оформления и сопровождения заказа."/><div className="help-block"><h2>Оформление</h2><p>Покупатель выбирает доступный пакет и поставщика, проверяет цену и подтверждает заказ в мини-приложении.</p><h2>Резерв</h2><p>После создания заказа выбранный объём резервируется на информационный срок 30 минут. Это не означает автоматическую отмену: статусы и резервы обрабатываются владельцем вручную.</p><h2>Оплата</h2><p>Оплата не списывается автоматически. Способ и порядок оплаты согласовываются с владельцем отдельно. Не переводите средства до получения подтверждения и актуальных инструкций.</p><h2>Передача гигабайтов</h2><p>Передача выполняется после согласования условий и подтверждения оплаты. Возможность получения зависит от условий оператора T2 и тарифа абонента.</p><h2>Отмена и поддержка</h2><p>Отмена заказа и освобождение резерва выполняются владельцем вручную. По вопросам заказа обратитесь через Telegram T2 Giga.</p><p className="hint">Документ требует проверки и дополнения реквизитами продавца и обязательными условиями применимого законодательства до коммерческого запуска.</p></div></>;
 }
 function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}) {
   const [published,setPublished] = useState<any[]>([]);
