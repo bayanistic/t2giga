@@ -34,9 +34,12 @@ Deno.serve(async (req) => {
     const reviewId = body?.reviewId;
     if (typeof reviewId !== "string" || !/^[0-9a-f-]{36}$/i.test(reviewId)) return json({ error: "Некорректный отзыв." }, 400);
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,rating,body,author_name,is_anonymous,supplier_id").eq("id", reviewId).maybeSingle();
+    const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,order_id,rating,body,author_name,is_anonymous,supplier_id").eq("id", reviewId).maybeSingle();
     if (reviewError) throw reviewError;
     if (!review || review.customer_id !== userData.user.id) return json({ error: "Отзыв не найден или не принадлежит пользователю." }, 404);
+    const { data: order, error: orderError } = await admin.from("orders")
+      .select("public_number,gigabytes").eq("id", review.order_id).single();
+    if (orderError) throw orderError;
     const { data: inserted, error: insertError } = await admin.from("owner_review_alerts").insert({ review_id: reviewId, telegram_delivery_status: "pending" }).select("review_id").maybeSingle();
     if (insertError) {
       if (insertError.code === "23505") return json({ ok: true, delivery: "already_processed" });
@@ -56,12 +59,16 @@ Deno.serve(async (req) => {
     if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
     const author = review.is_anonymous ? "Анонимный покупатель" : (review.author_name || "Покупатель");
     const message = [
-      "⭐ Новый отзыв T2 Giga",
+      "Изменение статуса отзыва",
+      "",
+      "Заказ ORD-" + String(order.public_number).padStart(6, "0") + " на " + order.gigabytes + " ГБ — отзыв отправлен на модерацию.",
+      "",
+      "Новый отзыв.",
       "Поставщик: " + supplier.name,
       "Оценка: " + review.rating + "/5",
       "Автор: " + author,
       "Текст: " + review.body,
-      "Статус: ожидает модерации",
+      "Статус: ожидает проверки владельцем.",
     ].join("\n");
     await sendTelegram(botToken, Number(owner.telegram_chat_id), message);
     await admin.from("owner_review_alerts").update({ telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString() }).eq("review_id", reviewId);
