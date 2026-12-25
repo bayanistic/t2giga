@@ -271,6 +271,10 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
  const touchStart=useRef<number|null>(null);
  const reviewTouchStart=useRef<number|null>(null);
  const visibleReviews=reviews.slice(0,3);
+ const avatarStyle=(index:number):React.CSSProperties=>({backgroundImage:`url("${import.meta.env.BASE_URL}avatars/avatar-sprite.jpg")`,backgroundSize:"300% 300%",backgroundPosition:`${(index%3)*50}% ${Math.floor(index/3)*50}%`});
+ const supplierAvatarIndex=(name:string)=>{const n=name.toLowerCase();if(n.includes("роман"))return 1;if(n.includes("вениамин"))return 2;if(n.includes("елен"))return 3;if(n.includes("никит"))return 0;return -1;};
+ const reviewAvatarIndex=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени/.test(n))return 6;if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\\s|$)/.test(n))return 5;if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\\s|$)/.test(n))return 4;return 6;};
+
  useEffect(()=>{
   if(visibleReviews.length<2)return;
   const timer=window.setInterval(()=>setReviewIndex(i=>(i+1)%visibleReviews.length),5500);
@@ -310,12 +314,12 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
    {visibleReviews.length?<div className="home-review-carousel" onTouchStart={reviewSwipeStart} onTouchEnd={reviewSwipeEnd}><article className="home-review-card" key={reviewIndex}>
     <div className="home-review-stars">★★★★★</div>
     <p>{visibleReviews[reviewIndex]?.body}</p>
-    <div className="home-review-author"><div className="home-review-avatar">{(visibleReviews[reviewIndex]?.author||"?").trim().charAt(0).toUpperCase()}</div><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
+    <div className="home-review-author"><div className="home-review-avatar" style={avatarStyle(reviewAvatarIndex(visibleReviews[reviewIndex]?.author||""))} role="img" aria-label="Аватар покупателя"/><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
    </article></div>:<div className="home-review-card"><p>{loading?"Загружаем отзывы…":"Отзывы покупателей скоро появятся здесь."}</p></div>}
   </section>
   <section className="home-section home-team">
    <div className="home-section-heading"><h2>Поставщики</h2></div>
-   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)}>{s.avatar}</div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} style={supplierAvatarIndex(s.name)>=0?avatarStyle(supplierAvatarIndex(s.name)):undefined}>{supplierAvatarIndex(s.name)<0?s.avatar:null}</div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
   </section>
  </div>;
 }
@@ -455,7 +459,7 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
     {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
   ];
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
-    <div className="profile-hero"><div className="avatar big"><UserRound/></div><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
+    <div className="profile-hero"><div className="avatar big owner-profile-avatar" role="img" aria-label="Аватар владельца" style={avatarStyle(0)}/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
     <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
