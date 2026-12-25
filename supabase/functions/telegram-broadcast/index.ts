@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       try {
         await sendTelegram(botToken, Number(recipient.recipient_chat_id), campaignMessage);
         const { error } = await admin.from("telegram_broadcast_deliveries").update({
-          status: "sent", sent_at: new Date().toISOString(), error: null, claimed_at: null,
+          status: "sent", sent_at: new Date().toISOString(), error: null, claimed_at: null, chat_id: null,
         }).eq("id", recipient.delivery_id).eq("status", "sending");
         if (error) throw error;
       } catch (sendError) {
