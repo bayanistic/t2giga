@@ -260,3 +260,13 @@
 .home-review-avatar,.home-supplier-avatar,.owner-profile-avatar{background-repeat:no-repeat;background-color:#10160c;background-position:center;background-size:300% 300%}
 .home-review-avatar{overflow:hidden}
 .owner-profile-avatar{border:1px solid #a7fc00;background-size:300% 300%;flex:0 0 68px}
+
+
+/* Avatar image crops from the 3x3 project sprite */
+.supplier-list-avatar,.supplier-profile-avatar,.review-page-avatar{background-repeat:no-repeat!important;background-position:center;background-size:300% 300%;overflow:hidden;color:transparent}
+.supplier-list-avatar{border-radius:13px}
+.supplier-profile-avatar{border-radius:20px}
+.review-person{display:flex;align-items:center;gap:10px;min-width:0}
+.review-person b{font-size:12px;color:#f2f5eb}
+.review-page-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:1px solid rgba(182,255,53,.22);background-color:#10160c}
+.review-top>.review-person+span{align-self:center;text-align:right}
