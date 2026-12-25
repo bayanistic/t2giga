@@ -22,7 +22,7 @@ declare global {
 }
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
-const avatarUrl=(file:string)=>`${import.meta.env.BASE_URL}avatars/${file}.png`;
+const avatarUrl=(file:string)=>`${import.meta.env.BASE_URL}avatars/${file}.webp`;
 const supplierAvatarFile=(name:string)=>{const n=name.toLowerCase();if(n.includes("роман"))return "supplier_roman";if(n.includes("вениамин"))return "supplier_veniamin";if(n.includes("елен"))return "supplier_elena";return "owner";};
 const reviewAvatarFile=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени/.test(n))return "anonymous_user";if(/^(аринка|арина|анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия|алина|алиса|диана|вероника|софия|софья|милана|карина|лиза|елизавета|людмила|марина|галина|варвара|злата|кристина|таисия)(\s|$)/.test(n))return "review_woman";return "review_man";};
 
