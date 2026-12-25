@@ -113,7 +113,7 @@ export default function App() {
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
-        supabase!.from("historical_reviews").select("author,review_date,package_label,body,supplier_id").eq("is_published", true).order("source_order")
+        supabase!.from("historical_reviews").select("author,review_date,package_label,body,supplier_id").eq("is_published", true).order("source_order").limit(3)
       ]);
       if (!active) return;
       const failedQueries = [
@@ -237,13 +237,13 @@ export default function App() {
     } finally { setOrderBusy(false); }
   };
   const content = useMemo(() => {
-    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} historicalReviews={historicalReviews} />;
+    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} />;
     if (page === "package" && selectedPackage !== null) return <PackageSuppliersPage gb={selectedPackage} suppliers={suppliers} onBuy={(supplier) => buySupplier(supplier, selectedPackage)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
     if (page === "help") return <HelpPage />;
     if (page === "privacy") return <LegalPage kind="privacy" />;
     if (page === "terms") return <LegalPage kind="terms" />;
-    if (page === "reviews") return <ReviewsPage reviews={historicalReviews} suppliers={suppliers} />;
+    if (page === "reviews") return <ReviewsPage suppliers={suppliers} />;
     if (page === "log") return <LogPage />;
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
     if (page === "promos") return <PersonalPromosPage authenticated={authStatus === "authenticated"} />;
@@ -435,11 +435,12 @@ function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier
  </article>)}</div> : <EmptyCatalog loading={false}/>}
  </>;
 }
-function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Supplier;packages:PackageItem[];historicalReviews:Review[]}) {
+function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
  const [published,setPublished]=useState<any[]>([]);
  const [loading,setLoading]=useState(true);
  const [reviewsError,setReviewsError]=useState("");
  const [refreshKey,setRefreshKey]=useState(0);
+ const [oldReviews,setOldReviews]=useState<Review[]>([]);
  useEffect(()=>{
   let active=true;
   async function load(){
@@ -1499,11 +1500,12 @@ function LegalPage({kind}:{kind:"privacy"|"terms"}) {
  <p className="hint">Условия описывают работу интерфейса и порядок обработки заявок, но сами по себе не подтверждают правомерность перепродажи ресурсов связи или выполнение всех требований к дистанционной торговле. Перед публичными продажами необходимо проверить договорные условия оператора T2 и обязательные сведения о продавце. Ложные сведения о продавце или юридическом статусе бренда не используются.</p>
  </div></>;
 }
-function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}) {
+function ReviewsPage({suppliers}:{suppliers:Supplier[]}) {
   const [published,setPublished] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey] = useState(0);
+  const [historical,setHistorical] = useState<Review[]>([]);
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -1511,10 +1513,14 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
       setError("");
       try {
         if(!supabase) throw new Error("Нет подключения к Supabase.");
-        const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-        if(reviewsError) throw reviewsError;
-        const enriched=(data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
-        if(active)setPublished(enriched);
+        const [reviewsResult,historyResult]=await Promise.all([
+          supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("is_published",true).order("created_at",{ascending:false}).limit(100),
+          supabase.from("historical_reviews").select("author,review_date,package_label,body,supplier_id").eq("is_published",true).order("source_order")
+        ]);
+        if(reviewsResult.error) throw reviewsResult.error;
+        if(historyResult.error) throw historyResult.error;
+        const enriched=(reviewsResult.data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
+        if(active){setPublished(enriched);setHistorical((historyResult.data??[]) as Review[]);}
       } catch(error) {
         if(active){
           setPublished([]);
@@ -1544,7 +1550,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
     {published.length===0&&!loading&&!error&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
-    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}>
+    {historical.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}>
       <div className="review-person">
         <img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/>
         <div className="review-person-meta"><b>{r.author}</b><small>{r.review_date}</small></div>
