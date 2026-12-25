@@ -212,7 +212,7 @@ export default function App() {
       ? <AdminPage suppliers={suppliers} packages={packages} />
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
     if (tab === "profile") return <ProfilePage open={setPage} authenticated={authStatus === "authenticated"} authName={authName} />;
-    if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
+    if (tab === "home") return <HomePage suppliers={suppliers} reviews={historicalReviews} loading={catalogLoading} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "actions") return <ActionsPage />;
@@ -253,38 +253,31 @@ function SectionTitle({eyebrow,title,description}:{eyebrow?:string;title:string;
 function EmptyCatalog({loading}:{loading:boolean}) {
   return <div className="empty-panel"><ShoppingBag/><b>{loading ? "Загружаем каталог…" : "Каталог пока пуст"}</b><span>{loading ? "Получаем актуальные предложения из базы данных." : "Поставщики и предложения появятся здесь после публикации владельцем."}</span></div>;
 }
-function HomePage({suppliers,loading,onShop,onSupplier}:{suppliers:Supplier[];loading:boolean;onShop:()=>void;onSupplier:(s:Supplier)=>void}) {
-  const stock = suppliers.reduce((sum,s)=>sum+s.stock,0);
-  return <>
-    <section className="hero">
-      <span className="eyebrow">БОЛЬШЕ ВОЗМОЖНОСТЕЙ</span>
-      <h1>T2 Giga <em>- больше возможностей для абонентов T2</em></h1>
-      <p>Покупка гигабайтов, специальные предложения и акции от поставщиков.</p>
-      <div className="hero-stats"><div><b>{suppliers.length}</b><span>поставщиков</span></div><div><b>{stock} ГБ</b><span>доступно сейчас</span></div><div><b>25</b><span>исторических отзывов</span></div></div>
-    </section>
-    <section className="section">
-      <div className="section-heading"><div><span className="eyebrow">ВЫБИРАЙТЕ САМИ</span><h2>Поставщики</h2></div><button className="text-button" onClick={onShop}>Магазин <ChevronRight size={16}/></button></div>
-      {suppliers.length ? <div className="supplier-grid">{suppliers.slice(0,3).map(s=><SupplierCard key={s.id} supplier={s} onClick={()=>onSupplier(s)}/>)}</div> : <EmptyCatalog loading={loading}/>}
-    </section>
-    <section className="section benefits-section">
-      <div className="section-heading"><div><span className="eyebrow">ПОЧЕМУ T2 GIGA</span><h2>Преимущества</h2></div></div>
-      <div className="feature-grid">
-        <Feature icon={<Clock3/>} title="Экономим ваше время" text="Понятный выбор поставщика и пакета — без лишних шагов."/>
-        <Feature icon={<ShieldCheck/>} title="Прозрачные условия" text="Показываем объём и стоимость до оформления. Скрытых доплат в каталоге нет."/>
-        <Feature icon={<Zap/>} title="Удобный способ оплаты" text="Способ перевода согласовывается с владельцем перед оплатой заказа."/>
-        <Feature icon={<ShoppingBag/>} title="Широкий ассортимент" text="Сравнивайте предложения нескольких поставщиков и выбирайте подходящий объём."/>
-        <Feature icon={<Star/>} title="Отзывы покупателей" text="Читайте опубликованные отзывы. Исторические отзывы сохраняются, а продавец указывается только после подтверждения."/>
-        <Feature icon={<Percent/>} title="Выгодные предложения" text="Следите за разделом акций — там появятся опубликованные цены и промокоды."/>
-        <Feature icon={<BookOpen/>} title="Простые инструкции" text="В разделе помощи собраны основные шаги и пояснения по покупке."/>
-        <Feature icon={<MessageCircle/>} title="Связь с владельцем" text="Можно обратиться через Telegram, если нужен ответ или помощь."/>
-        <Feature icon={<ShieldCheck/>} title="Понятный разбор спорных ситуаций" text="Если возникнет проблема, свяжитесь с владельцем и согласуйте дальнейшие действия до оплаты."/>
-      </div>
-    </section>
-    <section className="section">
-      <div className="section-heading"><div><span className="eyebrow">КАК ЭТО РАБОТАЕТ</span><h2>Покупка в несколько шагов</h2></div></div>
-      <div className="steps">{["Выберите поставщика","Выберите пакет и проверьте цену","Свяжитесь с владельцем для оплаты","После проверки оплаты получите ГБ"].map((x,i)=><div className="step" key={x}><b>0{i+1}</b><span>{x}</span></div>)}</div>
-    </section>
-  </>;
+function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Review[];loading:boolean}) {
+ const features=[
+  {icon:<Clock3/>,title:"Быстро и удобно",text:"Выберите нужный пакет и продавца в несколько шагов."},
+  {icon:<ShieldCheck/>,title:"Понятная стоимость",text:"Цена и условия известны до подтверждения заказа."},
+  {icon:<Zap/>,title:"Живое сопровождение",text:"Владелец лично согласует оплату и передачу гигабайтов."},
+  {icon:<Percent/>,title:"Выгодные предложения",text:"Используйте актуальные промокоды и специальные предложения."}
+ ];
+ const [featureIndex,setFeatureIndex]=useState(0);
+ const [reviewIndex,setReviewIndex]=useState(0);
+ const visibleReviews=reviews.slice(0,3);
+ return <>
+  <section className="home-brand-hero"><h1>T2 Giga</h1><p>Интернет, который объединяет.</p></section>
+  <section className="home-section"><div className="home-section-heading"><span className="eyebrow">ПОЧЕМУ T2 GIGA</span><h2>Наши преимущества</h2></div>
+   <div className="home-feature-carousel">{features.map((f,i)=><article className={`home-feature-tile ${featureIndex===i?"active":""}`} key={f.title} onClick={()=>setFeatureIndex(i)}><div className="home-feature-icon">{f.icon}</div><b>{f.title}</b><span>{f.text}</span></article>)}</div>
+   <div className="home-dots">{features.map((f,i)=><button key={f.title} aria-label={`Преимущество ${i+1}`} className={featureIndex===i?"active":""} onClick={()=>setFeatureIndex(i)}/>)}</div>
+  </section>
+  <section className="home-section"><div className="home-section-heading"><span className="eyebrow">ОТЗЫВЫ</span><h2>Что говорят наши покупатели</h2></div>
+   {visibleReviews.length?<><div className="home-review-carousel"><article className="home-review-card"><div className="home-review-stars">★★★★★</div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span><p>{visibleReviews[reviewIndex]?.body}</p><small>{visibleReviews[reviewIndex]?.review_date}</small></article></div>
+    <div className="home-carousel-controls"><button onClick={()=>setReviewIndex(i=>(i-1+visibleReviews.length)%visibleReviews.length)} aria-label="Предыдущий отзыв">‹</button><div className="home-dots">{visibleReviews.map((r,i)=><button key={i} className={reviewIndex===i?"active":""} aria-label={`Отзыв ${i+1}`} onClick={()=>setReviewIndex(i)}/>)}</div><button onClick={()=>setReviewIndex(i=>(i+1)%visibleReviews.length)} aria-label="Следующий отзыв">›</button></div>
+   </>:<div className="home-review-card"><p>{loading?"Загружаем отзывы…":"Отзывы покупателей скоро появятся здесь."}</p></div>}
+  </section>
+  <section className="home-section"><div className="home-section-heading"><span className="eyebrow">КОМАНДА T2 GIGA</span><h2>Поставщики</h2></div>
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map(s=><article className="home-supplier-card" key={s.id}><div className="home-supplier-avatar">{s.avatar}</div><b>{s.name}</b><span>{s.role}</span></article>)}</div>:<EmptyCatalog loading={loading}/>}
+  </section>
+ </>;
 }
 function Feature({icon,title,text}:{icon:React.ReactNode;title:string;text:string}) {return <article className="feature-card"><div className="feature-icon">{icon}</div><h3>{title}</h3><p>{text}</p></article>}
 function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void}) {
@@ -325,25 +318,35 @@ function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageIt
   return <div className="package-list">{packages.map(p=><div className="package-row" key={p.id}><div><b>{p.gb} ГБ</b></div><strong>{s.prices[p.gb] === undefined ? "Нет цены" : money(s.prices[p.gb])}</strong></div>)}</div>;
 }
 function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string)=>void;busy:boolean;notice:string}) {
-  const [checked,setChecked] = useState(false);
-  const [promoCode,setPromoCode] = useState("");
-  const selectedItem=packages.find(p=>p.gb===selected);
-  const price=selected!==null?s.prices[selected]:undefined;
-  const orderCreated=notice.startsWith("Заказ создан") || notice.startsWith("Заказ принят");
-  return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ" description="Проверьте состав и стоимость перед подтверждением."/>
-    <div className="checkout-card">
-      <div className="checkout-line"><span>Пакет</span><b>{selectedItem?selectedItem.gb+" ГБ":"Не выбран"}</b></div>
-      <div className="checkout-line"><span>Продавец</span><b>{s.name}</b></div>
-      <div className="checkout-line"><span>Роль продавца</span><b>{s.role}</b></div>
-      <div className="checkout-line checkout-total"><span>Стоимость</span><strong>{price===undefined?"—":money(price)}</strong></div>
-    </div>
-    {!orderCreated&&<><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label>
-    <p className="hint">Если промокод действителен, скидка будет рассчитана при оформлении. Итоговую сумму покажем после создания заказа.</p>
-    <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю пакет, продавца и стоимость. Понимаю, что владелец отдельно свяжется со мной для согласования оплаты и передачи гигабайтов.</span></label>
-    <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button></>}
-    {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Не переводите оплату до получения инструкций. Владелец T2 Giga свяжется с вами в Telegram и отправит реквизиты и дальнейшие инструкции по заказу.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Открыть чат T2 Giga в Telegram</a></>}</div>}
-    {!orderCreated&&<p className="hint">После подтверждения заказ создаётся и резервируется по правилам магазина. Оплата и дальнейшие действия согласовываются вручную с владельцем.</p>}
-  </>;
+ const [promoCode,setPromoCode]=useState("");
+ const [promoState,setPromoState]=useState<"idle"|"checking"|"valid"|"invalid">("idle");
+ const [promoMessage,setPromoMessage]=useState("");
+ const [discounted,setDiscounted]=useState<number|null>(null);
+ const [checked,setChecked]=useState(false);
+ const selectedItem=packages.find(p=>p.gb===selected);
+ const price=selected!==null?s.prices[selected]:undefined;
+ const orderCreated=notice.startsWith("Заказ создан")||notice.startsWith("Заказ принят");
+ const applyPromo=async()=>{
+  if(!promoCode.trim()||!selectedItem||price===undefined||!supabase)return;
+  setPromoState("checking");setPromoMessage("Проверяем промокод…");
+  const {data,error}=await supabase.rpc("preview_order_promo",{p_supplier_id:s.id,p_package_id:selectedItem.id,p_promo_code:promoCode.trim()});
+  if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setPromoMessage(data?.message||error?.message||"Промокод не подходит.");return;}
+  setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена.`);
+ };
+ const clearPromo=()=>{setPromoCode("");setPromoState("idle");setDiscounted(null);setPromoMessage("");};
+ return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ"/>
+  <div className="checkout-card">
+   <div className="checkout-line"><span>Пакет</span><b>{selectedItem?selectedItem.gb+" ГБ":"—"}</b></div>
+   <div className="checkout-line"><span>Продавец</span><b>{s.name}</b></div>
+   <div className="checkout-line checkout-total"><span>Стоимость</span><div className="checkout-price">{discounted!==null&&<del>{money(price??0)}</del>}<strong>{money(discounted??price??0)}</strong></div></div>
+  </div>
+  {!orderCreated&&<><label className="admin-field">Промокод<input className="admin-input" value={promoCode} onChange={e=>{setPromoCode(e.target.value.toUpperCase());setPromoState("idle");setDiscounted(null);setPromoMessage("");}} maxLength={40} placeholder="Введите промокод"/></label>
+   <div className="promo-apply-row"><button className="button button-outline" disabled={!promoCode.trim()||promoState==="checking"} onClick={()=>void applyPromo()}>{promoState==="checking"?"Проверяем…":"Применить промокод"}</button>{promoState!=="idle"&&<span className={promoState==="valid"?"promo-valid":"promo-invalid"}>{promoMessage}</span>}</div>
+   <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю выбранный пакет, продавца и итоговую стоимость.</span></label>
+   <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy||(promoCode.trim().length>0&&promoState!=="valid")} onClick={()=>onOrder(promoCode)}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button>
+  </>}
+  {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
+ </>;
 }
 function ActionsPage() {
   const [section,setSection]=useState<"events"|"codes">("events");
