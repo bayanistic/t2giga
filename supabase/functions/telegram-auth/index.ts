@@ -85,7 +85,12 @@ Deno.serve(async (req) => {
       return json({ error: "Сервер авторизации ещё не настроен." }, 503);
     }
 
-    const body = await req.json();
+    let body: { initData?: unknown };
+    try {
+      body = await req.json();
+    } catch {
+      return json({ error: "Некорректный формат запроса." }, 400);
+    }
     if (typeof body.initData !== "string" || body.initData.length > 10_000) {
       return json({ error: "Не переданы данные Telegram." }, 400);
     }
@@ -142,6 +147,12 @@ Deno.serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Ошибка авторизации.";
     console.error("telegram-auth:", message);
-    return json({ error: message }, 401);
+    if (/Сессия Telegram устарела|Подпись Telegram не прошла проверку/i.test(message)) {
+      return json({ error: message }, 401);
+    }
+    if (/Некорректные данные Telegram|Не удалось определить Telegram ID|Unexpected end of JSON/i.test(message)) {
+      return json({ error: message }, 400);
+    }
+    return json({ error: "Внутренняя ошибка авторизации. Попробуйте ещё раз позже." }, 500);
   }
 });
