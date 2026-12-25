@@ -115,17 +115,18 @@ Deno.serve(async (req) => {
     const username = buyer.telegram_username ? `@ ${buyer.telegram_username.replace(/^@/, "")}`.replace("@ ", "@") : "не указан";
     const original = Number(order.original_amount_kopecks ?? order.amount_kopecks);
     const discount = Number(order.discount_kopecks ?? 0);
+    const orderNumber = `ORD-${String(order.public_number).padStart(6, "0")}`;
     const lines = [
-      "🛒 Новый заказ T2 Giga",
-      `Заказ: ORD-${String(order.public_number).padStart(6, "0")}`,
+      "Новый заказ",
+      "",
+      `Заказ ${orderNumber} на ${order.gigabytes} ГБ — зарезервирован.`,
+      "",
       `Покупатель: ${buyerName}`,
       `Telegram: ${username}`,
       `Поставщик: ${supplier.name}`,
-      `Объём: ${order.gigabytes} ГБ`,
       `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
-      promoCode ? `Промокод: ${promoCode}` : "Промокод: нет",
+      promoCode ? `Промокод: ${promoCode}` : "",
       discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽ (до скидки ${(original / 100).toLocaleString("ru-RU")} ₽)` : "",
-      "Статус: Зарезервирован",
     ].filter(Boolean);
 
     await sendTelegram(botToken, Number(owner.telegram_chat_id), lines.join("\n"));
@@ -137,15 +138,15 @@ Deno.serve(async (req) => {
     let buyerDelivery = "not_linked";
     if (buyer.telegram_chat_id) {
       const buyerLines = [
-        "🛒 Заказ принят в T2 Giga",
-        `Номер заказа: ORD-${String(order.public_number).padStart(6, "0")}`,
+        "Изменение статуса заказа",
+        "",
+        `Заказ ORD-${String(order.public_number).padStart(6, "0")} на ${order.gigabytes} ГБ — принят.`,
+        "",
+        "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
         `Поставщик: ${escapeHtml(supplier.name)}`,
-        `Объём: ${order.gigabytes} ГБ`,
         `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
         promoCode ? `Промокод: ${escapeHtml(promoCode)}` : "",
         discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
-        "Статус: Зарезервирован",
-        "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
         '<a href="https://t.me/T2_Giga?direct">Связаться с владельцем</a>',
       ].filter(Boolean);
       try {
