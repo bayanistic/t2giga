@@ -24,7 +24,6 @@ Deno.serve(async (req) => {
 
   let admin: ReturnType<typeof createClient> | null = null;
   let campaignId: string | null = null;
-
   try {
     const url = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -47,9 +46,14 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const action = body?.action;
-    const message = typeof body?.message === "string" ? body.message.trim() : "";
-    if (!["preview", "test", "send"].includes(action)) return json({ error: "Неизвестное действие." }, 400);
-    if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
+
+    if (action === "history") {
+      const { data, error } = await admin.from("telegram_broadcasts")
+        .select("id,message,status,total_recipients,sent_count,failed_count,created_at,completed_at")
+        .eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(15);
+      if (error) throw error;
+      return json({ ok: true, campaigns: data ?? [] });
+    }
 
     if (action === "preview") {
       const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true })
@@ -58,89 +62,107 @@ Deno.serve(async (req) => {
       return json({ ok: true, recipients: count ?? 0 });
     }
 
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (action === "test") {
+      if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
       if (!owner.telegram_chat_id) return json({ error: "Сначала подключите Telegram владельца командой /start." }, 400);
       await sendTelegram(botToken, Number(owner.telegram_chat_id), "🧪 Тестовая рассылка T2 Giga\n\n" + message);
       return json({ ok: true, delivery: "sent" });
     }
 
-    const requestId = body?.requestId;
-    if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) {
-      return json({ error: "Некорректный идентификатор рассылки." }, 400);
-    }
-    const { data: campaign, error: campaignError } = await admin.from("telegram_broadcasts")
-      .insert({ request_id: requestId, owner_id: owner.id, message, status: "sending" })
-      .select("id").single();
-    if (campaignError) {
-      if (campaignError.code === "23505") return json({ error: "Эта рассылка уже запускалась. Повторно она не отправлялась.", duplicate: true }, 409);
-      throw campaignError;
-    }
-    campaignId = campaign.id;
-
-    const { error: snapshotError } = await admin.rpc("snapshot_telegram_broadcast_recipients", {
-      p_broadcast_id: campaignId,
-    });
-    if (snapshotError) throw snapshotError;
-
-    let lastProfileId: string | null = null;
-    while (true) {
-      let query = admin.from("telegram_broadcast_deliveries")
-        .select("id,profile_id,chat_id")
-        .eq("broadcast_id", campaignId)
-        .eq("status", "pending")
-        .order("profile_id", { ascending: true })
-        .limit(100);
-      if (lastProfileId) query = query.gt("profile_id", lastProfileId);
-      const { data: recipients, error: recipientsError } = await query;
-      if (recipientsError) throw recipientsError;
-      if (!recipients?.length) break;
-
-      for (const recipient of recipients) {
-        lastProfileId = recipient.profile_id;
-        try {
-          await sendTelegram(botToken, Number(recipient.chat_id), message);
-          const { error: updateError } = await admin.from("telegram_broadcast_deliveries")
-            .update({ status: "sent", sent_at: new Date().toISOString(), error: null }).eq("id", recipient.id);
-          if (updateError) throw updateError;
-        } catch (error) {
-          const reason = error instanceof Error ? error.message.slice(0, 500) : "Telegram API error";
-          const { error: updateError } = await admin.from("telegram_broadcast_deliveries")
-            .update({ status: "failed", error: reason }).eq("id", recipient.id);
-          if (updateError) throw updateError;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 40));
+    if (action === "send") {
+      if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
+      const requestId = body?.requestId;
+      if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) {
+        return json({ error: "Некорректный идентификатор рассылки." }, 400);
       }
+      const { data: campaign, error: campaignError } = await admin.from("telegram_broadcasts")
+        .insert({ request_id: requestId, owner_id: owner.id, message, status: "sending" })
+        .select("id").single();
+      if (campaignError) {
+        if (campaignError.code === "23505") return json({ error: "Эта рассылка уже запускалась. Найдите её в истории и продолжите.", duplicate: true }, 409);
+        throw campaignError;
+      }
+      campaignId = campaign.id;
+      const { error: snapshotError } = await admin.rpc("snapshot_telegram_broadcast_recipients", { p_broadcast_id: campaignId });
+      if (snapshotError) throw snapshotError;
+    } else if (action === "resume") {
+      const id = body?.campaignId;
+      if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Некорректный идентификатор рассылки." }, 400);
+      campaignId = id;
+      const { data: campaign, error } = await admin.from("telegram_broadcasts")
+        .select("id,owner_id,status").eq("id", campaignId).maybeSingle();
+      if (error) throw error;
+      if (!campaign || campaign.owner_id !== owner.id) return json({ error: "Рассылка не найдена." }, 404);
+      if (["completed", "completed_with_errors"].includes(campaign.status)) {
+        return json({ error: "Эта рассылка уже завершена.", completed: true }, 409);
+      }
+      if (campaign.status === "failed") {
+        const { error: reopenError } = await admin.from("telegram_broadcasts")
+          .update({ status: "sending", completed_at: null }).eq("id", campaignId).eq("status", "failed");
+        if (reopenError) throw reopenError;
+      }
+    } else {
+      return json({ error: "Неизвестное действие." }, 400);
+    }
+
+    const { data: claimed, error: claimError } = await admin.rpc("claim_telegram_broadcast_deliveries", {
+      p_broadcast_id: campaignId, p_limit: 40,
+    });
+    if (claimError) throw claimError;
+
+    for (const recipient of claimed ?? []) {
+      try {
+        await sendTelegram(botToken, Number(recipient.recipient_chat_id), message || (await admin.from("telegram_broadcasts").select("message").eq("id", campaignId).single()).data?.message || "");
+        const { error } = await admin.from("telegram_broadcast_deliveries").update({
+          status: "sent", sent_at: new Date().toISOString(), error: null, claimed_at: null,
+        }).eq("id", recipient.delivery_id).eq("status", "sending");
+        if (error) throw error;
+      } catch (sendError) {
+        const reason = sendError instanceof Error ? sendError.message.slice(0, 500) : "Telegram API error";
+        const { error } = await admin.from("telegram_broadcast_deliveries").update({
+          status: "failed", error: reason, claimed_at: null,
+        }).eq("id", recipient.delivery_id).eq("status", "sending");
+        if (error) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 40));
     }
 
     const [
       { count: total, error: totalError },
       { count: sent, error: sentError },
       { count: failed, error: failedError },
+      { count: pending, error: pendingError },
+      { count: sending, error: sendingError },
     ] = await Promise.all([
       admin.from("telegram_broadcast_deliveries").select("id", { count: "exact", head: true }).eq("broadcast_id", campaignId),
       admin.from("telegram_broadcast_deliveries").select("id", { count: "exact", head: true }).eq("broadcast_id", campaignId).eq("status", "sent"),
       admin.from("telegram_broadcast_deliveries").select("id", { count: "exact", head: true }).eq("broadcast_id", campaignId).eq("status", "failed"),
+      admin.from("telegram_broadcast_deliveries").select("id", { count: "exact", head: true }).eq("broadcast_id", campaignId).eq("status", "pending"),
+      admin.from("telegram_broadcast_deliveries").select("id", { count: "exact", head: true }).eq("broadcast_id", campaignId).eq("status", "sending"),
     ]);
-    if (totalError) throw totalError;
-    if (sentError) throw sentError;
-    if (failedError) throw failedError;
+    if (totalError || sentError || failedError || pendingError || sendingError) throw totalError || sentError || failedError || pendingError || sendingError;
 
     const sentCount = sent ?? 0;
     const failedCount = failed ?? 0;
-    const status = failedCount === 0 ? "completed" : sentCount === 0 ? "failed" : "completed_with_errors";
+    const hasMore = (pending ?? 0) > 0 || (sending ?? 0) > 0;
+    const status = hasMore ? "sending" : failedCount === 0 ? "completed" : sentCount === 0 ? "failed" : "completed_with_errors";
     const { error: finishError } = await admin.from("telegram_broadcasts").update({
       status, total_recipients: total ?? 0, sent_count: sentCount, failed_count: failedCount,
-      completed_at: new Date().toISOString(),
+      completed_at: hasMore ? null : new Date().toISOString(),
     }).eq("id", campaignId);
     if (finishError) throw finishError;
 
-    return json({ ok: true, total: total ?? 0, sent: sentCount, failed: failedCount, campaignId });
+    return json({
+      ok: true, campaignId, total: total ?? 0, sent: sentCount, failed: failedCount,
+      pending: pending ?? 0, inProgress: sending ?? 0, hasMore,
+      retryAfterSeconds: (sending ?? 0) > 0 && (pending ?? 0) === 0 ? 300 : 0,
+    });
   } catch (error) {
     console.error("telegram-broadcast:", error);
     if (admin && campaignId) {
       const { error: failError } = await admin.from("telegram_broadcasts").update({
-        status: "failed",
-        completed_at: new Date().toISOString(),
+        status: "failed", completed_at: new Date().toISOString(),
       }).eq("id", campaignId).eq("status", "sending");
       if (failError) console.error("telegram-broadcast campaign failure update:", failError);
     }
