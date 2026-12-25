@@ -350,18 +350,18 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
    {visibleReviews.length?<div className="home-review-carousel" onTouchStart={reviewSwipeStart} onTouchEnd={reviewSwipeEnd}><article className="home-review-card" key={reviewIndex}>
     <div className="home-review-stars">★★★★★</div>
     <p>{visibleReviews[reviewIndex]?.body}</p>
-    <div className="home-review-author"><img className="home-review-avatar" src={avatarUrl(reviewAvatarFile(visibleReviews[reviewIndex]?.author||""))} alt="Аватар покупателя"/><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
+    <div className="home-review-author"><img loading="lazy" decoding="async" className="home-review-avatar" src={avatarUrl(reviewAvatarFile(visibleReviews[reviewIndex]?.author||""))} alt="Аватар покупателя"/><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
    </article></div>:<div className="home-review-card"><p>{loading?"Загружаем отзывы…":"Отзывы покупателей скоро появятся здесь."}</p></div>}
   </section>
   <section className="home-section home-team">
    <div className="home-section-heading"><h2>Поставщики</h2></div>
-   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><img className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><img loading="lazy" decoding="async" className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
   </section>
  </div>;
 }
 function Feature({icon,title,text}:{icon:React.ReactNode;title:string;text:string}) {return <article className="feature-card"><div className="feature-icon">{icon}</div><h3>{title}</h3><p>{text}</p></article>}
 function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void}) {
-  return <button className="supplier-card" onClick={onClick}><img className="avatar supplier-list-avatar" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/><div className="supplier-info"><b>{s.name}</b><span>{s.role}</span></div><div className="stock"><b>{s.stock} ГБ</b><span>доступно</span></div><ChevronRight className="card-arrow"/></button>;
+  return <button className="supplier-card" onClick={onClick}><img loading="lazy" decoding="async" className="avatar supplier-list-avatar" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/><div className="supplier-info"><b>{s.name}</b><span>{s.role}</span></div><div className="stock"><b>{s.stock} ГБ</b><span>доступно</span></div><ChevronRight className="card-arrow"/></button>;
 }
 function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void}) {
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
@@ -466,11 +466,11 @@ function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:Packa
  const ratingCount=ratings.length;
  const average=ratingCount?ratings.reduce((sum,n)=>sum+n,0)/ratingCount:0;
  const ratingStars=Array.from({length:5},(_,i)=>{const fill=Math.max(0,Math.min(100,(average-i)*100));return <span className="rating-star" key={i} style={{background:`linear-gradient(90deg,var(--green) ${fill}%,#41483a ${fill}%)`}}>★</span>;});
- const ReviewCard=({r,author,avatar,date,stars,packageLabel,supplierLabel}:{r:any;author:string;avatar:string;date:string;stars:React.ReactNode;packageLabel:string;supplierLabel:string})=><article className="review"><div className="review-person"><img className="review-page-avatar" src={avatarUrl(avatar)} alt={author}/><div className="review-person-meta"><b>{author}</b><small>{date}</small></div></div><div className="review-details"><div className="review-product-row">{stars}<span className="review-package">{packageLabel}</span></div><div className="review-supplier">Продавец: {supplierLabel}</div></div><p>{r.body}</p></article>;
+ const ReviewCard=({r,author,avatar,date,stars,packageLabel,supplierLabel}:{r:any;author:string;avatar:string;date:string;stars:React.ReactNode;packageLabel:string;supplierLabel:string})=><article className="review"><div className="review-person"><img loading="lazy" decoding="async" className="review-page-avatar" src={avatarUrl(avatar)} alt={author}/><div className="review-person-meta"><b>{author}</b><small>{date}</small></div></div><div className="review-details"><div className="review-product-row">{stars}<span className="review-package">{packageLabel}</span></div><div className="review-supplier">Продавец: {supplierLabel}</div></div><p>{r.body}</p></article>;
  const ratedPublished=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
  const unratedPublished=published.filter(r=>["not_agreed","not_contacted"].includes(r.deal_outcome));
  return <div className="supplier-profile-page">
-  <img className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
+  <img loading="lazy" decoding="async" className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
   <div className="supplier-profile-heading"><h1>{s.name}</h1><p>{s.role}</p></div>
   <section className="supplier-rating-panel"><div className="supplier-rating-content"><span className="supplier-rating-label">Рейтинг</span><div className="supplier-rating-value"><strong>{ratingCount?average.toFixed(1).replace(".",","):"—"}</strong><div className="supplier-rating-stars">{ratingStars}</div></div><small>{ratingCount?`на основании ${ratingCount} отзывов`:"Пока нет оценок"}</small></div></section>
   <div className="supplier-profile-stock"><span>Доступный остаток</span><b>{s.stock} ГБ</b></div>
@@ -608,7 +608,7 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
     {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
   ];
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
-    <div className="profile-hero"><img className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
+    <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
     <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
@@ -1541,7 +1541,7 @@ function ReviewsPage({suppliers}:{suppliers:Supplier[]}) {
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
       return <article className="review" key={review.id}>
         <div className="review-person">
-          <img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/>
+          <img loading="lazy" decoding="async" className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/>
           <div className="review-person-meta"><b>{review.is_anonymous?"Анонимный покупатель":review.author_name||"Покупатель"}</b><small>{new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
         </div>
         <div className="review-details">
@@ -1555,7 +1555,7 @@ function ReviewsPage({suppliers}:{suppliers:Supplier[]}) {
     {published.length===0&&!loading&&!error&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
     {historical.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}>
       <div className="review-person">
-        <img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/>
+        <img loading="lazy" decoding="async" className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/>
         <div className="review-person-meta"><b>{r.author}</b><small>{r.review_date}</small></div>
       </div>
       <div className="review-details">
