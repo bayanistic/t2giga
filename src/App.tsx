@@ -269,6 +269,7 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
  const [featureIndex,setFeatureIndex]=useState(0);
  const [reviewIndex,setReviewIndex]=useState(0);
  const touchStart=useRef<number|null>(null);
+ const reviewTouchStart=useRef<number|null>(null);
  const visibleReviews=reviews.slice(0,3);
  useEffect(()=>{
   if(visibleReviews.length<2)return;
@@ -299,7 +300,7 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
   </section>
   <section className="home-section home-reviews">
    <div className="home-section-heading"><h2>Что говорят покупатели</h2></div>
-   {visibleReviews.length?<div className="home-review-carousel"><article className="home-review-card" key={reviewIndex}>
+   {visibleReviews.length?<div className="home-review-carousel" onTouchStart={reviewSwipeStart} onTouchEnd={reviewSwipeEnd}><article className="home-review-card" key={reviewIndex}>
     <div className="home-review-stars">★★★★★</div>
     <p>{visibleReviews[reviewIndex]?.body}</p>
     <div className="home-review-author"><div className="home-review-avatar">{(visibleReviews[reviewIndex]?.author||"?").trim().charAt(0).toUpperCase()}</div><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
