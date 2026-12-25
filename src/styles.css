@@ -458,3 +458,16 @@
 .metric-grid.suppliers-metrics>.metric span{white-space:normal;line-height:1.25}
 .metric-grid.suppliers-metrics>.metric b{white-space:nowrap;font-size:clamp(16px,4.7vw,25px)}
 .restock-no-date{position:relative;z-index:2;text-align:center;margin:0 0 8px;font-size:10px}
+
+
+/* T2 Giga legal document links: use the brand palette */
+.help-block a:not(.button){
+  color:var(--green,#b6ff35)!important;
+  text-decoration-color:rgba(182,255,53,.55);
+  text-underline-offset:3px;
+}
+.help-block a:not(.button):hover,
+.help-block a:not(.button):focus-visible{
+  color:#fff!important;
+  text-decoration-color:#fff;
+}
