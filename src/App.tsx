@@ -367,7 +367,7 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
   return ()=>{active=false;};
  },[s.id]);
  const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
- const ratings=[...published.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
+ const ratings=published.map(r=>Number(r.rating));
  const average=ratings.length?ratings.reduce((sum,n)=>sum+n,0)/ratings.length:0;
  return <div className="supplier-profile-page">
   <img className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
