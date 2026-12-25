@@ -695,6 +695,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(error)setReviewsError("Не удалось изменить публикацию: "+error.message);
     else setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
   };
+  const rejectReview = async(reviewId:string)=>{
+    if(!supabase)return;
+    setReviewsError("");
+    const {error}=await supabase.from("reviews").delete().eq("id",reviewId);
+    if(error)setReviewsError("Не удалось удалить отклонённый отзыв: "+error.message);
+    else setAdminReviews(old=>old.filter(review=>review.id!==reviewId));
+  };
   const loadHistoricalReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");return;}
     const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published,supplier_id").order("source_order");
@@ -960,7 +967,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Владелец может скрыть или вернуть публикацию отзыва. Удаление отзывов не выполняется.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
+      <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Новые отзывы ждут ручного одобрения. Отклонённые отзывы удаляются безвозвратно.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
       {reviewsError&&<p className="admin-message admin-error" role="alert">{reviewsError}</p>}
       {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:<div className="admin-order-list">{adminReviews.map(review=>{
         const supplier=suppliers.find(item=>item.id===review.supplier_id);
@@ -969,7 +976,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <p>{review.gigabytes?`${review.gigabytes} ГБ · `:""}{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</p><p>{review.body}</p>
           <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
           <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published}>Одобрить и опубликовать</button>
-          <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,false)} disabled={!review.is_published}>Отклонить / скрыть</button>
+          {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)}>Отклонить и удалить</button>}
         </article>;
       })}</div>}
       <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
