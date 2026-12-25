@@ -737,6 +737,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [broadcastBusy,setBroadcastBusy] = useState<"preview"|"test"|"send"| "">("");
   const [broadcastResult,setBroadcastResult] = useState("");
   const [broadcastError,setBroadcastError] = useState("");
+  const [broadcastHistory,setBroadcastHistory] = useState<any[]>([]);
+  const [broadcastHistoryLoading,setBroadcastHistoryLoading] = useState(false);
   const [stats,setStats] = useState({totalOrders:0,todayOrders:0,completedOrders:0,cancelledOrders:0,customers:0,suppliers:0,pendingReviews:0,averageRating:0});
   const [statsLoading,setStatsLoading] = useState(true);
   const [statsError,setStatsError] = useState("");
@@ -960,16 +962,44 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else setBroadcastResult("Тестовое сообщение отправлено владельцу в Telegram.");
     setBroadcastBusy("");
   };
+  const loadBroadcastHistory=async()=>{
+    if(!supabase)return;
+    setBroadcastHistoryLoading(true);
+    try{
+      const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"history"}});
+      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось загрузить историю.");
+      setBroadcastHistory(data.campaigns??[]);
+    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось загрузить историю рассылок.");}
+    finally{setBroadcastHistoryLoading(false);}
+  };
+  const resumeBroadcast=async(campaignId:string)=>{
+    if(!supabase||broadcastBusy)return;
+    setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
+    try{
+      const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"resume",campaignId}});
+      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось продолжить рассылку.");
+      setBroadcastResult(data.hasMore
+        ? `Обработана часть рассылки: отправлено ${data.sent} из ${data.total}. Осталось в очереди: ${data.pending}. Можно продолжить ещё раз.`
+        : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего: ${data.total}.`);
+      await loadBroadcastHistory();
+    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось продолжить рассылку.");}
+    finally{setBroadcastBusy("");}
+  };
   const sendBroadcast=async()=>{
     if(!supabase||broadcastBusy||!broadcastMessage.trim())return;
     if(!window.confirm(`Отправить сообщение всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
     setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
-    const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:broadcastMessage.trim(),requestId:crypto.randomUUID()}});
-    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось выполнить рассылку.");
-    else setBroadcastResult(`Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
-    setBroadcastBusy("");
+    try{
+      const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:broadcastMessage.trim(),requestId:crypto.randomUUID()}});
+      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось выполнить рассылку.");
+      setBroadcastResult(data.hasMore
+        ? `Первая часть отправлена: ${data.sent} из ${data.total}. В очереди осталось: ${data.pending}. Продолжите рассылку в истории ниже.`
+        : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
+      await loadBroadcastHistory();
+    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось выполнить рассылку.");}
+    finally{setBroadcastBusy("");}
   };
-  useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
+  useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();void loadBroadcastHistory();},[]);
   useEffect(()=>{void loadStats();},[]);
   useEffect(()=>{const timer=window.setInterval(()=>{void loadReviews();},30000);return ()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
@@ -1211,7 +1241,18 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="button button-primary full" disabled={broadcastBusy!==""||!broadcastMessage.trim()||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
         {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
         {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
-        <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Повторный запуск одной и той же кампании блокируется на сервере.</p>
+        <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Незавершённые кампании можно продолжить из истории. При аварийном завершении незавершённые попытки становятся доступными для восстановления через 5 минут.</p>
+        <div className="admin-orders-heading">
+          <div><h3>История рассылок</h3><p className="hint">Последние 15 кампаний и их текущий статус.</p></div>
+          <button className="button button-outline small" disabled={broadcastHistoryLoading} onClick={()=>void loadBroadcastHistory()}>{broadcastHistoryLoading?"Загружаем…":"Обновить"}</button>
+        </div>
+        {broadcastHistoryLoading&&<p className="hint">Загружаем историю…</p>}
+        {!broadcastHistoryLoading&&broadcastHistory.length===0&&<p className="hint">Рассылок пока нет.</p>}
+        <div className="admin-order-list">{broadcastHistory.map((campaign:any)=><article className="admin-order" key={campaign.id}>
+          <div className="admin-order-top"><b>{campaign.message.length>72?campaign.message.slice(0,72)+"…":campaign.message}</b><span>{campaign.status==="sending"?"В процессе":campaign.status==="completed"?"Завершена":campaign.status==="completed_with_errors"?"Завершена с ошибками":"Требует продолжения"}</span></div>
+          <p className="hint">{new Date(campaign.created_at).toLocaleString("ru-RU")} · Отправлено: {campaign.sent_count}/{campaign.total_recipients} · Ошибок: {campaign.failed_count}</p>
+          {(campaign.status==="sending"||campaign.status==="failed")&&<button className="button button-outline small" disabled={broadcastBusy!==""} onClick={()=>void resumeBroadcast(campaign.id)}>{broadcastBusy==="send"?"Обрабатываем…":"Продолжить рассылку"}</button>}
+        </article>)}</div>
       </div>
     </details>
     <details className="admin-section">
