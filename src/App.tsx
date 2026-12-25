@@ -1290,7 +1290,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <p>{review.gigabytes?`${review.gigabytes} ГБ · `:""}{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</p><p>{review.body}</p>
           <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
           <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published||!!reviewActionId}>{reviewActionId===review.id?"Сохраняем…":"Одобрить и опубликовать"}</button>
-          {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)} disabled={!!reviewActionId}>{reviewActionId===review.id?"Отклоняем…":"Отклонить и удалить"}</button>
+          {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)} disabled={!!reviewActionId}>{reviewActionId===review.id?"Отклоняем…":"Отклонить и удалить"}</button>}
         </article>;
       })}</div>}
       <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()} disabled={historicalReviewsLoading}>Обновить</button></div>
