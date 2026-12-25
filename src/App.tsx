@@ -297,19 +297,23 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><span className="supplier-stock-stat">{s.stock} ГБ доступно</span></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
 function ShopPage({suppliers,packages,loading,onSelectPackage}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onSelectPackage:(gb:number)=>void}) {
-  return <><SectionTitle eyebrow="КАТАЛОГ ТОВАРОВ" title="Магазин" description="Выберите пакет гигабайтов. На следующем шаге сравните цены разных продавцов."/>
+  return <><SectionTitle eyebrow="КАТАЛОГ ТОВАРОВ" title="Магазин" description="Выберите нужный объём гигабайтов."/>
     {packages.length ? <div className="product-grid">{packages.map(p=>{
-      const available=suppliers.filter(s=>p.gb<=s.stock&&s.prices[p.gb]!==undefined);
+      const offers=suppliers.filter(s=>p.gb<=s.stock&&s.prices[p.gb]!==undefined);
+      const minPrice=offers.length ? Math.min(...offers.map(s=>s.prices[p.gb])) : null;
       return <button type="button" className="product-card product-card-button" key={p.id} onClick={()=>onSelectPackage(p.gb)}>
         <div className="product-visual"><ShoppingBag size={30}/><span>{p.gb} ГБ</span></div>
-        <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span><h2>{p.gb} ГБ</h2><p>{available.length ? `Предложений продавцов: ${available.length}` : "Сейчас нет в наличии"}</p><small>{available.length ? "Нажмите, чтобы сравнить продавцов и цены" : "Пакет временно недоступен"}</small></div>
+        <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span><h2>{p.gb} ГБ</h2>{minPrice!==null&&<strong className="product-price">{money(minPrice)}</strong>}</div>
       </button>;
     })}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
 function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier[];onBuy:(s:Supplier)=>void}) {
  const offers=suppliers.filter(s=>gb<=s.stock&&s.prices[gb]!==undefined).sort((a,b)=>a.prices[gb]-b.prices[gb]);
- return <><SectionTitle eyebrow="ВЫБОР ПРОДАВЦА" title={`${gb} ГБ интернета`} description="Сравните доступные предложения и выберите продавца."/>
- {offers.length ? <div className="admin-order-list">{offers.map(s=><article className="admin-order" key={s.id}><div className="admin-order-top"><b>{s.name}</b><span>{s.stock} ГБ доступно</span></div><div className="admin-order-meta"><span>Стоимость пакета</span><strong className="green">{money(s.prices[gb])}</strong></div><button className="button button-primary full" onClick={()=>onBuy(s)}>Выбрать продавца</button></article>)}</div> : <EmptyCatalog loading={false}/>}
+ return <><SectionTitle eyebrow="ПРЕДЛОЖЕНИЯ ПРОДАВЦОВ" title={`${gb} ГБ`}/>
+ {offers.length ? <div className="admin-order-list">{offers.map(s=><article className="package-offer" key={s.id}>
+   <div className="package-offer-info"><strong className="package-offer-price">{money(s.prices[gb])}</strong><b>{s.name}</b><span>{s.role}</span></div>
+   <button className="button button-outline package-offer-buy" onClick={()=>onBuy(s)}>Купить</button>
+ </article>)}</div> : <EmptyCatalog loading={false}/>}
  </>;
 }
 function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
@@ -320,10 +324,26 @@ function Metric({label,value}:{label:string;value:string}) {return <div classNam
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
   return <div className="package-list">{packages.map(p=><div className="package-row" key={p.id}><div><b>{p.gb} ГБ</b></div><strong>{s.prices[p.gb] === undefined ? "Нет цены" : money(s.prices[p.gb])}</strong></div>)}</div>;
 }
-function BuyPage({supplier:s,packages,selected,setSelected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string)=>void;busy:boolean;notice:string}) {
+function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string)=>void;busy:boolean;notice:string}) {
   const [checked,setChecked] = useState(false);
   const [promoCode,setPromoCode] = useState("");
-  return <><SectionTitle eyebrow="ВЫБОР ПАКЕТА" title={`Покупка у ${s.name}`} description={`Доступно для покупки: ${s.stock} ГБ`}/><div className="package-choices">{packages.map(p=>{const unavailable=p.gb>s.stock || s.prices[p.gb] === undefined;return <button disabled={unavailable} className={`package-choice ${selected===p.gb?"selected":""}`} key={p.id} onClick={()=>setSelected(p.gb)}><span><b>{p.gb} ГБ</b>{unavailable&&<small>Недоступно</small>}</span><strong>{s.prices[p.gb] === undefined ? "—" : money(s.prices[p.gb])}</strong></button>})}</div><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label><p className="hint">Скидка и срок действия проверяются сервером при создании заказа. Итоговая сумма будет показана после оформления.</p><label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Я проверил поставщика, объём гигабайтов и стоимость заказа. С условиями покупки ознакомлен.</span></label><button className="button button-primary full" disabled={selected===null||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Создаём заказ…":"Подтвердить заказ"}</button>{notice&&<p className="admin-message" role="status">{notice}</p>}<p className="hint">После создания заказа гигабайты резервируются на 30 минут. Оплата согласовывается отдельно с владельцем и не списывается автоматически.</p></>;
+  const selectedItem=packages.find(p=>p.gb===selected);
+  const price=selected!==null?s.prices[selected]:undefined;
+  const orderCreated=notice.startsWith("Заказ создан") || notice.startsWith("Заказ принят");
+  return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ" description="Проверьте состав и стоимость перед подтверждением."/>
+    <div className="checkout-card">
+      <div className="checkout-line"><span>Пакет</span><b>{selectedItem?selectedItem.gb+" ГБ":"Не выбран"}</b></div>
+      <div className="checkout-line"><span>Продавец</span><b>{s.name}</b></div>
+      <div className="checkout-line"><span>Роль продавца</span><b>{s.role}</b></div>
+      <div className="checkout-line checkout-total"><span>Стоимость</span><strong>{price===undefined?"—":money(price)}</strong></div>
+    </div>
+    {!orderCreated&&<><label className="admin-field">Промокод (если есть)<input className="admin-input" value={promoCode} onChange={e=>setPromoCode(e.target.value.toUpperCase())} maxLength={40} placeholder="Введите промокод"/></label>
+    <p className="hint">Если промокод действителен, скидка будет рассчитана при оформлении. Итоговую сумму покажем после создания заказа.</p>
+    <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю пакет, продавца и стоимость. Понимаю, что владелец отдельно свяжется со мной для согласования оплаты и передачи гигабайтов.</span></label>
+    <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy} onClick={()=>onOrder(promoCode)}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button></>}
+    {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Не переводите оплату до получения инструкций. Владелец T2 Giga свяжется с вами в Telegram и отправит реквизиты и дальнейшие инструкции по заказу.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Открыть чат T2 Giga в Telegram</a></>}</div>}
+    {!orderCreated&&<p className="hint">После подтверждения заказ создаётся и резервируется по правилам магазина. Оплата и дальнейшие действия согласовываются вручную с владельцем.</p>}
+  </>;
 }
 function ActionsPage() {
   const [section,setSection]=useState<"events"|"codes">("events");
