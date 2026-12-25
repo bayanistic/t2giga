@@ -62,3 +62,23 @@
  .footer{min-height:88px}
  .footer-copyright{font-size:8px}
 }
+
+
+/* Seller offers and fixed-package checkout */
+.package-offer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;background:var(--panel);border:1px solid #293020;border-radius:13px}
+.package-offer-info{display:grid;gap:5px;min-width:0}
+.package-offer-info b{font-size:13px;color:#fff}
+.package-offer-info span{font-size:11px;color:var(--muted);line-height:1.45}
+.package-offer-price{font-size:19px;color:var(--green);letter-spacing:-.03em}
+.package-offer-buy{flex:0 0 auto;min-width:94px;margin:0}
+.checkout-card{display:grid;gap:0;margin:4px 0 18px;padding:5px 16px;background:var(--panel);border:1px solid #293020;border-radius:14px}
+.checkout-line{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:13px 0;border-bottom:1px solid #252b1e;font-size:12px}
+.checkout-line:last-child{border-bottom:0}
+.checkout-line span{color:var(--muted)}
+.checkout-line b{text-align:right;max-width:65%;overflow-wrap:anywhere}
+.checkout-total strong{font-size:20px;color:var(--green)}
+.checkout-notice{display:grid;gap:9px;margin-top:16px;padding:15px;border:1px solid var(--line);border-radius:13px;background:rgba(167,252,0,.045)}
+.checkout-notice>b{font-size:12px;line-height:1.65;color:var(--green)}
+.checkout-notice p{font-size:12px;line-height:1.65;color:#d4d9ce;margin:0}
+.checkout-notice a{justify-self:start}
+@media(max-width:420px){.package-offer{padding:12px;gap:8px}.package-offer-price{font-size:17px}.package-offer-buy{min-width:82px;padding:10px 12px}.checkout-line{font-size:11px}}
