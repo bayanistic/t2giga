@@ -1130,7 +1130,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     void load();
     return ()=>{active=false;};
   },[]);
-  return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы публикуются по завершённым заказам."/>
+  return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы появляются после проверки и одобрения владельцем."/>
     <div className="review-list">{published.map(review=>{
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
       return <article className="review" key={review.id}>
