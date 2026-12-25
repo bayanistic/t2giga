@@ -1,4 +1,6 @@
 -- Reviews from unsuccessful contact stages remain public but do not affect seller rating.
+grant insert (deal_outcome) on public.reviews to authenticated;
+
 alter table public.reviews
   add column if not exists deal_outcome text not null default 'completed'
   check (deal_outcome in ('completed', 'not_agreed', 'not_contacted'));
