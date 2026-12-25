@@ -24,7 +24,7 @@ const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigit
 const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
 const avatarUrl=(file:string)=>`${import.meta.env.BASE_URL}avatars/${file}.png`;
 const supplierAvatarFile=(name:string)=>{const n=name.toLowerCase();if(n.includes("роман"))return "supplier_roman";if(n.includes("вениамин"))return "supplier_veniamin";if(n.includes("елен"))return "supplier_elena";return "owner";};
-const reviewAvatarFile=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени|покупатель/.test(n))return "anonymous_user";if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\s|$)/.test(n))return "review_woman";if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\s|$)/.test(n))return "review_man";return "anonymous_user";};
+const reviewAvatarFile=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени/.test(n))return "anonymous_user";if(/^(аринка|арина|анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия|алина|алиса|диана|вероника|софия|софья|милана|карина|лиза|елизавета|людмила|марина|галина|варвара|злата|кристина|таисия)(\\s|$)/.test(n))return "review_woman";return "review_man";};
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("home");
@@ -200,7 +200,7 @@ export default function App() {
     } finally { setOrderBusy(false); }
   };
   const content = useMemo(() => {
-    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} />;
+    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} historicalReviews={historicalReviews} />;
     if (page === "package" && selectedPackage !== null) return <PackageSuppliersPage gb={selectedPackage} suppliers={suppliers} onBuy={(supplier) => buySupplier(supplier, selectedPackage)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
     if (page === "help") return <HelpPage />;
@@ -331,7 +331,7 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
   return <><SectionTitle eyebrow="ИНФОРМАЦИЯ" title="Поставщики" description="Информация о продавцах, доступных объёмах и статистике."/>
   <div className="metric-grid"><Metric label="Поставщиков" value={String(suppliers.length)}/><Metric label="Доступно всего" value={`${totalStock} ГБ`}/></div>
-  {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><span className="supplier-stock-stat">{s.stock} ГБ доступно</span></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
+  {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
 function ShopPage({suppliers,packages,loading,onSelectPackage}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onSelectPackage:(gb:number)=>void}) {
   return <><SectionTitle eyebrow="КАТАЛОГ ТОВАРОВ" title="Магазин" description="Выберите нужный объём гигабайтов."/>
@@ -353,9 +353,37 @@ function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier
  </article>)}</div> : <EmptyCatalog loading={false}/>}
  </>;
 }
-function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
- const priced=packages.filter(p=>s.prices[p.gb]!==undefined&&p.gb<=s.stock).length;
- return <><SectionTitle eyebrow="ИНФОРМАЦИЯ О ПОСТАВЩИКЕ" title={s.name} description={s.role}/><div className="profile-hero"><img className="avatar big supplier-profile-avatar" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/><div><h2>{s.name}</h2><p>{s.role}</p><span className="muted">Информация и текущая статистика поставщика.</span></div></div><div className="metric-grid"><Metric label="Доступный остаток" value={`${s.stock} ГБ`}/><Metric label="Пакетов с ценой" value={String(priced)}/><Metric label="Цены за пакет" value={String(Object.keys(s.prices).length)}/></div><div className="section-heading"><h2>Доступность по пакетам</h2></div><PackageList supplier={s} packages={packages}/><div className="empty-panel"><Star/><b>Статистика отзывов</b><span>Отзывы появятся после подтверждённых заказов.</span></div></>;
+function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Supplier;packages:PackageItem[];historicalReviews:Review[]}) {
+ const [published,setPublished]=useState<any[]>([]);
+ const [loading,setLoading]=useState(true);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!supabase){setLoading(false);return;}
+   const {data,error}=await supabase.from("reviews").select("id,rating,body,created_at").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+   if(active){setPublished(error?[]:data??[]);setLoading(false);}
+  }
+  void load();
+  return ()=>{active=false;};
+ },[s.id]);
+ const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
+ const ratings=[...published.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
+ const average=ratings.length?ratings.reduce((sum,n)=>sum+n,0)/ratings.length:0;
+ return <div className="supplier-profile-page">
+  <img className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
+  <div className="supplier-profile-heading"><h1>{s.name}</h1><p>{s.role}</p></div>
+  <section className="supplier-rating-panel"><div><span className="supplier-rating-label">РЕЙТИНГ ПРОДАВЦА</span><strong>{ratings.length?average.toFixed(1).replace(".",","):"—"}</strong><span className="supplier-rating-stars">{ratings.length?"★".repeat(Math.round(average)):"Нет оценок"}</span></div><small>{ratings.length?`${ratings.length} ${ratings.length===1?"отзыв":ratings.length<5?"отзыва":"отзывов"}`:"Пока нет отзывов"}</small></section>
+  <div className="supplier-profile-stock"><span>Доступный остаток</span><b>{s.stock} ГБ</b></div>
+  <div className="section-heading"><h2>Доступность по пакетам</h2></div>
+  <div className="supplier-package-grid">{packages.map(p=>{const isAvailable=p.gb<=s.stock&&s.prices[p.gb]!==undefined;return <article className={`supplier-package-card ${isAvailable?"is-available":"is-unavailable"}`} key={p.id}><b>{p.gb} ГБ</b><span>{isAvailable?money(s.prices[p.gb]):"Недоступно"}</span></article>;})}</div>
+  <div className="section-heading supplier-reviews-heading"><h2>Отзывы продавца</h2></div>
+  <div className="review-list">
+   {published.map(r=><article className="review" key={r.id}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/><b>Покупатель</b></div><span className="supplier-review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span></div><p>{r.body}</p><small className="supplier-review-date">{new Date(r.created_at).toLocaleDateString("ru-RU")}</small></article>)}
+   {oldReviews.map((r,i)=><article className="review" key={`old-${i}`}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/><b>{r.author}</b></div><span className="supplier-review-stars">★★★★★</span></div><p>{r.body}</p><small className="supplier-review-date">{r.review_date} · {r.package_label}</small></article>)}
+   {loading&&<p className="hint">Загружаем отзывы…</p>}
+   {!loading&&!published.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
+  </div>
+ </div>;
 }
 function Metric({label,value}:{label:string;value:string}) {return <div className="metric"><span>{label}</span><b>{value}</b></div>}
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
