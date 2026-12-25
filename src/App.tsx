@@ -335,7 +335,8 @@ function ActionsPage() {
         <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
         <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
       </article>)}</div>}
-  }</>;
+    </>}
+  </>;
 }
 function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [promos,setPromos] = useState<any[]>([]);
