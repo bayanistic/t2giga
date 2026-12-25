@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1b2810"/><stop offset="1" stop-color="#080d07"/></linearGradient>
+ <linearGradient id="skin" x2="0.8" y2="1"><stop stop-color="#f0d2b2"/><stop offset="1" stop-color="#b98562"/></linearGradient>
+ <linearGradient id="shirt" x2="1" y2="1"><stop stop-color="#c5ff57"/><stop offset="1" stop-color="#579000"/></linearGradient>
+ <linearGradient id="shirt2" x2="1" y2="1"><stop stop-color="#e8f0df"/><stop offset="1" stop-color="#8eaa78"/></linearGradient>
+</defs>
+<!-- 1: channel brand -->
+<g transform="translate(0 0)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="132" r="91" fill="#a7fc00" opacity=".12"/><path d="M75 196 112 89h26l24 72 24-72h26l37 107h-32l-18-58-20 58h-34l-20-58-18 58z" fill="#a7fc00"/><text x="150" y="245" text-anchor="middle" fill="#f4ffe8" font-family="Arial,sans-serif" font-size="25" font-weight="700">T2 Giga</text></g>
+<!-- 2: bot -->
+<g transform="translate(300 0)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="145" r="92" fill="#a7fc00" opacity=".12"/><path d="M150 52v26" stroke="#a7fc00" stroke-width="10" stroke-linecap="round"/><circle cx="150" cy="47" r="10" fill="#a7fc00"/><rect x="69" y="84" width="162" height="132" rx="36" fill="#a7fc00"/><rect x="88" y="106" width="124" height="86" rx="24" fill="#10180a"/><circle cx="124" cy="148" r="12" fill="#a7fc00"/><circle cx="176" cy="148" r="12" fill="#a7fc00"/><path d="M124 174h52" stroke="#a7fc00" stroke-width="8" stroke-linecap="round"/><path d="M93 224v18m114-18v18" stroke="#a7fc00" stroke-width="12" stroke-linecap="round"/></g>
+<!-- 3: owner -->
+<g transform="translate(600 0)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="118" r="62" fill="url(#skin)"/><path d="M88 118q2-76 64-76 60 0 62 70l-18-21-19-23q-38 28-86 23z" fill="#25251f"/><path d="M49 300q8-106 101-106t101 106" fill="url(#shirt)"/><path d="M119 174q31 25 62 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 4: Roman -->
+<g transform="translate(0 300)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="118" r="62" fill="url(#skin)"/><path d="M88 112q8-68 64-68 56 0 62 68l-19-20-17-24q-41 24-90 24z" fill="#39291f"/><path d="M49 300q8-106 101-106t101 106" fill="url(#shirt2)"/><path d="M122 171q28 17 56 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 5: Veniamin -->
+<g transform="translate(300 300)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="118" r="62" fill="url(#skin)"/><path d="M87 116q-3-69 63-75 64 6 63 75l-18-23-18-21q-36 22-90 20z" fill="#b5a27f"/><path d="M49 300q8-106 101-106t101 106" fill="#d5e0c8"/><path d="M120 171q30 18 60 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 6: Elena -->
+<g transform="translate(600 300)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><path d="M78 127q0-86 72-86t72 86v82H78z" fill="#5a3024"/><circle cx="150" cy="122" r="59" fill="url(#skin)"/><path d="M92 112q7-72 60-72 59 0 62 69l-22-21-19-24q-29 26-81 24z" fill="#5a3024"/><path d="M49 300q8-106 101-106t101 106" fill="#d7e8c8"/><path d="M122 173q28 19 56 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 7: male reviewer -->
+<g transform="translate(0 600)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="118" r="62" fill="url(#skin)"/><path d="M88 111q4-69 64-69 61 0 62 69l-19-20-18-24q-39 24-89 21z" fill="#25251f"/><path d="M49 300q8-106 101-106t101 106" fill="url(#shirt)"/><path d="M121 171q29 18 58 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 8: female reviewer -->
+<g transform="translate(300 600)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><path d="M77 130q0-89 73-89t73 89v79H77z" fill="#75432f"/><circle cx="150" cy="122" r="59" fill="url(#skin)"/><path d="M93 111q6-70 59-70 60 0 62 68l-20-20-18-24q-32 25-82 24z" fill="#75432f"/><path d="M49 300q8-106 101-106t101 106" fill="#e1ead9"/><path d="M122 173q28 19 56 0" fill="none" stroke="#875b46" stroke-width="6" stroke-linecap="round"/></g>
+<!-- 9: anonymous -->
+<g transform="translate(600 600)"><rect width="300" height="300" rx="34" fill="url(#bg)"/><circle cx="150" cy="119" r="61" fill="#53634a"/><path d="M49 300q8-106 101-106t101 106" fill="#26351e"/><circle cx="129" cy="118" r="7" fill="#a7fc00"/><circle cx="171" cy="118" r="7" fill="#a7fc00"/><path d="M128 151q22 15 44 0" fill="none" stroke="#a7fc00" stroke-width="6" stroke-linecap="round"/></g>
+</svg>
