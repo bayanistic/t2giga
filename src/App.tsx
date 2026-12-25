@@ -39,6 +39,7 @@ export default function App() {
   const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
   const [dbError, setDbError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "unavailable" | "error">("checking");
   const [authName, setAuthName] = useState("");
   const [authRole, setAuthRole] = useState<"owner" | "customer" | null>(null);
@@ -103,6 +104,7 @@ export default function App() {
     }
     let active = true;
     async function loadCatalog() {
+      try {
       const [supplierRes, packageRes, priceRes, stockRes, reviewRes] = await Promise.all([
         supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
@@ -121,7 +123,6 @@ export default function App() {
       if (failedQueries.length) {
         setDbError(failedQueries.map(([table, error]) => `${table}: ${typeof error === "string" ? error : `${error.code || "без кода"} — ${error.message}`}`).join(" | "));
         setDbStatus("error");
-        setCatalogLoading(false);
         return;
       }
       const packageRows = packageRes.data ?? [];
@@ -140,7 +141,6 @@ export default function App() {
       if (restockRes.error) {
         setDbError(`suppliers (next_restock_date): ${restockRes.error.code || "без кода"} — ${restockRes.error.message}`);
         setDbStatus("error");
-        setCatalogLoading(false);
         return;
       }
       const restockBySupplier = new Map<string, string | null>((restockRes.data ?? []).map((s: any) => [s.id, s.next_restock_date ?? null] as [string, string | null]));
@@ -160,11 +160,20 @@ export default function App() {
       setHistoricalReviews((reviewRes.data ?? []) as Review[]);
       setChosen(loadedSuppliers[0] ?? null);
       setDbStatus("connected");
-      setCatalogLoading(false);
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : String(error || "Неизвестная ошибка");
+          setDbError("Не удалось загрузить каталог: " + message);
+          setDbStatus("error");
+        }
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
     }
+    setCatalogLoading(true);
     void loadCatalog();
     return () => { active = false; };
-  }, []);
+  }, [catalogRefreshKey]);
 
   const notify = (message: string) => {
     setToast(message);
@@ -260,7 +269,7 @@ export default function App() {
       <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Нет подключения"}</span>
       <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Проверка Telegram" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
     </header>
-    {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span></div> : null}
+    {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span>{dbStatus === "error" && <button className="button button-outline small" onClick={() => setCatalogRefreshKey(value => value + 1)}>Повторить загрузку</button>}</div> : null}
     {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{authError}</span></div> : null}
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
@@ -1449,26 +1458,32 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     async function load(){
       setLoading(true);
       setError("");
-      if(!supabase){if(active){setError("Нет подключения к Supabase.");setLoading(false);}return;}
-      const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-      if(reviewsError){
-        if(active){setPublished([]);setError("Не удалось загрузить опубликованные отзывы: "+reviewsError.message);setLoading(false);}
-        return;
-      }
-      let enriched=data??[];
-      if(enriched.length){
-        const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
-        if(orderIds.length){
-          const {data:orderRows,error:orderRowsError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
-          if(orderRowsError){
-            if(active)setError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
-          } else {
-            const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
-            enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
+      try {
+        if(!supabase) throw new Error("Нет подключения к Supabase.");
+        const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+        if(reviewsError) throw reviewsError;
+        let enriched=data??[];
+        if(enriched.length){
+          const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
+          if(orderIds.length){
+            const {data:orderRows,error:orderRowsError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
+            if(orderRowsError){
+              if(active)setError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
+            } else {
+              const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
+              enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
+            }
           }
         }
+        if(active)setPublished(enriched);
+      } catch(error) {
+        if(active){
+          setPublished([]);
+          setError("Не удалось загрузить опубликованные отзывы: "+(error instanceof Error?error.message:String(error||"Неизвестная ошибка")));
+        }
+      } finally {
+        if(active)setLoading(false);
       }
-      if(active){setPublished(enriched);setLoading(false);}
     }
     void load();
     return ()=>{active=false;};
