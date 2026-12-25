@@ -745,23 +745,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       const now=new Date();
       const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).toISOString();
       const dayEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).toISOString();
-      const [total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows]=await Promise.all([
-        supabase.from("orders").select("id",{count:"exact",head:true}),
-        supabase.from("orders").select("id",{count:"exact",head:true}).gte("created_at",dayStart).lt("created_at",dayEnd),
-        supabase.from("orders").select("id",{count:"exact",head:true}).eq("status","completed"),
-        supabase.from("orders").select("id",{count:"exact",head:true}).in("status",["cancelled","expired"]),
-        supabase.from("profiles").select("id",{count:"exact",head:true}).eq("role","customer"),
-        supabase.from("suppliers").select("id",{count:"exact",head:true}).eq("is_active",true),
-        supabase.from("reviews").select("id",{count:"exact",head:true}).eq("is_published",false),
-        supabase.from("reviews").select("rating").eq("is_published",true).limit(10000)
-      ]);
-      const failed=[total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows].find(result=>result.error);
-      if(failed?.error)throw new Error(failed.error.message);
-      const ratings=(ratingRows.data??[]).map((row:any)=>Number(row.rating)).filter((value:number)=>Number.isFinite(value)&&value>=1&&value<=5);
+      const {data,error}=await supabase.rpc("owner_dashboard_stats",{p_day_start:dayStart,p_day_end:dayEnd});
+      if(error)throw error;
+      if(!data||typeof data!=="object")throw new Error("Сервер не вернул статистику.");
       setStats({
-        totalOrders:total.count??0,todayOrders:today.count??0,completedOrders:completed.count??0,
-        cancelledOrders:cancelled.count??0,customers:customersCount.count??0,suppliers:suppliersCount.count??0,
-        pendingReviews:pending.count??0,averageRating:ratings.length?ratings.reduce((sum:number,value:number)=>sum+value,0)/ratings.length:0
+        totalOrders:Number(data.totalOrders??0),todayOrders:Number(data.todayOrders??0),
+        completedOrders:Number(data.completedOrders??0),cancelledOrders:Number(data.cancelledOrders??0),
+        customers:Number(data.customers??0),suppliers:Number(data.suppliers??0),
+        pendingReviews:Number(data.pendingReviews??0),averageRating:Number(data.averageRating??0)
       });
     } catch(error) {
       setStatsError("Не удалось загрузить статистику: "+(error instanceof Error?error.message:"неизвестная ошибка"));
