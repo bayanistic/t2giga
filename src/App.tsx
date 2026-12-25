@@ -23,8 +23,8 @@ declare global {
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
 const avatarStyle=(index:number):React.CSSProperties=>({backgroundImage:`url("${import.meta.env.BASE_URL}avatars/avatar-sprite.jpg")`,backgroundSize:"300% 300%",backgroundPosition:`${(index%3)*50}% ${Math.floor(index/3)*50}%`});
-const supplierAvatarIndex=(name:string)=>{const n=name.toLowerCase();if(n.includes("никит"))return 0;if(n.includes("роман"))return 1;if(n.includes("вениамин"))return 2;if(n.includes("елен"))return 3;return 0;};
-const reviewAvatarIndex=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени|покупатель/.test(n))return 6;if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\\s|$)/.test(n))return 5;if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\\s|$)/.test(n))return 4;return 6;};
+const supplierAvatarIndex=(name:string)=>{const n=name.toLowerCase();if(n.includes("никит"))return 2;if(n.includes("роман"))return 3;if(n.includes("вениамин"))return 4;if(n.includes("елен"))return 5;return 2;};
+const reviewAvatarIndex=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени|покупатель/.test(n))return 8;if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\\s|$)/.test(n))return 7;if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\\s|$)/.test(n))return 6;return 8;};
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("home");
