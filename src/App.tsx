@@ -283,6 +283,13 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
   if(Math.abs(delta)>45)setFeatureIndex(i=>(i+(delta<0?1:-1)+features.length)%features.length);
   touchStart.current=null;
  };
+ const reviewSwipeStart=(e:React.TouchEvent)=>{reviewTouchStart.current=e.changedTouches[0]?.clientX??null;};
+ const reviewSwipeEnd=(e:React.TouchEvent)=>{
+  if(reviewTouchStart.current===null)return;
+  const delta=e.changedTouches[0].clientX-reviewTouchStart.current;
+  if(Math.abs(delta)>45&&visibleReviews.length>1)setReviewIndex(i=>(i+(delta<0?1:-1)+visibleReviews.length)%visibleReviews.length);
+  reviewTouchStart.current=null;
+ };
  return <div className="home-modern">
   <section className="home-brand-hero">
    <h1>T2 Giga</h1>
