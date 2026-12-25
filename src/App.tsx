@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
-  Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle,
+  Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle, Wifi,
   History, Ticket, Bell, FileText, CircleHelp, UserRound
 } from "lucide-react";
 
@@ -255,40 +255,53 @@ function EmptyCatalog({loading}:{loading:boolean}) {
 }
 function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Review[];loading:boolean}) {
  const features=[
-  {icon:<Clock3/>,title:"Просто выбрать",text:"Подберите объём интернета и сравните предложения продавцов.",tag:"01"},
-  {icon:<ShieldCheck/>,title:"Прозрачная цена",text:"Стоимость и условия видны до подтверждения заказа.",tag:"02"},
-  {icon:<Zap/>,title:"Живой сервис",text:"Владелец лично сопровождает заказ и передачу гигабайтов.",tag:"03"},
-  {icon:<Percent/>,title:"Больше выгоды",text:"Применяйте промокоды и следите за специальными предложениями.",tag:"04"}
+  {icon:<Wifi/>,title:"Выбирайте свой объём",text:"Пакеты интернета от 1 до 30 ГБ — под ваши задачи."},
+  {icon:<ShieldCheck/>,title:"Сравнивайте предложения",text:"Смотрите цены разных поставщиков и выбирайте подходящую."},
+  {icon:<Users/>,title:"Общайтесь напрямую",text:"Заказ сопровождает владелец — без автоматических списаний и отмен."},
+  {icon:<Percent/>,title:"Используйте промокоды",text:"Получайте скидку и видьте итоговую стоимость до заказа."}
  ];
  const [featureIndex,setFeatureIndex]=useState(0);
  const [reviewIndex,setReviewIndex]=useState(0);
+ const touchStart=useRef<number|null>(null);
  const visibleReviews=reviews.slice(0,3);
+ useEffect(()=>{
+  if(visibleReviews.length<2)return;
+  const timer=window.setInterval(()=>setReviewIndex(i=>(i+1)%visibleReviews.length),5500);
+  return ()=>window.clearInterval(timer);
+ },[visibleReviews.length]);
+ const swipeStart=(e:React.TouchEvent)=>{touchStart.current=e.changedTouches[0]?.clientX??null;};
+ const swipeEnd=(e:React.TouchEvent)=>{
+  if(touchStart.current===null)return;
+  const delta=e.changedTouches[0].clientX-touchStart.current;
+  if(Math.abs(delta)>45)setFeatureIndex(i=>(i+(delta<0?1:-1)+features.length)%features.length);
+  touchStart.current=null;
+ };
  return <div className="home-modern">
   <section className="home-brand-hero">
-   <div className="home-hero-kicker"><span className="home-live-dot"/> МОБИЛЬНЫЙ ИНТЕРНЕТ ПО-НОВОМУ</div>
-   <h1>T2 <span>Giga</span><i>.</i></h1>
+   <h1>T2 Giga</h1>
    <p>Интернет, который объединяет.</p>
-   <div className="home-hero-art" aria-hidden="true"><div className="home-orbit home-orbit-one"/><div className="home-orbit home-orbit-two"/><div className="home-orbit-core">G</div><div className="home-art-caption">STAY<br/>CONNECTED</div></div>
-   <div className="home-hero-bottom"><span>СВОБОДА ДЕЛИТЬСЯ</span><span>01 — 04</span></div>
   </section>
   <section className="home-section home-benefits">
-   <div className="home-section-heading"><span className="eyebrow">ПОЧЕМУ T2 GIGA</span><h2>Всё просто.<br/><em>Всё прозрачно.</em></h2></div>
-   <div className="home-feature-carousel"><article className="home-feature-tile">
-    <div className="home-feature-top"><span>{features[featureIndex].tag} / 04</span><span className="home-feature-icon">{features[featureIndex].icon}</span></div>
-    <div className="home-feature-copy"><b>{features[featureIndex].title}</b><span>{features[featureIndex].text}</span></div>
-    <div className="home-feature-progress"><i style={{width:(featureIndex+1)*25+"%"}}/></div>
-   </article></div>
-   <div className="home-carousel-controls"><button onClick={()=>setFeatureIndex(i=>(i-1+features.length)%features.length)} aria-label="Предыдущее преимущество">←</button><div className="home-dots">{features.map((f,i)=><button key={f.title} aria-label={"Преимущество "+(i+1)} className={featureIndex===i?"active":""} onClick={()=>setFeatureIndex(i)}/>)}</div><button onClick={()=>setFeatureIndex(i=>(i+1)%features.length)} aria-label="Следующее преимущество">→</button></div>
+   <div className="home-section-heading"><h2>Преимущества</h2></div>
+   <div className="home-feature-carousel" onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+    <article className="home-feature-tile" key={featureIndex}>
+     <span className="home-feature-icon">{features[featureIndex].icon}</span>
+     <div className="home-feature-copy"><b>{features[featureIndex].title}</b><span>{features[featureIndex].text}</span></div>
+     <div className="home-swipe-hint"><i/><i/><i/></div>
+    </article>
+   </div>
   </section>
   <section className="home-section home-reviews">
-   <div className="home-section-heading"><span className="eyebrow">ОПЫТ ПОКУПАТЕЛЕЙ</span><h2>Что говорят<br/><em>наши покупатели</em></h2></div>
-   {visibleReviews.length?<><div className="home-review-carousel"><article className="home-review-card"><div className="home-review-card-top"><div className="home-review-stars">★★★★★</div><span>ОТЗЫВ ПОКУПАТЕЛЯ</span></div><div className="home-review-quote">“</div><p>{visibleReviews[reviewIndex]?.body}</p><div className="home-review-author"><div className="home-review-avatar">{(visibleReviews[reviewIndex]?.author||"?").trim().charAt(0).toUpperCase()}</div><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div></article></div>
-    <div className="home-carousel-controls"><button onClick={()=>setReviewIndex(i=>(i-1+visibleReviews.length)%visibleReviews.length)} aria-label="Предыдущий отзыв">←</button><div className="home-dots">{visibleReviews.map((r,i)=><button key={i} className={reviewIndex===i?"active":""} aria-label={"Отзыв "+(i+1)} onClick={()=>setReviewIndex(i)}/>)}</div><button onClick={()=>setReviewIndex(i=>(i+1)%visibleReviews.length)} aria-label="Следующий отзыв">→</button></div>
-   </>:<div className="home-review-card"><p>{loading?"Загружаем отзывы…":"Отзывы покупателей скоро появятся здесь."}</p></div>}
+   <div className="home-section-heading"><h2>Что говорят покупатели</h2></div>
+   {visibleReviews.length?<div className="home-review-carousel"><article className="home-review-card" key={reviewIndex}>
+    <div className="home-review-stars">★★★★★</div>
+    <p>{visibleReviews[reviewIndex]?.body}</p>
+    <div className="home-review-author"><div className="home-review-avatar">{(visibleReviews[reviewIndex]?.author||"?").trim().charAt(0).toUpperCase()}</div><div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span></div><small>{visibleReviews[reviewIndex]?.review_date}</small></div>
+   </article></div>:<div className="home-review-card"><p>{loading?"Загружаем отзывы…":"Отзывы покупателей скоро появятся здесь."}</p></div>}
   </section>
   <section className="home-section home-team">
-   <div className="home-section-heading"><span className="eyebrow">ЛЮДИ T2 GIGA</span><h2>Поставщики</h2></div>
-   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)}>{s.avatar}</div><div><b>{s.name}</b><span>{s.role}</span></div><i>{"0"+(i+1)}</i></article>)}</div>:<EmptyCatalog loading={loading}/>}
+   <div className="home-section-heading"><h2>Поставщики</h2></div>
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)}>{s.avatar}</div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
   </section>
  </div>;
 }
