@@ -348,13 +348,17 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   return <><SectionTitle eyebrow="ИНФОРМАЦИЯ" title="Поставщики" description="Информация о продавцах, доступных объёмах и статистике."/>
   <div className="metric-grid suppliers-metrics"><Metric label="Поставщиков" value={String(suppliers.length)}/><Metric label="Доступно всего" value={`${totalStock} ГБ`}/></div>
   {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/></div>)}</div> : <EmptyCatalog loading={loading}/>}
-  <section className="restock-section"><div className="section-heading"><h2>До ближайшей поставки</h2></div>
-    <div className="restock-countdown" aria-label={`Осталось ${days} дней, ${hours} часов, ${minutes} минут`}>
-      <div className="restock-time-unit"><strong>{String(days).padStart(2,"0")}</strong><span>дней</span></div>
-      <b className="restock-time-separator">:</b>
-      <div className="restock-time-unit"><strong>{String(hours).padStart(2,"0")}</strong><span>часов</span></div>
-      <b className="restock-time-separator">:</b>
-      <div className="restock-time-unit"><strong>{String(minutes).padStart(2,"0")}</strong><span>минут</span></div>
+  <section className="restock-section">
+    <div className="restock-machine">
+      <div className="restock-machine-top"><span className="restock-machine-light"/><span>ДО ПОПОЛНЕНИЯ</span><Clock3 size={17}/></div>
+      <div className="restock-countdown" aria-label={`Осталось ${days} дней, ${hours} часов, ${minutes} минут`}>
+        <div className="restock-time-unit"><strong>{String(days).padStart(2,"0")}</strong><span>дней</span></div>
+        <b className="restock-time-separator">:</b>
+        <div className="restock-time-unit"><strong>{String(hours).padStart(2,"0")}</strong><span>часов</span></div>
+        <b className="restock-time-separator">:</b>
+        <div className="restock-time-unit"><strong>{String(minutes).padStart(2,"0")}</strong><span>минут</span></div>
+      </div>
+      <div className="restock-machine-base"><span/><span/><span/></div>
     </div>
   </section></>;
 }
