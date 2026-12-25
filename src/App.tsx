@@ -270,7 +270,7 @@ export default function App() {
     <header className="topbar">
       <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><span className="brand-mark">T2</span><span>GIGA</span></button>
       <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Нет подключения"}</span>
-      <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Проверка Telegram" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
+      <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Вход выполняется…" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
     </header>
     {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span>{dbStatus === "error" && <button className="button button-outline small" onClick={() => setCatalogRefreshKey(value => value + 1)}>Повторить загрузку</button>}</div> : null}
     {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{/устарела|заново|войдите/i.test(authError) ? "Сессия Telegram устарела. Закройте мини-приложение и откройте его снова через бота @T2_Giga." : authError}</span><button className="button button-outline small" onClick={() => setAuthRetryKey(value => value + 1)}>Повторить вход</button></div> : null}
