@@ -11,7 +11,7 @@ type Page = "root" | "supplier" | "package" | "buy" | "help" | "privacy" | "term
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
-  avatar: string; prices: Record<number, number>;
+  avatar: string; prices: Record<number, number>; nextRestockDate: string | null;
 };
 type Review = { author: string; review_date: string; package_label: string; body: string; supplier_id?: string | null };
 
@@ -134,6 +134,8 @@ export default function App() {
         }
       }
       const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb] as [string, number]));
+      const restockRes = await supabase!.from("suppliers").select("id,next_restock_date").eq("is_active", true);
+      const restockBySupplier = new Map<string, string | null>((restockRes.data ?? []).map((s: any) => [s.id, s.next_restock_date ?? null] as [string, string | null]));
       const loadedSuppliers: Supplier[] = (supplierRes.data ?? []).map((s: any) => ({
         id: s.id,
         publicNumber: s.public_number,
@@ -141,7 +143,8 @@ export default function App() {
         role: s.description || "Поставщик",
         stock: stockBySupplier.get(s.id) ?? 0,
         avatar: s.name.trim().charAt(0).toUpperCase(),
-        prices: pricesBySupplier.get(s.id) ?? {}
+        prices: pricesBySupplier.get(s.id) ?? {},
+        nextRestockDate: restockBySupplier.get(s.id) ?? null
       }));
       setDbError("");
       setSuppliers(loadedSuppliers);
@@ -331,17 +334,21 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),1000);return ()=>window.clearInterval(timer);},[]);
-  const nextRestock=()=>{
+  const legacyDays:Record<string,number>={"никита":7,"роман":8,"вениамин":10,"елена":23};
+  const restockDates=suppliers.map(s=>{
+    if(s.nextRestockDate){
+      const parsed=new Date(s.nextRestockDate+"T00:00:00");
+      return Number.isNaN(parsed.getTime())?null:parsed.getTime();
+    }
+    const key=Object.keys(legacyDays).find(name=>s.name.toLowerCase().includes(name));
+    if(!key)return null;
     const now=new Date(clock);
-    const days=[7,8,10,23];
-    const dates=days.map(day=>{
-      let target=new Date(now.getFullYear(),now.getMonth(),day,0,0,0,0);
-      if(target.getTime()<=clock)target=new Date(now.getFullYear(),now.getMonth()+1,day,0,0,0,0);
-      return target.getTime();
-    });
-    return Math.min(...dates);
-  };
-  const remaining=Math.max(0,nextRestock()-clock);
+    let target=new Date(now.getFullYear(),now.getMonth(),legacyDays[key],0,0,0,0);
+    if(target.getTime()<=clock)target=new Date(now.getFullYear(),now.getMonth()+1,legacyDays[key],0,0,0,0);
+    return target.getTime();
+  }).filter((value):value is number=>value!==null&&value>clock);
+  const nearest=restockDates.length?Math.min(...restockDates):clock;
+  const remaining=Math.max(0,nearest-clock);
   const days=Math.floor(remaining/86400000);
   const hours=Math.floor((remaining%86400000)/3600000);
   const minutes=Math.floor((remaining%3600000)/60000);
@@ -351,13 +358,14 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   <section className="restock-section">
     <div className="restock-machine">
       <div className="restock-machine-top"><span className="restock-machine-light"/><span>ДО ПОПОЛНЕНИЯ</span><Clock3 size={17}/></div>
-      <div className="restock-countdown" aria-label={`Осталось ${days} дней, ${hours} часов, ${minutes} минут`}>
+      <div className="restock-countdown" aria-label={restockDates.length?`Осталось ${days} дней, ${hours} часов, ${minutes} минут`:"Дата пополнения не задана"}>
         <div className="restock-time-unit"><strong>{String(days).padStart(2,"0")}</strong><span>дней</span></div>
         <b className="restock-time-separator">:</b>
         <div className="restock-time-unit"><strong>{String(hours).padStart(2,"0")}</strong><span>часов</span></div>
         <b className="restock-time-separator">:</b>
         <div className="restock-time-unit"><strong>{String(minutes).padStart(2,"0")}</strong><span>минут</span></div>
       </div>
+      {!restockDates.length&&<p className="hint restock-no-date">Дата следующего обновления пока не указана.</p>}
       <svg className="restock-truck-art" viewBox="0 0 440 180" aria-hidden="true">
         <path d="M24 128h392" fill="none" stroke="#a7fc00" strokeWidth="3" strokeLinecap="round" opacity=".45"/>
         <path d="M55 48h214a9 9 0 0 1 9 9v68H55z" fill="#a7fc00" fillOpacity=".12" stroke="#a7fc00" strokeWidth="3"/>
@@ -581,6 +589,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const selected = suppliers.find(s=>s.id===supplierId) ?? suppliers[0];
   const [name,setName] = useState(selected?.name ?? "");
   const [description,setDescription] = useState(selected?.role ?? "");
+  const [restockDate,setRestockDate] = useState(selected?.nextRestockDate ?? "");
   const [totalGb,setTotalGb] = useState(0);
   const [reservedGb,setReservedGb] = useState(0);
   const [prices,setPrices] = useState<Record<number,string>>({});
@@ -711,7 +720,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
-    setName(selected.name); setDescription(selected.role); setMessage("");
+    setName(selected.name); setDescription(selected.role); setRestockDate(selected.nextRestockDate ?? ""); setMessage("");
     setPrices(Object.fromEntries(packages.map(p=>[p.gb,String(selected.prices[p.gb] ?? "")])));
     setLoading(true);
     void supabase.from("supplier_inventory").select("total_gb,reserved_gb").eq("supplier_id",selected.id).single()
@@ -740,7 +749,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setSaving(true);setMessage("");
     try{
-      const supplierResult=await supabase.from("suppliers").update({name:name.trim(),description:description.trim(),updated_at:new Date().toISOString()}).eq("id",selected.id);
+      const supplierResult=await supabase.from("suppliers").update({name:name.trim(),description:description.trim(),next_restock_date:restockDate||null,updated_at:new Date().toISOString()}).eq("id",selected.id);
       if(supplierResult.error)throw supplierResult.error;
       const stockResult=await supabase.from("supplier_inventory").update({total_gb:total,updated_at:new Date().toISOString()}).eq("supplier_id",selected.id);
       if(stockResult.error)throw stockResult.error;
@@ -857,6 +866,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <label className="admin-field">Название<input className="admin-input" value={name} onChange={e=>setName(e.target.value)} maxLength={80}/></label>
       <label className="admin-field">Описание<input className="admin-input" value={description} onChange={e=>setDescription(e.target.value)} maxLength={120}/></label>
+      <label className="admin-field">Дата следующего обновления ассортимента<input className="admin-input" type="date" value={restockDate} onChange={e=>setRestockDate(e.target.value)}/><small className="hint">Дата задаётся вручную для выбранного поставщика. Таймер на странице поставщиков использует ближайшую указанную дату.</small></label>
       <div className="admin-stock-grid"><label className="admin-field">Общий остаток, ГБ<input className="admin-input" type="number" min={reservedGb} step="1" value={totalGb} onChange={e=>setTotalGb(Number(e.target.value))}/></label><div className="admin-reserved"><span>Зарезервировано</span><b>{loading?"…":reservedGb+" ГБ"}</b></div></div>
       <p className="hint">Общий остаток включает зарезервированные гигабайты. Нельзя установить значение ниже {reservedGb} ГБ. Доступный остаток рассчитывается автоматически.</p>
       <h2>Цены пакетов</h2>
