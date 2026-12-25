@@ -1250,6 +1250,12 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     else {
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
       setReviewMessage(old=>({...old,[order.id]:"Спасибо! Отзыв отправлен на модерацию владельцу."}));
+      const {data:reviewRows,error:reviewLookupError}=await supabase.from("reviews")
+        .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
+      if(!reviewLookupError&&reviewRows?.id){
+        const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
+        if(ownerAlertError)console.error("Owner new-review Telegram alert failed:",ownerAlertError);
+      }
     }
     setSavingReview("");
   };
