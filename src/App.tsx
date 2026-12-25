@@ -447,10 +447,14 @@ function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:Packa
    setLoading(true);setReviewsError("");
    try{
     if(!supabase)throw new Error("Нет подключения к базе данных.");
-    const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-    if(error)throw error;
-    const enriched=(data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
-    if(active)setPublished(enriched);
+    const [reviewResult,historyResult]=await Promise.all([
+     supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100),
+     supabase.from("historical_reviews").select("author,review_date,package_label,body,supplier_id").eq("is_published",true).eq("supplier_id",s.id).order("source_order")
+    ]);
+    if(reviewResult.error)throw reviewResult.error;
+    if(historyResult.error)throw historyResult.error;
+    const enriched=(reviewResult.data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
+    if(active){setPublished(enriched);setOldReviews((historyResult.data??[]) as Review[]);}
    }catch(error){
     if(active)setReviewsError("Не удалось загрузить отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
    }finally{if(active)setLoading(false);}
@@ -458,7 +462,6 @@ function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:Packa
   void load();
   return ()=>{active=false;};
  },[s.id,refreshKey]);
- const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
  const ratedReviews=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
  const ratings=[...ratedReviews.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
  const ratingCount=ratings.length;
