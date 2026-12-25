@@ -330,15 +330,32 @@ function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void})
 function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void}) {
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
   const [clock,setClock]=useState(Date.now());
-  useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),60000);return ()=>window.clearInterval(timer);},[]);
-  const restockDay=(name:string)=>{const n=name.toLowerCase();if(n.includes("никит"))return 7;if(n.includes("елен"))return 23;if(n.includes("вениамин"))return 10;if(n.includes("роман"))return 8;return null;};
-  const nextRestock=(day:number)=>{const now=new Date(clock);let target=new Date(now.getFullYear(),now.getMonth(),day);target.setHours(0,0,0,0);if(target.getTime()<=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime())target=new Date(now.getFullYear(),now.getMonth()+1,day);return target;};
-  const countdown=(target:Date)=>{const days=Math.max(0,Math.ceil((target.getTime()-clock)/86400000));return days===0?"сегодня":days===1?"через 1 день":`через ${days} дн.`;};
+  useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),1000);return ()=>window.clearInterval(timer);},[]);
+  const nextRestock=()=>{
+    const now=new Date(clock);
+    const days=[7,8,10,23];
+    const dates=days.map(day=>{
+      let target=new Date(now.getFullYear(),now.getMonth(),day,0,0,0,0);
+      if(target.getTime()<=clock)target=new Date(now.getFullYear(),now.getMonth()+1,day,0,0,0,0);
+      return target.getTime();
+    });
+    return Math.min(...dates);
+  };
+  const remaining=Math.max(0,nextRestock()-clock);
+  const days=Math.floor(remaining/86400000);
+  const hours=Math.floor((remaining%86400000)/3600000);
+  const minutes=Math.floor((remaining%3600000)/60000);
   return <><SectionTitle eyebrow="ИНФОРМАЦИЯ" title="Поставщики" description="Информация о продавцах, доступных объёмах и статистике."/>
   <div className="metric-grid suppliers-metrics"><Metric label="Поставщиков" value={String(suppliers.length)}/><Metric label="Доступно всего" value={`${totalStock} ГБ`}/></div>
   {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/></div>)}</div> : <EmptyCatalog loading={loading}/>}
-  <section className="restock-section"><div className="section-heading"><h2>Обновление ассортимента</h2></div><p className="restock-caption">Ориентировочные даты обновления тарифа и пополнения склада до 30 ГБ. Даты иногда могут меняться.</p>
-   <div className="restock-grid">{suppliers.map(s=>{const day=restockDay(s.name);if(!day)return null;const target=nextRestock(day);return <article className="restock-card" key={s.id}><div><b>{s.name}</b><span>Ожидаемая поставка: {String(day).padStart(2,"0")} числа каждого месяца</span></div><strong>{countdown(target)}</strong><small>{target.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}</small></article>;})}</div>
+  <section className="restock-section"><div className="section-heading"><h2>До ближайшей поставки</h2></div>
+    <div className="restock-countdown" aria-label={`Осталось ${days} дней, ${hours} часов, ${minutes} минут`}>
+      <div className="restock-time-unit"><strong>{String(days).padStart(2,"0")}</strong><span>дней</span></div>
+      <b className="restock-time-separator">:</b>
+      <div className="restock-time-unit"><strong>{String(hours).padStart(2,"0")}</strong><span>часов</span></div>
+      <b className="restock-time-separator">:</b>
+      <div className="restock-time-unit"><strong>{String(minutes).padStart(2,"0")}</strong><span>минут</span></div>
+    </div>
   </section></>;
 }
 function ShopPage({suppliers,packages,loading,onSelectPackage}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onSelectPackage:(gb:number)=>void}) {
