@@ -136,6 +136,12 @@ export default function App() {
       }
       const stockBySupplier = new Map<string, number>((stockRes.data ?? []).map((s: any) => [s.supplier_id, s.available_gb] as [string, number]));
       const restockRes = await supabase!.from("suppliers").select("id,next_restock_date").eq("is_active", true);
+      if (restockRes.error) {
+        setDbError(`suppliers (next_restock_date): ${restockRes.error.code || "без кода"} — ${restockRes.error.message}`);
+        setDbStatus("error");
+        setCatalogLoading(false);
+        return;
+      }
       const restockBySupplier = new Map<string, string | null>((restockRes.data ?? []).map((s: any) => [s.id, s.next_restock_date ?? null] as [string, string | null]));
       const loadedSuppliers: Supplier[] = (supplierRes.data ?? []).map((s: any) => ({
         id: s.id,
@@ -721,9 +727,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else {
       const rows=data??[];
       const orderIds=[...new Set(rows.map((review:any)=>review.order_id).filter(Boolean))];
-      const {data:orderRows}=orderIds.length?await supabase.from("orders").select("id,gigabytes").in("id",orderIds):{data:[] as any[]};
-      const volumes=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
-      setAdminReviews(rows.map((review:any)=>({...review,gigabytes:volumes.get(review.order_id)??null})));
+      const {data:orderRows,error:orderRowsError}=orderIds.length?await supabase.from("orders").select("id,gigabytes").in("id",orderIds):{data:[] as any[],error:null};
+      if(orderRowsError){
+        setReviewsError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
+        setAdminReviews(rows.map((review:any)=>({...review,gigabytes:null})));
+      } else {
+        const volumes=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
+        setAdminReviews(rows.map((review:any)=>({...review,gigabytes:volumes.get(review.order_id)??null})));
+      }
     }
     setReviewsLoading(false);
   };
@@ -875,12 +886,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setSaving(true);setMessage("");
     try{
-      const supplierResult=await supabase.from("suppliers").update({name:name.trim(),description:description.trim(),next_restock_date:restockDate||null,updated_at:new Date().toISOString()}).eq("id",selected.id);
-      if(supplierResult.error)throw supplierResult.error;
-      const stockResult=await supabase.from("supplier_inventory").update({total_gb:total,updated_at:new Date().toISOString()}).eq("supplier_id",selected.id);
-      if(stockResult.error)throw stockResult.error;
-      const priceResult=await supabase.from("supplier_prices").upsert(priceRows,{onConflict:"supplier_id,package_id"});
-      if(priceResult.error)throw priceResult.error;
+      const {error:saveError}=await supabase.rpc("owner_save_supplier_catalog",{
+        p_supplier_id:selected.id,
+        p_name:name.trim(),
+        p_description:description.trim(),
+        p_next_restock_date:restockDate||null,
+        p_total_gb:total,
+        p_prices:priceRows.map(({package_id,price_kopecks})=>({package_id,price_kopecks}))
+      });
+      if(saveError)throw saveError;
       setMessage("Изменения сохранены. Обновляю каталог…");
       window.setTimeout(()=>window.location.reload(),700);
     }catch(error){setMessage("Ошибка сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
@@ -1323,25 +1337,37 @@ function LegalPage({kind}:{kind:"privacy"|"terms"}) {
 function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}) {
   const [published,setPublished] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
+  const [error,setError] = useState("");
+  const [refreshKey,setRefreshKey] = useState(0);
   useEffect(()=>{
     let active=true;
     async function load(){
-      if(!supabase){setLoading(false);return;}
-      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      setLoading(true);
+      setError("");
+      if(!supabase){if(active){setError("Нет подключения к Supabase.");setLoading(false);}return;}
+      const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      if(reviewsError){
+        if(active){setPublished([]);setError("Не удалось загрузить опубликованные отзывы: "+reviewsError.message);setLoading(false);}
+        return;
+      }
       let enriched=data??[];
-      if(!error&&enriched.length){
+      if(enriched.length){
         const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
         if(orderIds.length){
-          const {data:orderRows}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
-          const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
-          enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
+          const {data:orderRows,error:orderRowsError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
+          if(orderRowsError){
+            if(active)setError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
+          } else {
+            const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
+            enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
+          }
         }
       }
-      if(active){setPublished(error?[]:enriched);setLoading(false);}
+      if(active){setPublished(enriched);setLoading(false);}
     }
     void load();
     return ()=>{active=false;};
-  },[]);
+  },[refreshKey]);
   return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы появляются после проверки и одобрения владельцем."/>
     <div className="review-list">{published.map(review=>{
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
@@ -1356,7 +1382,9 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
         </div>
         <p>{review.body}</p>
       </article>;
-    })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
+    })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}
+    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+    {published.length===0&&!loading&&!error&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
     {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}>
       <div className="review-person">
         <img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/>
