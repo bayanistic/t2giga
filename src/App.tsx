@@ -640,6 +640,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [botSetupBusy,setBotSetupBusy] = useState(false);
   const [botSetupMessage,setBotSetupMessage] = useState("");
   const [botWebhookStatus,setBotWebhookStatus] = useState<"checking"|"connected"|"disconnected"|"error">("checking");
+  const [broadcastMessage,setBroadcastMessage] = useState("");
+  const [broadcastRecipients,setBroadcastRecipients] = useState<number|null>(null);
+  const [broadcastBusy,setBroadcastBusy] = useState<"preview"|"test"|"send"| "">("");
+  const [broadcastResult,setBroadcastResult] = useState("");
+  const [broadcastError,setBroadcastError] = useState("");
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
@@ -754,6 +759,31 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(error){setCustomersError("Не удалось загрузить покупателей: "+error.message);setCustomers([]);}
     else setCustomers(data??[]);
     setCustomersLoading(false);
+  };
+  const refreshBroadcastRecipients=async()=>{
+    if(!supabase)return;
+    setBroadcastBusy("preview");setBroadcastError("");setBroadcastResult("");
+    const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"preview",message:broadcastMessage.trim()||"Проверка"}});
+    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось посчитать получателей.");
+    else setBroadcastRecipients(Number(data.recipients??0));
+    setBroadcastBusy("");
+  };
+  const sendBroadcastTest=async()=>{
+    if(!supabase||broadcastBusy||!broadcastMessage.trim())return;
+    setBroadcastBusy("test");setBroadcastError("");setBroadcastResult("");
+    const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"test",message:broadcastMessage.trim()}});
+    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось отправить тест.");
+    else setBroadcastResult("Тестовое сообщение отправлено владельцу в Telegram.");
+    setBroadcastBusy("");
+  };
+  const sendBroadcast=async()=>{
+    if(!supabase||broadcastBusy||!broadcastMessage.trim())return;
+    if(!window.confirm(`Отправить сообщение всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
+    setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
+    const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:broadcastMessage.trim(),requestId:crypto.randomUUID()}});
+    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось выполнить рассылку.");
+    else setBroadcastResult(`Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
+    setBroadcastBusy("");
   };
   useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
   useEffect(()=>{const timer=window.setInterval(()=>{void loadReviews();},30000);return ()=>window.clearInterval(timer);},[]);
@@ -897,6 +927,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         {botSetupMessage&&botWebhookStatus!=="error"&&<p className="hint" role="status">{botSetupMessage}</p>}
         <button className="button button-primary" disabled={botSetupBusy||botWebhookStatus==="checking"} onClick={()=>void setupTelegramBot()}>{botSetupBusy?"Подключаем…":botWebhookStatus==="connected"?"Переподключить webhook":"Подключить Telegram-бота"}</button>
         <button className="button button-outline small" disabled={botSetupBusy||botWebhookStatus==="checking"} onClick={()=>void checkTelegramWebhook()}>Проверить ещё раз</button>
+      </div>
+    </details>
+    <details className="admin-section">
+      <summary><span><b>Массовая рассылка</b><small>Сообщение всем покупателям в Telegram</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
+      <div className="help-block admin-editor">
+        <h2>Рассылка покупателям</h2>
+        <p className="hint">Получат сообщение только покупатели, которые запускали бота и подключили чат командой /start. Пользователи, не подключившие бота или заблокировавшие его, не получат сообщение.</p>
+        <label className="admin-field">Текст сообщения<textarea className="admin-input" rows={6} maxLength={4096} value={broadcastMessage} onChange={e=>{setBroadcastMessage(e.target.value);setBroadcastError("");setBroadcastResult("");}} placeholder={"🎁 Специально для вас промокод GIGA10 — скидка 10% на следующий заказ!"}/></label>
+        <p className="hint">{broadcastMessage.length}/4096 символов · Текст отправляется как обычное сообщение Telegram.</p>
+        <div className="admin-order-actions">
+          <button className="button button-outline small" disabled={broadcastBusy!==""||!broadcastMessage.trim()} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
+          {broadcastRecipients!==null&&<span className="hint">Получателей: {broadcastRecipients}</span>}
+        </div>
+        <button className="button button-outline full" disabled={broadcastBusy!==""||!broadcastMessage.trim()} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
+        <button className="button button-primary full" disabled={broadcastBusy!==""||!broadcastMessage.trim()||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
+        {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
+        {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
+        <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Повторный запуск одной и той же кампании блокируется на сервере.</p>
       </div>
     </details>
     <details className="admin-section">
