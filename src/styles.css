@@ -228,3 +228,12 @@
  .home-supplier-grid{grid-template-columns:1fr}
  .home-supplier-card{padding:12px 14px}
 }
+
+
+/* Calm, single pagination indicator for the benefits carousel */
+.home-swipe-hint{display:none!important}
+.home-feature-pagination{display:flex;align-items:center;justify-content:center;gap:12px;width:max-content;max-width:100%;margin:14px auto 0;color:#7f8a72;font-size:10px;font-weight:650;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.home-feature-pagination>span{white-space:nowrap}
+.home-feature-pagination>span i{padding:0 2px;color:#4d5842;font-style:normal}
+.home-feature-pagination>div{width:64px;height:2px;overflow:hidden;border-radius:4px;background:#293222}
+.home-feature-pagination>div i{display:block;height:100%;border-radius:4px;background:#82966a;transition:width .25s ease}
