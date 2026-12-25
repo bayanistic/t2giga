@@ -573,3 +573,7 @@
 .supplier-profile-page .review-stars{font-size:15px;letter-spacing:1.5px}
 .supplier-profile-page .review-package{font-size:12px}
 .supplier-profile-page .review-supplier{font-size:10px;line-height:1.2}
+
+
+/* Anonymous review controls */
+.review-anonymous-option{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:10px 12px;background:#090b07;border:1px solid #2b3123;border-radius:9px;color:#e5e9df;cursor:pointer}.review-anonymous-option input{order:2;flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--green)}.review-form .admin-input:disabled{opacity:.45;cursor:not-allowed;background:#11140e;color:#858b7d}
