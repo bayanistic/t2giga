@@ -20,7 +20,8 @@ async function telegram(token: string, method: string, body: unknown) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ ok: true });
+  if (req.method === "OPTIONS") return new Response("ok");
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const expected = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
   const supplied = req.headers.get("x-telegram-bot-api-secret-token") || "";
   if (!expected || !safeEqual(expected, supplied)) return json({ error: "Unauthorized" }, 401);
@@ -32,16 +33,29 @@ Deno.serve(async (req) => {
 
   try {
     const update = await req.json();
+    const updateId = update?.update_id;
+    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+
+    // Telegram may redeliver the same update. Claim its ID before running the command.
+    if (Number.isSafeInteger(updateId) && updateId >= 0) {
+      const { error: dedupeError } = await admin.from("telegram_webhook_updates")
+        .insert({ update_id: updateId });
+      if (dedupeError?.code === "23505") return json({ ok: true, duplicate: true });
+      if (dedupeError) throw dedupeError;
+      const { error: cleanupError } = await admin.from("telegram_webhook_updates")
+        .delete().lt("received_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+      if (cleanupError) console.error("telegram webhook dedupe cleanup:", cleanupError);
+    }
+
     const message = update?.message;
     if (!message?.from?.id || !message?.chat?.id || message.chat.type !== "private" || typeof message.text !== "string") {
       return json({ ok: true });
     }
-    const command = message.text.trim().split(/\s+/, 1)[0].split("@")[0];
+    const command = message.text.trim().split(/\\s+/, 1)[0].split("@")[0];
     const telegramId = Number(message.from.id);
     const chatId = Number(message.chat.id);
     if (!Number.isSafeInteger(telegramId) || !Number.isSafeInteger(chatId)) return json({ ok: true });
 
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error } = await admin.from("profiles")
       .select("id,telegram_id").eq("telegram_id", telegramId).maybeSingle();
     if (error) throw error;
@@ -60,13 +74,29 @@ Deno.serve(async (req) => {
       if (updateError) throw updateError;
       await telegram(token, "sendMessage", {
         chat_id: chatId,
-        text: "Готово! Этот чат привязан к вашему профилю T2 Giga. Здесь будут приходить уведомления об изменениях статуса заказов.",
+        text: "Готово! Этот чат привязан к вашему профилю T2 Giga.\\n\\nЗдесь будут приходить уведомления об изменениях статуса заказов.\\n\\n/help — список команд",
       });
-    } else if (command === "/stop" && profile) {
-      await admin.from("profiles").update({ telegram_chat_id: null, telegram_linked_at: null }).eq("id", profile.id);
-      await telegram(token, "sendMessage", { chat_id: chatId, text: "Уведомления T2 Giga отключены. Чтобы включить их снова, отправьте /start." });
+    } else if (command === "/stop") {
+      if (!profile) {
+        await telegram(token, "sendMessage", {
+          chat_id: chatId,
+          text: "Профиль T2 Giga не найден. Уведомления уже отключены.",
+        });
+        return json({ ok: true });
+      }
+      const { error: updateError } = await admin.from("profiles").update({
+        telegram_chat_id: null, telegram_linked_at: null,
+      }).eq("id", profile.id);
+      if (updateError) throw updateError;
+      await telegram(token, "sendMessage", {
+        chat_id: chatId,
+        text: "Уведомления T2 Giga отключены. Чтобы включить их снова, отправьте /start.",
+      });
     } else if (command === "/help") {
-      await telegram(token, "sendMessage", { chat_id: chatId, text: "Команды: /start — подключить уведомления, /stop — отключить, /help — помощь." });
+      await telegram(token, "sendMessage", {
+        chat_id: chatId,
+        text: "Команды бота T2 Giga:\\n\\n/start — подключить уведомления\\n/stop — отключить уведомления\\n/help — показать список команд",
+      });
     }
     return json({ ok: true });
   } catch (error) {
