@@ -340,7 +340,7 @@ function ShopPage({suppliers,packages,loading,onSelectPackage}:{suppliers:Suppli
       const minPrice=offers.length ? Math.min(...offers.map(s=>s.prices[p.gb])) : null;
       return <button type="button" className="product-card product-card-button" key={p.id} onClick={()=>onSelectPackage(p.gb)}>
         <div className="product-visual"><ShoppingBag size={30}/><span>{p.gb} ГБ</span></div>
-        <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span><h2>{p.gb} ГБ</h2>{minPrice!==null&&<strong className="product-price">{money(minPrice)}</strong>}</div>
+        <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span>{minPrice!==null&&<strong className="product-price">от {money(minPrice)}</strong>}</div>
       </button>;
     })}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
