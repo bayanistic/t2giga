@@ -1142,8 +1142,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <div className="help-block admin-editor">
         <div className="admin-orders-heading"><div><h2>Покупатели</h2><p className="hint">Профили создаются автоматически при первом успешном входе через Telegram.</p></div><button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Обновить</button></div>
         <label className="admin-field">Поиск по имени, @username, Telegram ID или номеру клиента<input className="admin-input" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} placeholder="Имя, @username или Telegram ID"/></label>
-        {customersError&&<p className="admin-message admin-error" role="alert">{customersError}</p>}
-        {customersLoading?<p className="hint">Загружаем покупателей…</p>:customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Бот: {customer.telegram_chat_id?"подключён":"не подключён"} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
+        {customersError&&<div className="admin-message admin-error" role="alert">{customersError}<button className="button button-outline small" onClick={()=>void loadCustomers()} disabled={customersLoading}>Повторить загрузку</button></div>}
+        {customersLoading?<p className="hint">Загружаем покупателей…</p>:!customersError&&customers.length===0?<div className="empty-panel"><Users/><b>Покупателей пока нет</b><span>Они появятся после первого входа через Telegram.</span></div>:!customersError&&filteredCustomers.length===0?<p className="hint">Ничего не найдено.</p>:<div className="admin-order-list">{filteredCustomers.map(customer=><article className="admin-order" key={customer.id}><div className="admin-order-top"><b>{customer.display_name||"Пользователь Telegram"}</b><span>{publicId("USR",customer.public_number??0)}</span></div><p className="hint">{customer.telegram_username?`@${customer.telegram_username} · `:""}Telegram ID: {customer.telegram_id} · Бот: {customer.telegram_chat_id?"подключён":"не подключён"} · Регистрация: {new Date(customer.created_at).toLocaleDateString("ru-RU")}</p><button className="button button-outline small" onClick={()=>{setPromoType("personal");setPromoTelegramId(String(customer.telegram_id));}}>Выбрать для персонального промокода</button></article>)}</div>}
       </div>
     </details>
     <details className="admin-section"><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
@@ -1173,9 +1173,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <label className="admin-field">Начало действия<input className="admin-input" type="datetime-local" value={promoStarts} onChange={e=>setPromoStarts(e.target.value)}/></label>
         <label className="admin-field">Окончание действия<input className="admin-input" type="datetime-local" value={promoEnds} onChange={e=>setPromoEnds(e.target.value)}/></label>
       </div>
-      {promoError&&<p className="admin-message admin-error" role="alert">{promoError}</p>}
+      {promoError&&<div className="admin-message admin-error" role="alert">{promoError}<button className="button button-outline small" onClick={()=>void loadPromos()} disabled={promoLoading}>Повторить загрузку</button></div>}
       <button className="button button-primary full" disabled={promoSaving||!promoCodeInput.trim()} onClick={()=>void savePromo()}>{promoSaving?"Сохраняем…":"Создать промокод"}</button>
-      {promoLoading?<p className="hint">Загружаем промокоды…</p>:promos.length===0?<p className="hint">Промокодов пока нет.</p>:<div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
+      {promoLoading?<p className="hint">Загружаем промокоды…</p>:!promoError&&promos.length===0?<p className="hint">Промокодов пока нет.</p>:!promoError&&<div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
         <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>{promo.is_active?"Активен":"Выключен"}</span></div>
         <p className="hint">{promo.promo_type==="public"?"Публичный":promo.promo_type==="personal"?"Персональный · Telegram ID "+promo.assigned_telegram_id:"Приватный общий"}</p>
         <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.starts_at?`с ${new Date(promo.starts_at).toLocaleString("ru-RU")}`:"без даты начала"} · {promo.ends_at?`до ${new Date(promo.ends_at).toLocaleString("ru-RU")}`:"без срока окончания"}</p>
@@ -1186,7 +1186,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
    <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
-      {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
+      {ordersError&&<div className="admin-message admin-error" role="alert">{ordersError}<button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Повторить загрузку</button></div>}
       {ordersExportMessage&&<p className="hint" role="status">{ordersExportMessage}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
@@ -1196,7 +1196,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         </select></label>
         <p className="hint">Показано: {filteredOrders.length} из {orders.length}</p>
       </div>}
-      {ordersLoading?<p className="hint">Загружаем заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:filteredOrders.length===0?<div className="empty-panel"><ShoppingBag/><b>Ничего не найдено</b><span>Измените поисковый запрос или фильтр статуса.</span></div>:
+      {ordersLoading?<p className="hint">Загружаем заказы…</p>:!ordersError&&orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:!ordersError&&filteredOrders.length===0?<div className="empty-panel"><ShoppingBag/><b>Ничего не найдено</b><span>Измените поисковый запрос или фильтр статуса.</span></div>:
         <div className="admin-order-list">{filteredOrders.map(order=>{
           const next=allowedNext[order.status]??[];
           const supplier=suppliers.find(s=>s.id===order.supplier_id);
@@ -1230,8 +1230,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
    <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Новые отзывы ждут ручного одобрения. Отклонённые отзывы удаляются безвозвратно.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
-      {reviewsError&&<p className="admin-message admin-error" role="alert">{reviewsError}</p>}
-      {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:<div className="admin-order-list">{adminReviews.map(review=>{
+      {reviewsError&&<div className="admin-message admin-error" role="alert">{reviewsError}<button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Повторить загрузку</button></div>}
+      {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:!reviewsError&&adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:!reviewsError&&<div className="admin-order-list">{adminReviews.map(review=>{
         const supplier=suppliers.find(item=>item.id===review.supplier_id);
         return <article className="admin-order" key={review.id}>
           <div className="admin-order-top"><b>{review.is_anonymous?"Анонимный покупатель":review.author_name||"Без имени"} · {supplier?.name??"Поставщик"}</b><span>{review.is_published?"Опубликован":"На модерации"}</span></div>
