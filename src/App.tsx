@@ -178,7 +178,7 @@ export default function App() {
     const selected = packages.find((item) => item.gb === selectedPackage);
     if (!selected) { notify("Выбранный пакет не найден. Обновите каталог."); return; }
     setOrderBusy(true); setOrderNotice("");
-    const signature = `${chosen.id}:${selected.id}`;
+    const signature = `${chosen.id}:${selected.id}:${promoCode.trim().toUpperCase()}:${expectedAmountKopecks}`;
     if (!orderKeyRef.current || orderKeyRef.current.signature !== signature) {
       orderKeyRef.current = { signature, key: crypto.randomUUID() };
     }
@@ -468,24 +468,29 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
  const [discounted,setDiscounted]=useState<number|null>(null);
  const [expectedAmountKopecks,setExpectedAmountKopecks]=useState<number|null>(null);
  const [checked,setChecked]=useState(false);
+ const promoRequestRef=useRef(0);
  const selectedItem=packages.find(p=>p.gb===selected);
  const price=selected!==null?s.prices[selected]:undefined;
  const orderCreated=notice.startsWith("Заказ создан")||notice.startsWith("Заказ принят");
  const applyPromo=async()=>{
   if(!promoCode.trim()||!selectedItem||price===undefined||!supabase)return;
+  const requestId=++promoRequestRef.current;
+  const requestedCode=promoCode.trim().toUpperCase();
+  setChecked(false);
   setPromoState("checking");setPromoMessage("Проверяем промокод…");
-  const {data,error}=await supabase.rpc("preview_order_promo",{p_supplier_id:s.id,p_package_id:selectedItem.id,p_promo_code:promoCode.trim()});
+  const {data,error}=await supabase.rpc("preview_order_promo",{p_supplier_id:s.id,p_package_id:selectedItem.id,p_promo_code:requestedCode});
+  if(requestId!==promoRequestRef.current)return;
   if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage(data?.message||error?.message||"Промокод не подходит.");return;}
-  setExpectedAmountKopecks(Number(data.amount_kopecks));setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена.`);
+  setExpectedAmountKopecks(Number(data.amount_kopecks));setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена. Подтвердите сумму ещё раз.`);
  };
- const clearPromo=()=>{setPromoCode("");setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");};
+ const clearPromo=()=>{promoRequestRef.current++;setChecked(false);setPromoCode("");setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");};
  return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ"/>
   <div className="checkout-card">
    <div className="checkout-line"><span>Пакет</span><b>{selectedItem?selectedItem.gb+" ГБ":"—"}</b></div>
    <div className="checkout-line"><span>Продавец</span><b>{s.name}</b></div>
    <div className="checkout-line checkout-total"><span>Стоимость</span><div className="checkout-price">{discounted!==null&&<del>{money(price??0)}</del>}<strong>{money(discounted??price??0)}</strong></div></div>
   </div>
-  {!orderCreated&&<><label className="admin-field">Промокод<input className="admin-input" value={promoCode} onChange={e=>{setPromoCode(e.target.value.toUpperCase());setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");}} maxLength={40} placeholder="Введите промокод"/></label>
+  {!orderCreated&&<><label className="admin-field">Промокод<input className="admin-input" value={promoCode} onChange={e=>{promoRequestRef.current++;setChecked(false);setPromoCode(e.target.value.toUpperCase());setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");}} maxLength={40} placeholder="Введите промокод"/></label>
    <div className="promo-apply-row"><button className="button button-outline" disabled={!promoCode.trim()||promoState==="checking"} onClick={()=>void applyPromo()}>{promoState==="checking"?"Проверяем…":"Применить промокод"}</button>{promoState!=="idle"&&<span className={promoState==="valid"?"promo-valid":"promo-invalid"}>{promoMessage}</span>}</div>
    <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю выбранный пакет, продавца и итоговую стоимость.</span></label>
    <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy||(promoCode.trim().length>0&&promoState!=="valid")} onClick={()=>onOrder(promoCode, promoCode.trim() ? (expectedAmountKopecks ?? 0) : Math.round((price ?? 0)*100))}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button>
