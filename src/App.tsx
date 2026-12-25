@@ -408,31 +408,45 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
   let active=true;
   async function load(){
    if(!supabase){setLoading(false);return;}
-   const {data,error}=await supabase.from("reviews").select("id,rating,body,created_at").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-   if(active){setPublished(error?[]:data??[]);setLoading(false);}
+   const {data,error}=await supabase.from("reviews").select("id,rating,body,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+   let enriched=data??[];
+   if(!error&&enriched.length){
+    const orderIds=[...new Set(enriched.map((r:any)=>r.order_id).filter(Boolean))];
+    if(orderIds.length){
+     const {data:orderRows}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
+     const volumeByOrder=new Map((orderRows??[]).map((o:any)=>[o.id,o.gigabytes]));
+     enriched=enriched.map((r:any)=>({...r,gigabytes:volumeByOrder.get(r.order_id)??null}));
+    }
+   }
+   if(active){setPublished(error?[]:enriched);setLoading(false);}
   }
   void load();
   return ()=>{active=false;};
  },[s.id]);
  const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
- const ratings=[...published.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
+ const ratedReviews=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
+ const ratings=[...ratedReviews.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
  const ratingCount=ratings.length;
  const average=ratingCount?ratings.reduce((sum,n)=>sum+n,0)/ratingCount:0;
  const ratingStars=Array.from({length:5},(_,i)=>{const fill=Math.max(0,Math.min(100,(average-i)*100));return <span className="rating-star" key={i} style={{background:`linear-gradient(90deg,var(--green) ${fill}%,#41483a ${fill}%)`}}>★</span>;});
+ const ReviewCard=({r,author,avatar,date,stars,packageLabel,supplierLabel}:{r:any;author:string;avatar:string;date:string;stars:React.ReactNode;packageLabel:string;supplierLabel:string})=><article className="review"><div className="review-person"><img className="review-page-avatar" src={avatarUrl(avatar)} alt={author}/><div className="review-person-meta"><b>{author}</b><small>{date}</small></div></div><div className="review-details"><div className="review-product-row">{stars}<span className="review-package">{packageLabel}</span></div><div className="review-supplier">Продавец: {supplierLabel}</div></div><p>{r.body}</p></article>;
+ const ratedPublished=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
+ const unratedPublished=published.filter(r=>["not_agreed","not_contacted"].includes(r.deal_outcome));
  return <div className="supplier-profile-page">
   <img className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
   <div className="supplier-profile-heading"><h1>{s.name}</h1><p>{s.role}</p></div>
-  <section className="supplier-rating-panel"><div className="supplier-rating-content"><span className="supplier-rating-label">Рейтинг</span><div className="supplier-rating-value"><strong>{ratingCount?average.toFixed(1).replace(".",","):"—"}</strong><div className="supplier-rating-stars">{ratingStars}</div></div><small>{ratingCount?`на основании ${ratingCount} оценок`:"Пока нет оценок"}</small></div></section>
+  <section className="supplier-rating-panel"><div className="supplier-rating-content"><span className="supplier-rating-label">Рейтинг</span><div className="supplier-rating-value"><strong>{ratingCount?average.toFixed(1).replace(".",","):"—"}</strong><div className="supplier-rating-stars">{ratingStars}</div></div><small>{ratingCount?`на основании ${ratingCount} отзывов`:"Пока нет оценок"}</small></div></section>
   <div className="supplier-profile-stock"><span>Доступный остаток</span><b>{s.stock} ГБ</b></div>
   <div className="section-heading"><h2>Доступность по пакетам</h2></div>
   <div className="supplier-package-grid">{packages.map(p=>{const isAvailable=p.gb<=s.stock&&s.prices[p.gb]!==undefined;return <article className={`supplier-package-card ${isAvailable?"is-available":"is-unavailable"}`} key={p.id}><b>{p.gb} ГБ</b><span>{isAvailable?money(s.prices[p.gb]):"Недоступно"}</span></article>;})}</div>
   <div className="section-heading supplier-reviews-heading"><h2>Отзывы продавца</h2></div>
   <div className="review-list">
-   {published.map(r=><article className="review" key={r.id}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/><b>Покупатель</b></div><span className="supplier-review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span></div><p>{r.body}</p><small className="supplier-review-date">{new Date(r.created_at).toLocaleDateString("ru-RU")}</small></article>)}
-   {oldReviews.map((r,i)=><article className="review" key={`old-${i}`}><div className="review-top"><div className="review-person"><img className="review-page-avatar" src={avatarUrl(reviewAvatarFile(r.author))} alt={`Аватар ${r.author}`}/><b>{r.author}</b></div><span className="supplier-review-stars">★★★★★</span></div><p>{r.body}</p><small className="supplier-review-date">{r.review_date} · {r.package_label}</small></article>)}
+   {ratedPublished.map(r=><ReviewCard key={r.id} r={r} author="Покупатель" avatar="anonymous_user" date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}
+   {oldReviews.map((r,i)=><ReviewCard key={`old-${i}`} r={r} author={r.author} avatar={reviewAvatarFile(r.author)} date={r.review_date} stars={<span className="review-stars">★★★★★</span>} packageLabel={r.package_label} supplierLabel={s.name}/>)}
    {loading&&<p className="hint">Загружаем отзывы…</p>}
-   {!loading&&!published.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
+   {!loading&&!ratedPublished.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
   </div>
+  {unratedPublished.length>0&&<><div className="section-heading supplier-reviews-heading"><h2>Отзывы без оценки</h2></div><div className="review-list">{unratedPublished.map(r=><ReviewCard key={r.id} r={r} author="Покупатель" avatar="anonymous_user" date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}</div></>}
  </div>;
 }
 function Metric({label,value}:{label:string;value:string}) {return <div className="metric"><span>{label}</span><b>{value}</b></div>}
@@ -967,6 +981,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   const [refreshKey,setRefreshKey] = useState(0);
   const [reviewRatings,setReviewRatings] = useState<Record<string,number>>({});
   const [reviewBodies,setReviewBodies] = useState<Record<string,string>>({});
+  const [reviewOutcomes,setReviewOutcomes] = useState<Record<string,string>>({});
   const [savingReview,setSavingReview] = useState("");
   const [reviewMessage,setReviewMessage] = useState<Record<string,string>>({});
   useEffect(()=>{
@@ -984,10 +999,10 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
       if(ordersError){setError("Не удалось загрузить заказы: "+ordersError.message);setOrders([]);}
       else {
         const rows=data??[];
-        const completedIds=rows.filter((order:any)=>order.status==="completed").map((order:any)=>order.id);
+        const orderIds=rows.map((order:any)=>order.id);
         let reviewedIds:string[]=[];
-        if(completedIds.length){
-          const {data:reviewRows,error:reviewError}=await supabase.from("reviews").select("order_id").in("order_id",completedIds);
+        if(orderIds.length){
+          const {data:reviewRows,error:reviewError}=await supabase.from("reviews").select("order_id").in("order_id",orderIds);
           if(reviewError)setError("Не удалось проверить оставленные отзывы: "+reviewError.message);
           else reviewedIds=(reviewRows??[]).map((review:any)=>review.order_id);
         }
@@ -1011,7 +1026,8 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     setSavingReview(order.id);setReviewMessage(old=>({...old,[order.id]:""}));
     const {data:userData,error:userError}=await supabase.auth.getUser();
     if(userError||!userData.user){setReviewMessage(old=>({...old,[order.id]:"Не удалось определить аккаунт. Повторите вход через Telegram."}));setSavingReview("");return;}
-    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body});
+    const outcome=reviewOutcomes[order.id]??"completed";
+    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome});
     if(error)setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+error.message}));
     else {
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
@@ -1039,7 +1055,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             {order.status==="reserved"&&<p className="hint">Заказ создан. Дождитесь согласования оплаты с владельцем.</p>}
             {order.status==="paid"&&<p className="hint">Оплата отмечена владельцем. Ожидайте передачи гигабайтов.</p>}
             {order.status==="transferring"&&<p className="hint">Передача гигабайтов выполняется. Следите за обновлением статуса.</p>}
-            {order.status==="completed"&&<><p className="hint">Заказ завершён. Спасибо за покупку!</p>{order.reviewed?<p className="admin-message">Вы уже оставили отзыв по этому заказу.</p>:<div className="review-form"><h3>Оцените покупку</h3><label className="admin-field">Оценка<select className="admin-input" value={reviewRatings[order.id]??5} onChange={e=>setReviewRatings(old=>({...old,[order.id]:Number(e.target.value)}))}><option value={5}>5 — Отлично</option><option value={4}>4 — Хорошо</option><option value={3}>3 — Нормально</option><option value={2}>2 — Плохо</option><option value={1}>1 — Очень плохо</option></select></label><label className="admin-field">Ваш отзыв<textarea className="admin-input" rows={3} maxLength={2000} value={reviewBodies[order.id]??""} onChange={e=>setReviewBodies(old=>({...old,[order.id]:e.target.value}))} placeholder="Расскажите о покупке"/></label><button className="button button-primary small" disabled={savingReview===order.id} onClick={()=>void submitReview(order)}>{savingReview===order.id?"Отправляем…":"Опубликовать отзыв"}</button>{reviewMessage[order.id]&&<p className="hint">{reviewMessage[order.id]}</p>}</div>}</>}
+            {(order.status==="completed"||order.status==="cancelled"||order.status==="expired")&&<>{order.status==="completed"?<p className="hint">Заказ завершён. Спасибо за покупку!</p>:<p className="hint">Расскажите о взаимодействии с продавцом.</p>}{order.reviewed?<p className="admin-message">Вы уже оставили отзыв по этому заказу.</p>:<div className="review-form"><h3>Оставить отзыв</h3><label className="admin-field">Этап взаимодействия<select className="admin-input" value={reviewOutcomes[order.id]??"completed"} onChange={e=>setReviewOutcomes(old=>({...old,[order.id]:e.target.value}))}><option value="completed">Сделка состоялась</option><option value="not_agreed">Не договорились</option><option value="not_contacted">Не общались</option></select></label><label className="admin-field">Оценка<select className="admin-input" value={reviewRatings[order.id]??5} onChange={e=>setReviewRatings(old=>({...old,[order.id]:Number(e.target.value)}))}><option value={5}>5 — Отлично</option><option value={4}>4 — Хорошо</option><option value={3}>3 — Нормально</option><option value={2}>2 — Плохо</option><option value={1}>1 — Очень плохо</option></select></label><p className="hint">Для этапов «Не договорились» и «Не общались» оценка не учитывается в рейтинге продавца.</p><label className="admin-field">Ваш отзыв<textarea className="admin-input" rows={3} maxLength={2000} value={reviewBodies[order.id]??""} onChange={e=>setReviewBodies(old=>({...old,[order.id]:e.target.value}))} placeholder="Расскажите о покупке"/></label><button className="button button-primary small" disabled={savingReview===order.id} onClick={()=>void submitReview(order)}>{savingReview===order.id?"Отправляем…":"Опубликовать отзыв"}</button>{reviewMessage[order.id]&&<p className="hint">{reviewMessage[order.id]}</p>}</div>}</>}
             {(order.status==="cancelled"||order.status==="expired"||order.status==="refunded")&&<p className="hint">По этому заказу новые действия не требуются. Если нужна помощь, обратитесь к владельцу через Telegram.</p>}
           </article>;
         })}</div>}
@@ -1087,7 +1103,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     let active=true;
     async function load(){
       if(!supabase){setLoading(false);return;}
-      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,created_at").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
       let enriched=data??[];
       if(!error&&enriched.length){
         const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
