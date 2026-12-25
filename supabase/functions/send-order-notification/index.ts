@@ -70,12 +70,12 @@ Deno.serve(async (req) => {
     } catch (sendError) {
       const message = sendError instanceof Error ? sendError.message : "Telegram delivery failed";
       await admin.from("notifications").update({
-        telegram_delivery_status: "failed", telegram_error: message.slice(0, 500),
+        telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
       }).eq("id", notification.id);
       return json({ ok: true, delivery: "failed", message: "Статус сохранён, но Telegram не доставил сообщение." });
     }
   } catch (error) {
-    console.error("send-order-notification:", error);
-    return json({ error: error instanceof Error ? error.message : "Notification error" }, 500);
+    console.error("send-order-notification: internal error");
+    return json({ error: "Не удалось выполнить операцию. Попробуйте позже." }, 500);
   }
 });
