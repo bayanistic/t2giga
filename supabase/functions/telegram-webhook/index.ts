@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
       if (updateError) throw updateError;
       await telegram(token, "sendMessage", {
         chat_id: chatId,
-        text: "Готово! Этот чат привязан к вашему профилю T2 Giga.\\n\\nЗдесь будут приходить уведомления об изменениях статуса заказов.\\n\\n/help — список команд",
+        text: "Готово! Этот чат привязан к вашему профилю T2 Giga.\n\nЗдесь будут приходить уведомления об изменениях статуса заказов.\n\n/help — список команд",
       });
     } else if (command === "/stop") {
       if (!profile) {
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     } else if (command === "/help") {
       await telegram(token, "sendMessage", {
         chat_id: chatId,
-        text: "Команды бота T2 Giga:\\n\\n/start — подключить уведомления\\n/stop — отключить уведомления\\n/help — показать список команд",
+        text: "Команды бота T2 Giga:\n\n/start — подключить уведомления\n/stop — отключить уведомления\n/help — показать список команд",
       });
     }
     return json({ ok: true });
