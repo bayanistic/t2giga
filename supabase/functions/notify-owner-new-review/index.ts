@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
         telegram_delivery_status: "failed",
         telegram_error: "Не удалось отправить уведомление.",
       }).eq("review_id", alertReviewId);
-      if (failedUpdateError) console.error("owner review alert failure update:", failedUpdateError);
+      if (failedUpdateError) console.error("Internal diagnostic update failed.");
     }
     console.error("notify-owner-new-review: internal error");
     return json({ error: "Не удалось выполнить операцию. Попробуйте позже." }, 500);
