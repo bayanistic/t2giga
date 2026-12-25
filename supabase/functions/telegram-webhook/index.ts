@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     if (!message?.from?.id || !message?.chat?.id || message.chat.type !== "private" || typeof message.text !== "string") {
       return json({ ok: true });
     }
-    const command = message.text.trim().split(/\\s+/, 1)[0].split("@")[0];
+    const command = message.text.trim().split(/\s+/, 1)[0].split("@")[0];
     const telegramId = Number(message.from.id);
     const chatId = Number(message.chat.id);
     if (!Number.isSafeInteger(telegramId) || !Number.isSafeInteger(chatId)) return json({ ok: true });
