@@ -17,7 +17,7 @@ type Review = { author: string; review_date: string; package_label: string; body
 
 declare global {
   interface Window {
-    Telegram?: { WebApp?: { initData: string; ready: () => void; expand: () => void } };
+    Telegram?: { WebApp?: { initData: string; ready: () => void; expand: () => void; downloadFile?: (params: { url: string; file_name: string }, callback?: (accepted: boolean) => void) => void; openLink?: (url: string) => void } };
   }
 }
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
@@ -615,6 +615,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [ordersLoadingMore,setOrdersLoadingMore] = useState(false);
   const [ordersHasMore,setOrdersHasMore] = useState(true);
   const [ordersError,setOrdersError] = useState("");
+  const [ordersExportBusy,setOrdersExportBusy] = useState(false);
+  const [ordersExportMessage,setOrdersExportMessage] = useState("");
   const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
   const [updatingOrder,setUpdatingOrder] = useState("");
   const [orderSearch,setOrderSearch] = useState("");
@@ -945,8 +947,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setBotSetupBusy(false);
   };
-  const ordersCsvHref=()=>{
-    const escapeCsv=(value:unknown)=>{const text=String(value??"");return /[;"\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
+  const ordersCsvText=()=>{
+    const escapeCsv=(value:unknown)=>{const text=String(value??"");return /[;\"\\n\\r]/.test(text)?'"'+text.replace(/\"/g,'\"\"')+'"':text;};
     const rows=[
       ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
       ...filteredOrders.map(order=>[
@@ -960,7 +962,40 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         order.id
       ])
     ];
-    return "data:text/csv;charset=utf-8,%EF%BB%BF"+encodeURIComponent(rows.map(row=>row.map(escapeCsv).join(";")).join("\r\n"));
+    return "\\uFEFF"+rows.map(row=>row.map(escapeCsv).join(";")).join("\\r\\n");
+  };
+  const exportOrdersCsv=async()=>{
+    if(!supabase||ordersExportBusy||filteredOrders.length===0)return;
+    setOrdersExportBusy(true);setOrdersExportMessage("");
+    try{
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт владельца.");
+      const filename="t2-giga-orders-"+new Date().toISOString().slice(0,10)+".csv";
+      const path=userData.user.id+"/orders-export.csv";
+      const file=new Blob([ordersCsvText()],{type:"text/csv;charset=utf-8"});
+      const {error:uploadError}=await supabase.storage.from("exports").upload(path,file,{contentType:"text/csv;charset=utf-8",upsert:true});
+      if(uploadError)throw uploadError;
+      const {data:signedData,error:signedError}=await supabase.storage.from("exports").createSignedUrl(path,600,{download:filename});
+      if(signedError||!signedData?.signedUrl)throw signedError||new Error("Не удалось подготовить ссылку для скачивания.");
+      const webApp=window.Telegram?.WebApp;
+      if(webApp?.downloadFile){
+        webApp.downloadFile({url:signedData.signedUrl,file_name:filename},(accepted)=>{
+          setOrdersExportMessage(accepted?"Telegram принял файл для скачивания.":"Скачивание отменено в Telegram.");
+          setOrdersExportBusy(false);
+        });
+      }else if(webApp?.openLink){
+        webApp.openLink(signedData.signedUrl);
+        setOrdersExportMessage("Ссылка на CSV открыта в Telegram.");
+        setOrdersExportBusy(false);
+      }else{
+        window.open(signedData.signedUrl,"_blank","noopener,noreferrer");
+        setOrdersExportMessage("Ссылка на CSV открыта в новой вкладке.");
+        setOrdersExportBusy(false);
+      }
+    }catch(error){
+      setOrdersExportMessage("Ошибка экспорта: "+(error instanceof Error?error.message:"не удалось подготовить CSV."));
+      setOrdersExportBusy(false);
+    }
   };
   const filteredCustomers=customers.filter(customer=>{
     const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
@@ -1079,8 +1114,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><a className="button button-outline small" href={ordersCsvHref()} download={"t2-giga-orders-"+new Date().toISOString().slice(0,10)+".csv"} aria-disabled={ordersLoading||filteredOrders.length===0} style={{pointerEvents:ordersLoading||filteredOrders.length===0?"none":undefined,opacity:ordersLoading||filteredOrders.length===0?0.5:undefined}}>Скачать Excel (CSV)</a><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersCsv()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (CSV)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
+      {ordersExportMessage&&<p className="hint" role="status">{ordersExportMessage}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
         <label className="admin-field">Статус<select className="admin-input" value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)}>
