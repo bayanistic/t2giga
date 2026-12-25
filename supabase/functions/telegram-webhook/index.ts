@@ -31,13 +31,15 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!token || !url || !serviceKey) return json({ error: "Server is not configured" }, 503);
 
+  let admin: ReturnType<typeof createClient> | null = null;
+  let updateId: number | null = null;
   try {
     const update = await req.json();
-    const updateId = update?.update_id;
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    updateId = Number.isSafeInteger(update?.update_id) && update.update_id >= 0 ? update.update_id : null;
+    admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
     // Telegram may redeliver the same update. Claim its ID before running the command.
-    if (Number.isSafeInteger(updateId) && updateId >= 0) {
+    if (updateId !== null) {
       const { error: dedupeError } = await admin.from("telegram_webhook_updates")
         .insert({ update_id: updateId });
       if (dedupeError?.code === "23505") return json({ ok: true, duplicate: true });
@@ -100,6 +102,12 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true });
   } catch (error) {
+    // Release the update claim on a handled failure so Telegram's redelivery can retry it.
+    if (admin && updateId !== null) {
+      const { error: releaseError } = await admin.from("telegram_webhook_updates")
+        .delete().eq("update_id", updateId);
+      if (releaseError) console.error("telegram webhook dedupe release:", releaseError);
+    }
     console.error("telegram-webhook:", error);
     return json({ error: "Webhook processing failed" }, 500);
   }
