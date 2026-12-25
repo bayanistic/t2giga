@@ -358,7 +358,19 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
         <b className="restock-time-separator">:</b>
         <div className="restock-time-unit"><strong>{String(minutes).padStart(2,"0")}</strong><span>минут</span></div>
       </div>
-      <div className="restock-machine-base"><span/><span/><span/></div>
+      <svg className="restock-truck-art" viewBox="0 0 440 180" aria-hidden="true">
+        <path d="M24 128h392" fill="none" stroke="#a7fc00" strokeWidth="3" strokeLinecap="round" opacity=".45"/>
+        <path d="M55 48h214a9 9 0 0 1 9 9v68H55z" fill="#a7fc00" fillOpacity=".12" stroke="#a7fc00" strokeWidth="3"/>
+        <path d="M278 78h73l40 39v8H278z" fill="#a7fc00" fillOpacity=".16" stroke="#a7fc00" strokeWidth="3" strokeLinejoin="round"/>
+        <path d="M294 88h49l25 27h-74z" fill="#b6ff35" fillOpacity=".22" stroke="#b6ff35" strokeWidth="2"/>
+        <path d="M68 64h188M68 77h145M68 90h168" stroke="#b6ff35" strokeWidth="2" strokeLinecap="round" opacity=".45"/>
+        <path d="M32 117h23M391 117h18" stroke="#b6ff35" strokeWidth="5" strokeLinecap="round"/>
+        <circle cx="112" cy="128" r="20" fill="#080b06" stroke="#a7fc00" strokeWidth="4"/>
+        <circle cx="112" cy="128" r="7" fill="#b6ff35"/>
+        <circle cx="345" cy="128" r="20" fill="#080b06" stroke="#a7fc00" strokeWidth="4"/>
+        <circle cx="345" cy="128" r="7" fill="#b6ff35"/>
+        <path d="M30 117h25M366 117h25" stroke="#a7fc00" strokeWidth="3" strokeLinecap="round"/>
+      </svg>
     </div>
   </section></>;
 }
