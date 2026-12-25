@@ -433,25 +433,36 @@ function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier
 function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Supplier;packages:PackageItem[];historicalReviews:Review[]}) {
  const [published,setPublished]=useState<any[]>([]);
  const [loading,setLoading]=useState(true);
+ const [reviewsError,setReviewsError]=useState("");
+ const [refreshKey,setRefreshKey]=useState(0);
  useEffect(()=>{
   let active=true;
   async function load(){
-   if(!supabase){setLoading(false);return;}
-   const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
-   let enriched=data??[];
-   if(!error&&enriched.length){
-    const orderIds=[...new Set(enriched.map((r:any)=>r.order_id).filter(Boolean))];
-    if(orderIds.length){
-     const {data:orderRows}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
-     const volumeByOrder=new Map((orderRows??[]).map((o:any)=>[o.id,o.gigabytes]));
-     enriched=enriched.map((r:any)=>({...r,gigabytes:volumeByOrder.get(r.order_id)??null}));
+   setLoading(true);setReviewsError("");
+   try{
+    if(!supabase)throw new Error("Нет подключения к базе данных.");
+    const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;
+    let enriched=data??[];
+    if(enriched.length){
+     const orderIds=[...new Set(enriched.map((r:any)=>r.order_id).filter(Boolean))];
+     if(orderIds.length){
+      const {data:orderRows,error:ordersError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
+      if(ordersError){if(active)setReviewsError("Отзывы загружены, но не удалось получить объёмы заказов: "+ordersError.message);}
+      else{
+       const volumeByOrder=new Map((orderRows??[]).map((o:any)=>[o.id,o.gigabytes]));
+       enriched=enriched.map((r:any)=>({...r,gigabytes:volumeByOrder.get(r.order_id)??null}));
+      }
+     }
     }
-   }
-   if(active){setPublished(error?[]:enriched);setLoading(false);}
+    if(active)setPublished(enriched);
+   }catch(error){
+    if(active)setReviewsError("Не удалось загрузить отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+   }finally{if(active)setLoading(false);}
   }
   void load();
   return ()=>{active=false;};
- },[s.id]);
+ },[s.id,refreshKey]);
  const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
  const ratedReviews=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
  const ratings=[...ratedReviews.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
@@ -473,7 +484,8 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
    {ratedPublished.map(r=><ReviewCard key={r.id} r={r} author={r.is_anonymous?"Анонимный покупатель":r.author_name||"Покупатель"} avatar={r.is_anonymous?"anonymous_user":reviewAvatarFile(r.author_name||"Покупатель")} date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}
    {oldReviews.map((r,i)=><ReviewCard key={`old-${i}`} r={r} author={r.author} avatar={reviewAvatarFile(r.author)} date={r.review_date} stars={<span className="review-stars">★★★★★</span>} packageLabel={r.package_label} supplierLabel={s.name}/>)}
    {loading&&<p className="hint">Загружаем отзывы…</p>}
-   {!loading&&!ratedPublished.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
+   {reviewsError&&<div className="admin-message admin-error" role="alert">{reviewsError}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+   {!loading&&!reviewsError&&!ratedPublished.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
   </div>
   {unratedPublished.length>0&&<><div className="section-heading supplier-reviews-heading"><h2>Отзывы без оценки</h2></div><div className="review-list">{unratedPublished.map(r=><ReviewCard key={r.id} r={r} author="Покупатель" avatar="anonymous_user" date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}</div></>}
  </div>;
@@ -525,21 +537,27 @@ function ActionsPage() {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [revealed,setRevealed] = useState<Record<string,boolean>>({});
+  const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     let active=true;
     async function load(){
-      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
-      const {data,error}=await supabase.rpc("list_public_promos");
-      if(active){if(error)setError("Не удалось загрузить акции: "+error.message);else setPromos(data??[]);setLoading(false);}
+      setLoading(true);setError("");
+      try{
+        if(!supabase)throw new Error("Нет подключения к базе данных.");
+        const {data,error}=await supabase.rpc("list_public_promos");
+        if(error)throw error;
+        if(active)setPromos(data??[]);
+      }catch(error){if(active)setError("Не удалось загрузить акции: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+      finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
-  },[]);
+  },[refreshKey]);
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
     {section==="events" ? <div className="empty-panel"><Percent/><b>Скоро здесь появятся события</b><span>Розыгрыши и специальные активности T2 Giga будут публиковаться здесь.</span></div> : <>
-    {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
-    {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:
+    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+    {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
       <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
         <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция</span></div>
         <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
@@ -553,19 +571,25 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [revealed,setRevealed] = useState<Record<string,boolean>>({});
+  const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     let active=true;
     async function load(){
-      if(!supabase||!authenticated){setPromos([]);setLoading(false);return;}
-      const {data,error}=await supabase.rpc("list_my_personal_promos");
-      if(active){if(error)setError("Не удалось загрузить персональные промокоды: "+error.message);else setPromos(data??[]);setLoading(false);}
+      setLoading(true);setError("");
+      try{
+        if(!supabase||!authenticated){setPromos([]);return;}
+        const {data,error}=await supabase.rpc("list_my_personal_promos");
+        if(error)throw error;
+        if(active)setPromos(data??[]);
+      }catch(error){if(active)setError("Не удалось загрузить персональные промокоды: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+      finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
-  },[authenticated]);
+  },[authenticated,refreshKey]);
   const copy=async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="ЛИЧНЫЙ РАЗДЕЛ" title="Мои промокоды" description="Персональные предложения, назначенные вашему Telegram-аккаунту."/>
     {!authenticated?<div className="empty-panel"><Ticket/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы проверить персональные предложения.</span></div>:
-    error?<p className="admin-message admin-error" role="alert">{error}</p>:
+    error?<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>:
     loading?<div className="empty-panel"><Ticket/><b>Загружаем промокоды…</b></div>:
     promos.length===0?<div className="empty-panel"><Ticket/><b>Персональных промокодов пока нет</b><span>Если владелец назначит вам личное предложение, оно появится здесь.</span></div>:
     <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
