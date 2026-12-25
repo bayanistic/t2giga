@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       if (dedupeError) throw dedupeError;
       const { error: cleanupError } = await admin.from("telegram_webhook_updates")
         .delete().lt("received_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
-      if (cleanupError) console.error("telegram webhook dedupe cleanup:", cleanupError);
+      if (cleanupError) console.error("Internal diagnostic update failed.");
     }
 
     const message = update?.message;
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     if (admin && updateId !== null) {
       const { error: releaseError } = await admin.from("telegram_webhook_updates")
         .delete().eq("update_id", updateId);
-      if (releaseError) console.error("telegram webhook dedupe release:", releaseError);
+      if (releaseError) console.error("Internal diagnostic update failed.");
     }
     console.error("telegram-webhook: internal error");
     return json({ error: "Webhook processing failed" }, 500);
