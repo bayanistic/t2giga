@@ -52,6 +52,7 @@ Deno.serve(async (req) => {
 
   let alertClaimed = false;
   let alertOrderId: string | null = null;
+  let admin: ReturnType<typeof createClient> | null = null;
   try {
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: authorization } },
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
       return json({ error: "Некорректный заказ." }, 400);
     }
 
-    const admin = createClient(url, serviceKey, {
+    admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
@@ -162,7 +163,7 @@ Deno.serve(async (req) => {
     }
     return json({ ok: true, owner_delivery: "sent", buyer_delivery: buyerDelivery });
   } catch (error) {
-    if (alertClaimed) {
+    if (alertClaimed && admin) {
       const { error: failedUpdateError } = await admin.from("owner_order_alerts").update({
         telegram_delivery_status: "failed",
         telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
