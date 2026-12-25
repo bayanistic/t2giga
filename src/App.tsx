@@ -319,7 +319,7 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
   </section>
   <section className="home-section home-team">
    <div className="home-section-heading"><h2>Поставщики</h2></div>
-   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} style={avatarStyle(supplierAvatarIndex(s.name))} role="img" aria-label={`Аватар ${s.name}`}/></div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} style={avatarStyle(supplierAvatarIndex(s.name))} role="img" aria-label={`Аватар ${s.name}`}/><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
   </section>
  </div>;
 }
