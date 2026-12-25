@@ -628,32 +628,45 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
-  const load=async()=>{
-    if(!supabase||!authenticated){setLoading(false);return;}
-    setLoading(true);setError("");
-    const {data:userData,error:userError}=await supabase.auth.getUser();
-    if(userError||!userData.user){setError("Не удалось определить аккаунт. Повторите вход через Telegram.");setLoading(false);return;}
-    const {data,error:queryError}=await supabase.from("notifications")
-      .select("id,title,body,order_status,telegram_delivery_status,created_at,read_at")
-      .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
-    if(queryError){setError("Не удалось загрузить уведомления: "+queryError.message);setItems([]);}
-    else setItems(data??[]);
-    setLoading(false);
-  };
-  useEffect(()=>{void load();},[authenticated]);
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      setLoading(true);setError("");
+      try {
+        if(!supabase)throw new Error("Нет подключения к базе данных.");
+        if(!authenticated){if(active)setItems([]);return;}
+        const {data:userData,error:userError}=await supabase.auth.getUser();
+        if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
+        const {data,error:queryError}=await supabase.from("notifications")
+          .select("id,title,body,order_status,telegram_delivery_status,created_at,read_at")
+          .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
+        if(queryError)throw queryError;
+        if(active)setItems(data??[]);
+      } catch(error) {
+        if(active){setError("Не удалось загрузить уведомления: "+(error instanceof Error?error.message:"неизвестная ошибка"));setItems([]);}
+      } finally {if(active)setLoading(false);}
+    }
+    void load();
+    return ()=>{active=false;};
+  },[authenticated,refreshKey]);
   const markRead=async(id:string)=>{
     if(!supabase||busy)return;
-    setBusy(id);
-    const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id);
-    if(error)setError("Не удалось отметить уведомление: "+error.message);
-    else setItems(old=>old.map(item=>item.id===id?{...item,read_at:new Date().toISOString()}:item));
-    setBusy("");
+    setBusy(id);setError("");
+    try {
+      const readAt=new Date().toISOString();
+      const {error}=await supabase.from("notifications").update({read_at:readAt}).eq("id",id);
+      if(error)throw error;
+      setItems(old=>old.map(item=>item.id===id?{...item,read_at:readAt}:item));
+    } catch(error) {
+      setError("Не удалось отметить уведомление: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setBusy("");}
   };
   const unread=items.filter(item=>!item.read_at).length;
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Сообщения о статусах ваших заказов."/>
     {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы увидеть уведомления.</span></div> :
       <div className="help-block">
-        <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>void load()} disabled={loading}>Обновить</button></div>
+        <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
         <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2_Giga?start=link" target="_blank" rel="noreferrer" className="telegram-link">@T2_Giga</a> и нажмите «Запустить» или отправьте /start.</div>
         {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
         {loading?<p className="hint">Загружаем уведомления…</p>:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
@@ -1329,28 +1342,32 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   useEffect(()=>{
     let active=true;
     async function load(){
-      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
-      if(!authenticated){setOrders([]);setLoading(false);return;}
       setLoading(true);setError("");
-      const {data:userData,error:userError}=await supabase.auth.getUser();
-      if(userError||!userData.user){if(active){setError("Не удалось определить ваш аккаунт Telegram.");setLoading(false);}return;}
-      const {data,error:ordersError}=await supabase.from("orders")
-        .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at")
-        .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
-      if(!active)return;
-      if(ordersError){setError("Не удалось загрузить заказы: "+ordersError.message);setOrders([]);}
-      else {
+      try {
+        if(!supabase)throw new Error("Нет подключения к базе данных.");
+        if(!authenticated){if(active)setOrders([]);return;}
+        const {data:userData,error:userError}=await supabase.auth.getUser();
+        if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
+        const {data,error:ordersError}=await supabase.from("orders")
+          .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at")
+          .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
+        if(ordersError)throw ordersError;
         const rows=data??[];
         const orderIds=rows.map((order:any)=>order.id);
         let reviewedIds:string[]=[];
+        let reviewWarning="";
         if(orderIds.length){
           const {data:reviewRows,error:reviewError}=await supabase.from("reviews").select("order_id").in("order_id",orderIds);
-          if(reviewError)setError("Не удалось проверить оставленные отзывы: "+reviewError.message);
+          if(reviewError)reviewWarning="Заказы загружены, но не удалось проверить оставленные отзывы: "+reviewError.message;
           else reviewedIds=(reviewRows??[]).map((review:any)=>review.order_id);
         }
-        if(active)setOrders(rows.map((order:any)=>({...order,reviewed:reviewedIds.includes(order.id)})));
-      }
-      setLoading(false);
+        if(active){
+          setOrders(rows.map((order:any)=>({...order,reviewed:reviewedIds.includes(order.id)})));
+          if(reviewWarning)setError(reviewWarning);
+        }
+      } catch(error) {
+        if(active){setError("Не удалось загрузить заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));setOrders([]);}
+      } finally {if(active)setLoading(false);}
     }
     void load();
     return ()=>{active=false;};
@@ -1365,33 +1382,40 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     const rating=reviewRatings[order.id]??5;
     const body=(reviewBodies[order.id]??"").trim();
     if(!body){setReviewMessage(old=>({...old,[order.id]:"Напишите несколько слов о покупке."}));return;}
-    setSavingReview(order.id);setReviewMessage(old=>({...old,[order.id]:""}));
-    const {data:userData,error:userError}=await supabase.auth.getUser();
-    if(userError||!userData.user){setReviewMessage(old=>({...old,[order.id]:"Не удалось определить аккаунт. Повторите вход через Telegram."}));setSavingReview("");return;}
     const outcome=order.status==="completed"?"completed":(reviewOutcomes[order.id]??"");
-    if(order.status!=="completed"&&!["not_agreed","not_contacted"].includes(outcome)){setReviewMessage(old=>({...old,[order.id]:"Выберите результат общения с продавцом."}));setSavingReview("");return;}
+    if(order.status!=="completed"&&!["not_agreed","not_contacted"].includes(outcome)){setReviewMessage(old=>({...old,[order.id]:"Выберите результат общения с продавцом."}));return;}
     const authorName=(reviewAuthors[order.id]??"").trim();
     const anonymous=reviewAnonymous[order.id]??false;
-    if(!anonymous&&!authorName){setReviewMessage(old=>({...old,[order.id]:"Укажите имя или выберите анонимный отзыв."}));setSavingReview("");return;}
-    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome,author_name:anonymous?null:authorName,is_anonymous:anonymous,is_published:false});
-    if(error)setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+error.message}));
-    else {
+    if(!anonymous&&!authorName){setReviewMessage(old=>({...old,[order.id]:"Укажите имя или выберите анонимный отзыв."}));return;}
+    setSavingReview(order.id);setReviewMessage(old=>({...old,[order.id]:""}));
+    try {
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
+      const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome,author_name:anonymous?null:authorName,is_anonymous:anonymous,is_published:false});
+      if(error)throw error;
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
       setReviewMessage(old=>({...old,[order.id]:"Спасибо! Отзыв отправлен на модерацию владельцу."}));
-      const {data:reviewRows,error:reviewLookupError}=await supabase.from("reviews")
-        .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
-      if(!reviewLookupError&&reviewRows?.id){
-        const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
-        if(ownerAlertError)console.error("Owner new-review Telegram alert failed:",ownerAlertError);
-      }
-    }
-    setSavingReview("");
+      try {
+        const {data:reviewRows,error:reviewLookupError}=await supabase.from("reviews")
+          .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
+        if(!reviewLookupError&&reviewRows?.id){
+          const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
+          if(ownerAlertError)console.error("Owner new-review Telegram alert failed:",ownerAlertError);
+        }
+      } catch(alertError) { console.error("Owner new-review alert could not be confirmed:",alertError); }
+    } catch(error) {
+      const message=error instanceof Error?error.message:"неизвестная ошибка";
+      const uncertain=error instanceof TypeError||/failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
+      if(uncertain){
+        setReviewMessage(old=>({...old,[order.id]:"Не удалось проверить, сохранился ли отзыв. Не отправляйте его повторно сразу: обновите «Мои заказы» и проверьте, появился ли статус «Вы уже оставили отзыв». Если нет — попробуйте снова."}));
+      } else setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+message}));
+    } finally {setSavingReview("");}
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Мои заказы" description="История заказов, текущие статусы и информация о резерве."/>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>История покупок</h2><p className="hint">Здесь отображаются только заказы вашего Telegram-аккаунта.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
       {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
-      {loading?<p className="hint">Загружаем ваши заказы…</p>:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>После оформления заказа он появится в этом разделе.</span></div>:
+      {loading?<p className="hint">Загружаем ваши заказы…</p>:error&&orders.length===0?null:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>После оформления заказа он появится в этом разделе.</span></div>:
         <div className="admin-order-list">{orders.map(order=>{
           const supplier=suppliers.find(s=>s.id===order.supplier_id);
           const created=new Date(order.created_at);
