@@ -33,3 +33,32 @@
 .footer a{display:inline-flex;align-items:center;gap:7px}
 @media(max-width:850px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.product-grid{grid-template-columns:1fr}.product-visual{height:110px}.product-details{padding:15px}}
+
+
+/* Final catalog layout: package first, then compare suppliers */
+.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product-card-button{display:block;width:100%;padding:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.product-card-button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.product-card-button:active{transform:scale(.985)}
+.product-card-button .product-visual{height:112px}
+.product-card-button .product-details{min-height:116px;align-content:start}
+.product-card-button .product-details h2{font-size:clamp(14px,2.5vw,19px)}
+.product-card-button .product-details p{font-size:10px;line-height:1.45}
+.supplier-stock-stat{align-self:center;white-space:nowrap;color:var(--green);font-size:11px;font-weight:800}
+.supplier-row{align-items:center}
+.footer{position:relative;min-height:92px;display:flex;align-items:flex-end;justify-content:center;padding:18px 0 12px;border-top:1px solid #20251a}
+.footer .footer-telegram{display:grid;justify-items:center;gap:5px;color:#a7fc00;text-decoration:none;font-size:10px;font-weight:700}
+.footer-telegram svg{width:24px;height:24px;fill:currentColor}
+.footer-copyright{position:absolute;right:0;bottom:10px;color:#73786e;font-size:9px;font-weight:400;letter-spacing:.01em}
+@media(max-width:560px){
+ .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .product-card-button .product-visual{height:92px;gap:6px}
+ .product-card-button .product-visual svg{width:22px}
+ .product-card-button .product-visual span{font-size:22px}
+ .product-card-button .product-details{padding:10px;min-height:112px;gap:6px}
+ .product-card-button .product-details .eyebrow{font-size:8px}
+ .product-card-button .product-details h2{font-size:14px}
+ .product-card-button .product-details p,.product-card-button .product-details small{font-size:9px}
+ .footer{min-height:88px}
+ .footer-copyright{font-size:8px}
+}
