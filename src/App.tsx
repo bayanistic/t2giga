@@ -1375,21 +1375,12 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
         const {data,error:ordersError}=await supabase.from("orders")
-          .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at")
+          .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
           .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
         if(ordersError)throw ordersError;
         const rows=data??[];
-        const orderIds=rows.map((order:any)=>order.id);
-        let reviewedIds:string[]=[];
-        let reviewWarning="";
-        if(orderIds.length){
-          const {data:reviewRows,error:reviewError}=await supabase.from("reviews").select("order_id").in("order_id",orderIds);
-          if(reviewError)reviewWarning="Заказы загружены, но не удалось проверить оставленные отзывы: "+reviewError.message;
-          else reviewedIds=(reviewRows??[]).map((review:any)=>review.order_id);
-        }
         if(active){
-          setOrders(rows.map((order:any)=>({...order,reviewed:reviewedIds.includes(order.id)})));
-          if(reviewWarning)setError(reviewWarning);
+          setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
         }
       } catch(error) {
         if(active){setError("Не удалось загрузить заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));setOrders([]);}
