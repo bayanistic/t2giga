@@ -827,7 +827,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase||reviewActionId)return;
     const review=adminReviews.find(item=>item.id===reviewId);
     if(!review)return;
-    const entered=window.prompt("Укажите обязательную причину отклонения отзыва:");
+    const entered=window.prompt("Укажите причину отклонения отзыва (она будет отправлена покупателю в Telegram). Не указывайте телефоны, адреса и другие личные данные:");
     if(entered===null)return;
     const reason=entered.trim();
     if(!reason){setReviewsError("Для отклонения отзыва необходимо указать причину.");return;}
@@ -1055,7 +1055,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!target||!supabase||updatingOrder)return;
     let reason="";
     if(target==="cancelled"){
-      const entered=window.prompt("Укажите обязательную причину отмены заказа:");
+      const entered=window.prompt("Укажите причину отмены заказа (она будет отправлена покупателю в уведомлении). Не указывайте телефоны, адреса и другие личные данные:");
       if(entered===null)return;
       reason=entered.trim();
       if(!reason){setOrdersError("Для отмены заказа необходимо указать причину.");return;}
