@@ -183,6 +183,7 @@ export default function App() {
     const selected = packages.find((item) => item.gb === selectedPackage);
     if (!selected) { notify("Выбранный пакет не найден. Обновите каталог."); return; }
     setOrderBusy(true); setOrderNotice("");
+    let orderSubmissionStarted = false;
     try {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
@@ -198,6 +199,7 @@ export default function App() {
       }
       savedKeys[signature] = orderKeyRef.current.key;
       try { window.localStorage.setItem(pendingOrderKeysStorage, JSON.stringify(savedKeys)); } catch { /* Continue with the in-memory key if storage is unavailable. */ }
+      orderSubmissionStarted = true;
       const { data, error } = await supabase.rpc("create_order_with_promo", {
         p_supplier_id: chosen.id,
         p_package_id: selected.id,
@@ -232,7 +234,9 @@ export default function App() {
       const message = error instanceof Error ? error.message : "Не удалось создать заказ.";
       const uncertain = error instanceof TypeError || /failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
       setOrderNotice(uncertain
-        ? `Не удалось проверить результат оформления: ${message} Проверьте раздел «Мои заказы» перед повторной попыткой. Ключ запроса сохранён для безопасного повтора.`
+        ? orderSubmissionStarted
+          ? `Не удалось проверить результат оформления: ${message} Проверьте раздел «Мои заказы» перед повторной попыткой. Ключ запроса сохранён для безопасного повтора.`
+          : `Нет соединения с интернетом: ${message} Заказ не отправлялся. Восстановите соединение и повторите оформление.`
         : `Заказ не создан: ${message}`);
     } finally { setOrderBusy(false); }
   };
