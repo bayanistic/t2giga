@@ -400,3 +400,37 @@
 @keyframes restock-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @keyframes restock-blink{0%,45%{opacity:.9}46%,100%{opacity:.3}}
 @media(max-width:420px){.restock-machine{padding:14px 10px 11px}.restock-countdown{gap:9px;padding:20px 0 17px}.restock-time-unit{min-width:48px}.restock-time-unit strong{font-size:clamp(29px,8vw,38px)}.restock-time-unit span{font-size:8px}}
+
+
+/* Final supplier page layout and delivery-truck countdown artwork */
+.suppliers-metrics{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;width:100%;align-items:stretch}
+.suppliers-metrics>.metric{min-width:0;width:100%;padding:18px 20px}
+.suppliers-metrics>.metric span{font-size:11px;white-space:nowrap}
+.suppliers-metrics>.metric b{font-size:clamp(20px,3vw,26px);white-space:nowrap}
+.supplier-list{display:grid;grid-template-columns:1fr;gap:13px}
+.supplier-list .supplier-card{min-height:112px;padding:20px;gap:18px;border-radius:18px}
+.supplier-list .supplier-list-avatar{width:76px;height:76px;flex-basis:76px;border-radius:19px}
+.supplier-list .supplier-info{gap:7px}
+.supplier-list .supplier-info b{font-size:18px}
+.supplier-list .supplier-info span{font-size:13px}
+.supplier-list .stock b{font-size:16px}
+.supplier-list .stock span{font-size:12px}
+.restock-machine{isolation:isolate;min-height:190px}
+.restock-truck-art{position:absolute;z-index:0;left:50%;bottom:3px;transform:translateX(-50%);width:min(94%,520px);height:auto;opacity:.22;pointer-events:none;filter:drop-shadow(0 0 12px rgba(167,252,0,.12))}
+.restock-machine-top,.restock-countdown{z-index:1}
+.restock-countdown{padding-bottom:27px}
+@media(max-width:560px){
+ .suppliers-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .suppliers-metrics>.metric{padding:14px 11px}
+ .suppliers-metrics>.metric span{font-size:10px}
+ .suppliers-metrics>.metric b{font-size:clamp(17px,5vw,21px)}
+ .supplier-list{gap:11px}
+ .supplier-list .supplier-card{min-height:96px;padding:14px;gap:12px}
+ .supplier-list .supplier-list-avatar{width:64px;height:64px;flex-basis:64px;border-radius:16px}
+ .supplier-list .supplier-info b{font-size:16px}
+ .supplier-list .supplier-info span{font-size:11px}
+ .supplier-list .stock b{font-size:14px}
+ .supplier-list .stock span{font-size:10px}
+ .restock-machine{min-height:178px}
+ .restock-truck-art{width:100%;bottom:4px;opacity:.2}
+}
