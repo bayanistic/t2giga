@@ -378,3 +378,13 @@
  .supplier-list .stock b{font-size:13px}
  .restock-grid{grid-template-columns:1fr}
 }
+
+
+/* Single anonymous countdown to the next scheduled restock */
+.restock-section{margin-top:30px}
+.restock-section .section-heading{margin-bottom:14px}
+.restock-countdown{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,28px);padding:24px 16px;border:1px solid rgba(167,252,0,.24);border-radius:16px;background:linear-gradient(145deg,rgba(167,252,0,.08),#10120d 72%)}
+.restock-time-unit{display:grid;justify-items:center;gap:7px;min-width:54px}
+.restock-time-unit strong{font-size:clamp(30px,8vw,48px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.05em;color:var(--green)}
+.restock-time-unit span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.restock-time-separator{font-size:clamp(24px,6vw,36px);font-weight:500;color:#68705a;margin-top:-12px}
