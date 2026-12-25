@@ -736,6 +736,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setCustomersLoading(false);
   };
   useEffect(()=>{void loadOrders();void loadReviews();void loadHistoricalReviews();void loadPromos();void loadCustomers();void checkTelegramWebhook();},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>{void loadReviews();},30000);return ()=>window.clearInterval(timer);},[]);
   useEffect(()=>{
     if(!selected || !supabase) return;
     let active=true;
@@ -957,7 +958,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         })}</div>}
     </div>
      </details>
-   <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span></summary>
+   <details className="admin-section"><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Владелец может скрыть или вернуть публикацию отзыва. Удаление отзывов не выполняется.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
       {reviewsError&&<p className="admin-message admin-error" role="alert">{reviewsError}</p>}
