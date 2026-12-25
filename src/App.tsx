@@ -714,28 +714,31 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadStats = async()=>{
     if(!supabase){setStatsError("Нет подключения к Supabase.");setStatsLoading(false);return;}
     setStatsLoading(true);setStatsError("");
-    const now=new Date();
-    const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).toISOString();
-    const dayEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).toISOString();
-    const [total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows]=await Promise.all([
-      supabase.from("orders").select("id",{count:"exact",head:true}),
-      supabase.from("orders").select("id",{count:"exact",head:true}).gte("created_at",dayStart).lt("created_at",dayEnd),
-      supabase.from("orders").select("id",{count:"exact",head:true}).eq("status","completed"),
-      supabase.from("orders").select("id",{count:"exact",head:true}).in("status",["cancelled","expired"]),
-      supabase.from("profiles").select("id",{count:"exact",head:true}).eq("role","customer"),
-      supabase.from("suppliers").select("id",{count:"exact",head:true}).eq("is_active",true),
-      supabase.from("reviews").select("id",{count:"exact",head:true}).eq("is_published",false),
-      supabase.from("reviews").select("rating").eq("is_published",true).limit(10000)
-    ]);
-    const failed=[total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows].find(result=>result.error);
-    if(failed?.error){setStatsError("Не удалось загрузить статистику: "+failed.error.message);setStatsLoading(false);return;}
-    const ratings=(ratingRows.data??[]).map((row:any)=>Number(row.rating)).filter((value:number)=>Number.isFinite(value)&&value>=1&&value<=5);
-    setStats({
-      totalOrders:total.count??0,todayOrders:today.count??0,completedOrders:completed.count??0,
-      cancelledOrders:cancelled.count??0,customers:customersCount.count??0,suppliers:suppliersCount.count??0,
-      pendingReviews:pending.count??0,averageRating:ratings.length?ratings.reduce((sum:number,value:number)=>sum+value,0)/ratings.length:0
-    });
-    setStatsLoading(false);
+    try {
+      const now=new Date();
+      const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).toISOString();
+      const dayEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).toISOString();
+      const [total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows]=await Promise.all([
+        supabase.from("orders").select("id",{count:"exact",head:true}),
+        supabase.from("orders").select("id",{count:"exact",head:true}).gte("created_at",dayStart).lt("created_at",dayEnd),
+        supabase.from("orders").select("id",{count:"exact",head:true}).eq("status","completed"),
+        supabase.from("orders").select("id",{count:"exact",head:true}).in("status",["cancelled","expired"]),
+        supabase.from("profiles").select("id",{count:"exact",head:true}).eq("role","customer"),
+        supabase.from("suppliers").select("id",{count:"exact",head:true}).eq("is_active",true),
+        supabase.from("reviews").select("id",{count:"exact",head:true}).eq("is_published",false),
+        supabase.from("reviews").select("rating").eq("is_published",true).limit(10000)
+      ]);
+      const failed=[total,today,completed,cancelled,customersCount,suppliersCount,pending,ratingRows].find(result=>result.error);
+      if(failed?.error)throw new Error(failed.error.message);
+      const ratings=(ratingRows.data??[]).map((row:any)=>Number(row.rating)).filter((value:number)=>Number.isFinite(value)&&value>=1&&value<=5);
+      setStats({
+        totalOrders:total.count??0,todayOrders:today.count??0,completedOrders:completed.count??0,
+        cancelledOrders:cancelled.count??0,customers:customersCount.count??0,suppliers:suppliersCount.count??0,
+        pendingReviews:pending.count??0,averageRating:ratings.length?ratings.reduce((sum:number,value:number)=>sum+value,0)/ratings.length:0
+      });
+    } catch(error) {
+      setStatsError("Не удалось загрузить статистику: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setStatsLoading(false);}
   };
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
@@ -759,10 +762,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const telegramId=promoTelegramId.trim();
     if(promoType==="personal"&&!/^\d{5,20}$/.test(telegramId)){setPromoError("Для персонального промокода выберите покупателя из списка.");return;}
     setPromoSaving(true);setPromoError("");
-    const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true,promo_type:promoType,assigned_telegram_id:promoType==="personal"?telegramId:null});
-    if(error)setPromoError("Не удалось создать промокод: "+error.message);
-    else {setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");setPromoType("public");setPromoTelegramId("");await loadPromos();}
-    setPromoSaving(false);
+    try {
+      const {error}=await supabase.from("promo_codes").insert({code,discount_percent:discount,max_uses:maxUses,starts_at:starts,ends_at:ends,is_active:true,promo_type:promoType,assigned_telegram_id:promoType==="personal"?telegramId:null});
+      if(error)throw error;
+      setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");setPromoType("public");setPromoTelegramId("");
+      await loadPromos();
+    } catch(error) {
+      setPromoError("Не удалось создать промокод: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setPromoSaving(false);}
   };
   const togglePromo = async(promo:any)=>{
     if(!supabase)return;
@@ -975,18 +982,29 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(reason.length>1000){setOrdersError("Причина не должна превышать 1000 символов.");return;}
     }
     setUpdatingOrder(orderId);setOrdersError("");
-    const {error}=await supabase.rpc("owner_update_order_status",{
-      p_order_id:orderId,p_new_status:target,p_reason:reason||null
-    });
-    if(error)setOrdersError("Статус заказа не изменён: "+error.message);
-    else {
-      const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
-      await loadOrders();
-      if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+deliveryError.message);
-      else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
-      else if(delivery?.delivery==="failed")setOrdersError("Статус сохранён, но Telegram не доставил сообщение. Уведомление осталось в истории сайта.");
-    }
-    setUpdatingOrder("");
+    let statusSaved=false;
+    try {
+      const {error}=await supabase.rpc("owner_update_order_status",{
+        p_order_id:orderId,p_new_status:target,p_reason:reason||null
+      });
+      if(error)throw error;
+      statusSaved=true;
+      try {
+        const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
+        if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+deliveryError.message);
+        else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
+        else if(delivery?.delivery==="failed")setOrdersError("Статус сохранён, но Telegram не доставил сообщение. Уведомление осталось в истории сайта.");
+      } catch(error) {
+        setOrdersError("Статус сохранён, но не удалось проверить отправку Telegram: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      }
+      try { await loadOrders(); }
+      catch(error) { setOrdersError("Статус сохранён, но список заказов не обновился: "+(error instanceof Error?error.message:"неизвестная ошибка")); }
+    } catch(error) {
+      setOrdersError(statusSaved
+        ? "Статус сохранён, но возникла ошибка после сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка")
+        : "Статус заказа не изменён: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      if(statusSaved)void loadOrders();
+    } finally {setUpdatingOrder("");}
   };
   // Query Telegram's registered webhook instead of assuming that setup succeeded.
   const checkTelegramWebhook=async()=>{
