@@ -256,3 +256,7 @@
  .home-supplier-card b{font-size:clamp(19px,5vw,26px)}
  .home-supplier-card span{font-size:clamp(12px,3.2vw,16px)}
 }
+
+.home-review-avatar,.home-supplier-avatar,.owner-profile-avatar{background-repeat:no-repeat;background-color:#10160c;background-position:center;background-size:300% 300%}
+.home-review-avatar{overflow:hidden}
+.owner-profile-avatar{border:1px solid #a7fc00;background-size:300% 300%;flex:0 0 68px}
