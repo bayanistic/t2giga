@@ -446,20 +446,9 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
    setLoading(true);setReviewsError("");
    try{
     if(!supabase)throw new Error("Нет подключения к базе данных.");
-    const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
     if(error)throw error;
-    let enriched=data??[];
-    if(enriched.length){
-     const orderIds=[...new Set(enriched.map((r:any)=>r.order_id).filter(Boolean))];
-     if(orderIds.length){
-      const {data:orderRows,error:ordersError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
-      if(ordersError){if(active)setReviewsError("Отзывы загружены, но не удалось получить объёмы заказов: "+ordersError.message);}
-      else{
-       const volumeByOrder=new Map((orderRows??[]).map((o:any)=>[o.id,o.gigabytes]));
-       enriched=enriched.map((r:any)=>({...r,gigabytes:volumeByOrder.get(r.order_id)??null}));
-      }
-     }
-    }
+    const enriched=(data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
     if(active)setPublished(enriched);
    }catch(error){
     if(active)setReviewsError("Не удалось загрузить отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
@@ -807,19 +796,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
     setReviewsLoading(true);setReviewsError("");
-    const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,customer_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,customer_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").order("created_at",{ascending:false}).limit(100);
     if(error){setReviewsError("Не удалось загрузить отзывы: "+error.message);setAdminReviews([]);}
     else {
-      const rows=data??[];
-      const orderIds=[...new Set(rows.map((review:any)=>review.order_id).filter(Boolean))];
-      const {data:orderRows,error:orderRowsError}=orderIds.length?await supabase.from("orders").select("id,gigabytes").in("id",orderIds):{data:[] as any[],error:null};
-      if(orderRowsError){
-        setReviewsError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
-        setAdminReviews(rows.map((review:any)=>({...review,gigabytes:null})));
-      } else {
-        const volumes=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
-        setAdminReviews(rows.map((review:any)=>({...review,gigabytes:volumes.get(review.order_id)??null})));
-      }
+      setAdminReviews((data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null})));
     }
     setReviewsLoading(false);
   };
@@ -1539,21 +1519,9 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
       setError("");
       try {
         if(!supabase) throw new Error("Нет подключения к Supabase.");
-        const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+        const {data,error:reviewsError}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
         if(reviewsError) throw reviewsError;
-        let enriched=data??[];
-        if(enriched.length){
-          const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
-          if(orderIds.length){
-            const {data:orderRows,error:orderRowsError}=await supabase.from("orders").select("id,gigabytes").in("id",orderIds);
-            if(orderRowsError){
-              if(active)setError("Отзывы загружены, но не удалось загрузить объёмы заказов: "+orderRowsError.message);
-            } else {
-              const volumeByOrder=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
-              enriched=enriched.map((item:any)=>({...item,gigabytes:volumeByOrder.get(item.order_id)??null}));
-            }
-          }
-        }
+        const enriched=(data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
         if(active)setPublished(enriched);
       } catch(error) {
         if(active){
