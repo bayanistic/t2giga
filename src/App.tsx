@@ -293,8 +293,8 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
     <article className="home-feature-tile" key={featureIndex}>
      <span className="home-feature-icon">{features[featureIndex].icon}</span>
      <div className="home-feature-copy"><b>{features[featureIndex].title}</b><span>{features[featureIndex].text}</span></div>
-     <div className="home-swipe-hint"><i/><i/><i/></div>
     </article>
+    <div className="home-feature-pagination" aria-label={`Преимущество ${featureIndex+1} из ${features.length}`}><span>{String(featureIndex+1).padStart(2,"0")} <i>/</i> {String(features.length).padStart(2,"0")}</span><div><i style={{width:`${((featureIndex+1)/features.length)*100}%`}}/></div></div>
    </div>
   </section>
   <section className="home-section home-reviews">
