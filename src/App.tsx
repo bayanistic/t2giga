@@ -1113,17 +1113,57 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBotSetupBusy(false);
   };
   const exportOrdersXlsx=async()=>{
-    if(!supabase||ordersExportBusy||filteredOrders.length===0)return;
+    if(!supabase||ordersExportBusy)return;
     setOrdersExportBusy(true);setOrdersExportMessage("");
     try{
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт владельца.");
+      const allOrders:any[]=[];
+      let cursor:any=null;
+      for(;;){
+        let query=supabase.from("orders")
+          .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at");
+        if(cursor)query=query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+        const {data,error}=await query
+          .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(500);
+        if(error)throw error;
+        const batch=data??[];
+        allOrders.push(...batch);
+        if(batch.length<500)break;
+        cursor=batch[batch.length-1];
+      }
+      const customerIds=[...new Set(allOrders.map(order=>order.customer_id).filter(Boolean))] as string[];
+      const customerNumberMap:Record<string,number>={};
+      for(let offset=0;offset<customerIds.length;offset+=200){
+        const ids=customerIds.slice(offset,offset+200);
+        const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",ids);
+        if(profilesError)throw new Error("Не удалось получить номера клиентов для экспорта: "+profilesError.message);
+        for(const profile of profiles??[])customerNumberMap[profile.id]=profile.public_number;
+      }
+      const queryText=orderSearch.trim().toLocaleLowerCase("ru-RU");
+      const exportOrders=allOrders.filter(order=>{
+        const matchesStatus=orderStatusFilter==="all"||order.status===orderStatusFilter;
+        const supplier=suppliers.find(item=>item.id===order.supplier_id);
+        const supplierName=supplier?.name??"";
+        const packageNumber=packages.find(item=>item.id===order.package_id)?.publicNumber??0;
+        const customerNumber=customerNumberMap[order.customer_id]??0;
+        const matchesSearch=!queryText||[
+          publicId("ORD",order.public_number),order.id,publicId("USR",customerNumber),
+          order.customer_id,supplierName,publicId("SUP",supplier?.publicNumber??0,4),
+          publicId("PKG",packageNumber,4),String(order.gigabytes),
+          String(order.amount_kopecks/100)
+        ].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(queryText));
+        return matchesStatus&&matchesSearch;
+      });
+      if(exportOrders.length===0)throw new Error("По текущему поиску и фильтру заказов не найдено.");
       const XLSX=await import("xlsx");
       const rows=[
         ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
-        ...filteredOrders.map(order=>[
+        ...exportOrders.map(order=>[
           publicId("ORD",order.public_number),
           new Date(order.created_at).toLocaleString("ru-RU"),
-          publicId("USR",customerNumbers[order.customer_id]??0),
-          suppliers.find(s=>s.id===order.supplier_id)?.name??order.supplier_id,
+          publicId("USR",customerNumberMap[order.customer_id]??0),
+          suppliers.find(item=>item.id===order.supplier_id)?.name??order.supplier_id,
           Number(order.gigabytes),
           Number((order.amount_kopecks/100).toFixed(2)),
           statusLabels[order.status]??order.status,
@@ -1137,8 +1177,6 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       XLSX.utils.book_append_sheet(workbook,worksheet,"Заказы");
       const output=XLSX.write(workbook,{bookType:"xlsx",type:"array",cellStyles:true});
       const filename="t2-giga-orders-"+new Date().toISOString().slice(0,10)+".xlsx";
-      const {data:userData,error:userError}=await supabase.auth.getUser();
-      if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт владельца.");
       const ownerPath=userData.user.id+"/orders-export.xlsx";
       const file=new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
       const {error:uploadError}=await supabase.storage.from("exports").upload(ownerPath,file,{
@@ -1147,19 +1185,20 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(uploadError)throw uploadError;
       const {data:signedData,error:signedError}=await supabase.storage.from("exports").createSignedUrl(ownerPath,600,{download:filename});
       if(signedError||!signedData?.signedUrl)throw signedError||new Error("Не удалось подготовить ссылку для скачивания.");
+      const successMessage=`Выгружено заказов: ${exportOrders.length}. `;
       const webApp=window.Telegram?.WebApp;
       if(webApp?.downloadFile){
         webApp.downloadFile({url:signedData.signedUrl,file_name:filename},(accepted)=>{
-          setOrdersExportMessage(accepted?"Telegram принял XLSX-файл для скачивания.":"Скачивание отменено в Telegram.");
+          setOrdersExportMessage(accepted?successMessage+"Telegram принял XLSX-файл для скачивания.":"Скачивание отменено в Telegram.");
           setOrdersExportBusy(false);
         });
       }else if(webApp?.openLink){
         webApp.openLink(signedData.signedUrl);
-        setOrdersExportMessage("Ссылка на XLSX-файл открыта в Telegram.");
+        setOrdersExportMessage(successMessage+"Ссылка на XLSX-файл открыта в Telegram.");
         setOrdersExportBusy(false);
       }else{
         window.open(signedData.signedUrl,"_blank","noopener,noreferrer");
-        setOrdersExportMessage("Ссылка на XLSX-файл открыта в новой вкладке.");
+        setOrdersExportMessage(successMessage+"Ссылка на XLSX-файл открыта в новой вкладке.");
         setOrdersExportBusy(false);
       }
     }catch(error){
@@ -1295,7 +1334,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("orders");}}><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy||filteredOrders.length===0}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<div className="admin-message admin-error" role="alert">{ordersError}<button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Повторить загрузку</button></div>}
       {ordersExportMessage&&<p className="hint" role="status">{ordersExportMessage}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
