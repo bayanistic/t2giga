@@ -434,3 +434,27 @@
  .restock-machine{min-height:178px}
  .restock-truck-art{width:100%;bottom:4px;opacity:.2}
 }
+
+
+/* Keep supplier summary metrics side-by-side at every viewport width */
+.metric-grid.suppliers-metrics{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  grid-auto-flow:column!important;
+  grid-auto-columns:minmax(0,1fr)!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  gap:10px!important;
+  width:100%!important;
+}
+.metric-grid.suppliers-metrics>.metric{
+  display:flex;
+  flex:1 1 0!important;
+  min-width:0!important;
+  width:100%!important;
+  max-width:none!important;
+  box-sizing:border-box;
+}
+.metric-grid.suppliers-metrics>.metric span{white-space:normal;line-height:1.25}
+.metric-grid.suppliers-metrics>.metric b{white-space:nowrap;font-size:clamp(16px,4.7vw,25px)}
+.restock-no-date{position:relative;z-index:2;text-align:center;margin:0 0 8px;font-size:10px}
