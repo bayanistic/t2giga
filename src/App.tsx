@@ -266,8 +266,8 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
  return <>
   <section className="home-brand-hero"><h1>T2 Giga</h1><p>Интернет, который объединяет.</p></section>
   <section className="home-section"><div className="home-section-heading"><span className="eyebrow">ПОЧЕМУ T2 GIGA</span><h2>Наши преимущества</h2></div>
-   <div className="home-feature-carousel">{features.map((f,i)=><article className={`home-feature-tile ${featureIndex===i?"active":""}`} key={f.title} onClick={()=>setFeatureIndex(i)}><div className="home-feature-icon">{f.icon}</div><b>{f.title}</b><span>{f.text}</span></article>)}</div>
-   <div className="home-dots">{features.map((f,i)=><button key={f.title} aria-label={`Преимущество ${i+1}`} className={featureIndex===i?"active":""} onClick={()=>setFeatureIndex(i)}/>)}</div>
+   <div className="home-feature-carousel"><article className="home-feature-tile active"><div className="home-feature-icon">{features[featureIndex].icon}</div><b>{features[featureIndex].title}</b><span>{features[featureIndex].text}</span></article></div>
+   <div className="home-carousel-controls"><button onClick={()=>setFeatureIndex(i=>(i-1+features.length)%features.length)} aria-label="Предыдущее преимущество">‹</button><div className="home-dots">{features.map((f,i)=><button key={f.title} aria-label={`Преимущество ${i+1}`} className={featureIndex===i?"active":""} onClick={()=>setFeatureIndex(i)}/>)}</div><button onClick={()=>setFeatureIndex(i=>(i+1)%features.length)} aria-label="Следующее преимущество">›</button></div>
   </section>
   <section className="home-section"><div className="home-section-heading"><span className="eyebrow">ОТЗЫВЫ</span><h2>Что говорят наши покупатели</h2></div>
    {visibleReviews.length?<><div className="home-review-carousel"><article className="home-review-card"><div className="home-review-stars">★★★★★</div><b>{visibleReviews[reviewIndex]?.author}</b><span>{visibleReviews[reviewIndex]?.package_label}</span><p>{visibleReviews[reviewIndex]?.body}</p><small>{visibleReviews[reviewIndex]?.review_date}</small></article></div>
