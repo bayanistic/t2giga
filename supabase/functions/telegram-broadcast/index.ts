@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
       const { error: failError } = await admin.from("telegram_broadcasts").update({
         status: "failed", completed_at: new Date().toISOString(),
       }).eq("id", campaignId).eq("status", "sending");
-      if (failError) console.error("telegram-broadcast campaign failure update:", failError);
+      if (failError) console.error("Internal diagnostic update failed.");
     }
     return json({ error: "Не удалось выполнить рассылку. Проверьте её статус и попробуйте позже." }, 500);
   }
