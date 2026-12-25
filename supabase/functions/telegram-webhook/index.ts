@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
         .delete().eq("update_id", updateId);
       if (releaseError) console.error("telegram webhook dedupe release:", releaseError);
     }
-    console.error("telegram-webhook:", error);
+    console.error("telegram-webhook: internal error");
     return json({ error: "Webhook processing failed" }, 500);
   }
 });
