@@ -161,13 +161,13 @@ Deno.serve(async (req) => {
       retryAfterSeconds: (sending ?? 0) > 0 && (pending ?? 0) === 0 ? 300 : 0,
     });
   } catch (error) {
-    console.error("telegram-broadcast:", error);
+    console.error("telegram-broadcast: internal error");
     if (admin && campaignId) {
       const { error: failError } = await admin.from("telegram_broadcasts").update({
         status: "failed", completed_at: new Date().toISOString(),
       }).eq("id", campaignId).eq("status", "sending");
       if (failError) console.error("telegram-broadcast campaign failure update:", failError);
     }
-    return json({ error: error instanceof Error ? error.message : "Ошибка рассылки." }, 500);
+    return json({ error: "Не удалось выполнить рассылку. Проверьте её статус и попробуйте позже." }, 500);
   }
 });
