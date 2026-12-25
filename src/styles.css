@@ -380,11 +380,23 @@
 }
 
 
-/* Single anonymous countdown to the next scheduled restock */
+/* T2 Giga countdown machine */
 .restock-section{margin-top:30px}
-.restock-section .section-heading{margin-bottom:14px}
-.restock-countdown{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,28px);padding:24px 16px;border:1px solid rgba(167,252,0,.24);border-radius:16px;background:linear-gradient(145deg,rgba(167,252,0,.08),#10120d 72%)}
-.restock-time-unit{display:grid;justify-items:center;gap:7px;min-width:54px}
-.restock-time-unit strong{font-size:clamp(30px,8vw,48px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.05em;color:var(--green)}
-.restock-time-unit span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.restock-time-separator{font-size:clamp(24px,6vw,36px);font-weight:500;color:#68705a;margin-top:-12px}
+.restock-machine{position:relative;overflow:hidden;padding:15px 16px 12px;border:1px solid rgba(167,252,0,.32);border-radius:20px;background:radial-gradient(ellipse at 50% -35%,rgba(167,252,0,.18),transparent 65%),linear-gradient(145deg,#171d12,#090b08 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 32px rgba(0,0,0,.24)}
+.restock-machine:before,.restock-machine:after{content:"";position:absolute;pointer-events:none;border:1px solid rgba(167,252,0,.08);border-radius:50%;width:210px;height:210px;top:-150px}
+.restock-machine:before{left:-105px}
+.restock-machine:after{right:-105px}
+.restock-machine-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:9px;color:#aab39c;font-size:9px;font-weight:800;letter-spacing:.2em}
+.restock-machine-top svg{color:var(--green);opacity:.9}
+.restock-machine-light{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:restock-pulse 2s ease-in-out infinite}
+.restock-countdown{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:clamp(10px,4vw,25px);padding:22px 4px 19px}
+.restock-time-unit{display:grid;justify-items:center;gap:8px;min-width:55px}
+.restock-time-unit strong{display:block;min-width:1.55em;padding:9px 5px 8px;border:1px solid rgba(167,252,0,.2);border-radius:10px;background:linear-gradient(180deg,#20291a,#0b1009);box-shadow:inset 0 0 18px rgba(167,252,0,.06),0 4px 0 #050704;color:var(--green);font-size:clamp(32px,8vw,48px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.06em;text-align:center;text-shadow:0 0 16px rgba(167,252,0,.22)}
+.restock-time-unit span{font-size:9px;color:#a0a895;text-transform:uppercase;letter-spacing:.13em}
+.restock-time-separator{margin-top:-17px;color:var(--green);font-size:clamp(24px,6vw,35px);opacity:.7;animation:restock-blink 1.2s steps(2,end) infinite}
+.restock-machine-base{display:flex;justify-content:center;gap:6px;padding-top:10px;border-top:1px solid rgba(167,252,0,.12)}
+.restock-machine-base span{width:4px;height:4px;border-radius:50%;background:#4b5c38}
+.restock-machine-base span:first-child{background:var(--green);box-shadow:0 0 7px var(--green)}
+@keyframes restock-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes restock-blink{0%,45%{opacity:.9}46%,100%{opacity:.3}}
+@media(max-width:420px){.restock-machine{padding:14px 10px 11px}.restock-countdown{gap:9px;padding:20px 0 17px}.restock-time-unit{min-width:48px}.restock-time-unit strong{font-size:clamp(29px,8vw,38px)}.restock-time-unit span{font-size:8px}}
