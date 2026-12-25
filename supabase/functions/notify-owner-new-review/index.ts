@@ -88,11 +88,11 @@ Deno.serve(async (req) => {
     if (alertClaimed && alertReviewId && admin) {
       const { error: failedUpdateError } = await admin.from("owner_review_alerts").update({
         telegram_delivery_status: "failed",
-        telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
+        telegram_error: "Не удалось отправить уведомление.",
       }).eq("review_id", alertReviewId);
       if (failedUpdateError) console.error("owner review alert failure update:", failedUpdateError);
     }
-    console.error("notify-owner-new-review:", error);
-    return json({ error: error instanceof Error ? error.message : "Notification error" }, 500);
+    console.error("notify-owner-new-review: internal error");
+    return json({ error: "Не удалось выполнить операцию. Попробуйте позже." }, 500);
   }
 });
