@@ -46,6 +46,7 @@ export default function App() {
   const [orderBusy, setOrderBusy] = useState(false);
   const [orderNotice, setOrderNotice] = useState("");
   const orderKeyRef = useRef<{ signature: string; key: string } | null>(null);
+  const pendingOrderKeysStorage = "t2giga_pending_order_keys_v1";
 
   useEffect(() => {
     let active = true;
@@ -178,11 +179,20 @@ export default function App() {
     const selected = packages.find((item) => item.gb === selectedPackage);
     if (!selected) { notify("Выбранный пакет не найден. Обновите каталог."); return; }
     setOrderBusy(true); setOrderNotice("");
-    const signature = `${chosen.id}:${selected.id}:${promoCode.trim().toUpperCase()}:${expectedAmountKopecks}`;
-    if (!orderKeyRef.current || orderKeyRef.current.signature !== signature) {
-      orderKeyRef.current = { signature, key: crypto.randomUUID() };
-    }
     try {
+      const { data: userResult, error: userError } = await supabase.auth.getUser();
+      if (userError || !userResult.user) throw new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
+      const signature = `${userResult.user.id}:${chosen.id}:${selected.id}:${promoCode.trim().toUpperCase()}:${expectedAmountKopecks}`;
+      let savedKeys: Record<string, string> = {};
+      try {
+        const raw = window.localStorage.getItem(pendingOrderKeysStorage);
+        if (raw) savedKeys = JSON.parse(raw) as Record<string, string>;
+      } catch { savedKeys = {}; }
+      if (!orderKeyRef.current || orderKeyRef.current.signature !== signature) {
+        orderKeyRef.current = { signature, key: savedKeys[signature] || crypto.randomUUID() };
+      }
+      savedKeys[signature] = orderKeyRef.current.key;
+      try { window.localStorage.setItem(pendingOrderKeysStorage, JSON.stringify(savedKeys)); } catch { /* Continue with the in-memory key if storage is unavailable. */ }
       const { data, error } = await supabase.rpc("create_order_with_promo", {
         p_supplier_id: chosen.id,
         p_package_id: selected.id,
@@ -198,6 +208,14 @@ export default function App() {
       });
       if (ownerAlertError) console.error("Owner new-order Telegram alert failed:", ownerAlertError);
       const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number,amount_kopecks,discount_kopecks").eq("id", orderId).single();
+      try {
+        const raw = window.localStorage.getItem(pendingOrderKeysStorage);
+        const savedKeys = raw ? JSON.parse(raw) as Record<string, string> : {};
+        if (savedKeys[signature] === orderKeyRef.current?.key) {
+          delete savedKeys[signature];
+          window.localStorage.setItem(pendingOrderKeysStorage, JSON.stringify(savedKeys));
+        }
+      } catch { /* A stale key is harmless: the RPC will return the same order on retry. */ }
       orderKeyRef.current = null;
       if (numberError || !createdOrder) {
         setOrderNotice("Заказ создан и зарезервирован на 30 минут. Короткий номер пока не загрузился — откройте «Мои заказы» чуть позже.");
@@ -207,7 +225,10 @@ export default function App() {
       notify("Заказ успешно создан");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Не удалось создать заказ.";
-      setOrderNotice(`Заказ не создан: ${message}`);
+      const uncertain = error instanceof TypeError || /failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
+      setOrderNotice(uncertain
+        ? `Не удалось проверить результат оформления: ${message} Проверьте раздел «Мои заказы» перед повторной попыткой. Ключ запроса сохранён для безопасного повтора.`
+        : `Заказ не создан: ${message}`);
     } finally { setOrderBusy(false); }
   };
   const content = useMemo(() => {
