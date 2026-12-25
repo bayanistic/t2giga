@@ -91,3 +91,84 @@
 .home-feature-icon svg{width:30px;height:30px}
 .home-carousel-controls{margin-top:12px}
 @media(min-width:620px){.home-feature-carousel{grid-template-columns:1fr}}
+
+
+/* Modern editorial homepage refresh */
+.home-modern{--acid:#b6ff35;max-width:100%;overflow:hidden}
+.home-brand-hero{position:relative;isolation:isolate;min-height:440px;padding:62px 5.5% 22px;margin:0 -1px 10px;overflow:hidden;border:1px solid rgba(182,255,53,.13);border-radius:0 0 34px 34px;background:radial-gradient(ellipse at 78% 48%,rgba(145,210,28,.16),transparent 37%),linear-gradient(135deg,#11150d 0%,#080a07 55%,#11160a 100%)}
+.home-brand-hero:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.16;background-image:linear-gradient(rgba(182,255,53,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(182,255,53,.13) 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(90deg,transparent,#000)}
+.home-hero-kicker{display:flex;align-items:center;gap:9px;color:#b5bea8;font-size:9px;font-weight:800;letter-spacing:.2em}
+.home-live-dot{width:7px;height:7px;border-radius:50%;background:var(--acid);box-shadow:0 0 14px var(--acid)}
+.home-brand-hero h1{position:relative;z-index:2;margin:44px 0 0;font-size:clamp(72px,15vw,150px);font-weight:800;line-height:.82;letter-spacing:-.095em;color:#f7f8f3}
+.home-brand-hero h1 span{color:var(--acid)}
+.home-brand-hero h1 i{color:#fff;font-style:normal}
+.home-brand-hero>p{position:relative;z-index:2;margin:22px 0 0;color:var(--acid);font-size:clamp(17px,3vw,26px);font-weight:600;letter-spacing:-.04em}
+.home-hero-art{position:absolute;right:4%;top:50px;width:min(42%,390px);aspect-ratio:1;display:grid;place-items:center;pointer-events:none}
+.home-orbit{position:absolute;border:1px solid rgba(182,255,53,.23);border-radius:50%;transform:rotate(-25deg)}
+.home-orbit-one{inset:9%;border-style:dashed;animation:home-spin 32s linear infinite}
+.home-orbit-two{inset:22%;border-color:rgba(182,255,53,.38);box-shadow:0 0 55px rgba(182,255,53,.08),inset 0 0 55px rgba(182,255,53,.06)}
+.home-orbit-core{width:42%;aspect-ratio:1;display:grid;place-items:center;border-radius:30%;transform:rotate(-12deg);background:linear-gradient(145deg,#d4ff83,#72b600 72%,#355b00);color:#101607;font-size:clamp(55px,10vw,110px);font-weight:800;letter-spacing:-.1em;box-shadow:0 20px 70px rgba(147,220,35,.23)}
+.home-art-caption{position:absolute;right:0;bottom:12%;color:rgba(218,255,160,.55);font-size:8px;font-weight:800;letter-spacing:.3em;line-height:1.6}
+.home-hero-bottom{display:flex;justify-content:space-between;margin-top:72px;padding-top:15px;border-top:1px solid rgba(182,255,53,.18);color:#77806c;font-size:8px;font-weight:800;letter-spacing:.2em}
+.home-section{padding:60px 0 8px}
+.home-section-heading{margin-bottom:24px}
+.home-section-heading h2{margin:10px 0 0;font-size:clamp(30px,5vw,48px);line-height:1.02;letter-spacing:-.065em;font-weight:800}
+.home-section-heading h2 em{font-style:normal;color:var(--acid)}
+.home-feature-carousel{max-width:none;margin:0}
+.home-feature-tile{position:relative;aspect-ratio:1.75/1;min-height:210px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:left;padding:clamp(22px,5vw,42px);overflow:hidden;border:1px solid rgba(182,255,53,.25);border-radius:24px;background:radial-gradient(ellipse at 90% 5%,rgba(182,255,53,.15),transparent 40%),linear-gradient(135deg,#151b0e,#0b0e08 72%);box-shadow:0 22px 55px rgba(0,0,0,.24)}
+.home-feature-tile:after{content:"T2";position:absolute;right:4%;bottom:-27%;font-size:clamp(130px,24vw,260px);font-weight:800;letter-spacing:-.12em;color:rgba(182,255,53,.045);pointer-events:none}
+.home-feature-top{display:flex;align-items:center;justify-content:space-between;color:#8e9a7c;font-size:10px;font-weight:800;letter-spacing:.16em}
+.home-feature-icon{width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(182,255,53,.3);border-radius:17px;color:var(--acid);background:rgba(182,255,53,.07)}
+.home-feature-icon svg{width:25px;height:25px}
+.home-feature-copy{position:relative;z-index:1;display:grid;gap:8px;max-width:440px}
+.home-feature-copy b{font-size:clamp(22px,4vw,34px);letter-spacing:-.055em}
+.home-feature-copy>span{max-width:400px;color:#aab39e;font-size:13px;line-height:1.65}
+.home-feature-progress{height:2px;background:#303a24;margin-top:16px}
+.home-feature-progress i{display:block;height:100%;background:var(--acid);transition:width .25s ease}
+.home-carousel-controls{display:flex;align-items:center;justify-content:space-between;max-width:220px;margin:16px 0 0}
+.home-carousel-controls>button{width:38px;height:38px;border:1px solid #39432b;border-radius:50%;background:#0d1109;color:#eff6e4;font-size:16px;transition:.2s}
+.home-carousel-controls>button:hover{background:var(--acid);border-color:var(--acid);color:#101607}
+.home-dots{display:flex;align-items:center;gap:8px}
+.home-dots button{width:6px;height:6px;padding:0;border:0;border-radius:8px;background:#48513b;transition:.2s}
+.home-dots button.active{width:22px;background:var(--acid)}
+.home-review-card{position:relative;min-height:270px;padding:clamp(22px,5vw,38px);overflow:hidden;border:1px solid #293221;border-radius:24px;background:linear-gradient(145deg,#141910,#0b0e09)}
+.home-review-card-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.home-review-stars{color:var(--acid);letter-spacing:.18em;font-size:13px}
+.home-review-card-top>span{color:#7d8970;font-size:8px;font-weight:800;letter-spacing:.16em}
+.home-review-quote{position:absolute;right:26px;top:24px;color:rgba(182,255,53,.12);font-family:Georgia,serif;font-size:120px;line-height:1}
+.home-review-card>p{position:relative;z-index:1;max-width:680px;margin:32px 0;color:#f1f3eb;font-size:clamp(17px,3vw,24px);font-weight:500;line-height:1.5;letter-spacing:-.025em}
+.home-review-author{display:flex;align-items:center;gap:12px;padding-top:18px;border-top:1px solid #2a3322}
+.home-review-avatar{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--acid);color:#11170a;font-size:15px;font-weight:800}
+.home-review-author>div:nth-child(2){display:grid;gap:4px}
+.home-review-author b{font-size:12px}
+.home-review-author span,.home-review-author small{color:#89947d;font-size:10px}
+.home-review-author small{margin-left:auto}
+.home-supplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-supplier-card{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid #252e1e;border-radius:18px;background:linear-gradient(145deg,#141910,#0b0e09)}
+.home-supplier-avatar{width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#d7ff94,#80b923);color:#11170a;font-size:22px;font-weight:800}
+.home-supplier-avatar-1{background:linear-gradient(145deg,#d8e8ff,#7898c9)}
+.home-supplier-avatar-2{background:linear-gradient(145deg,#ffe6bc,#c98d4a)}
+.home-supplier-avatar-3{background:linear-gradient(145deg,#f5d9ff,#ad82c8)}
+.home-supplier-card>div:nth-child(2){display:grid;gap:5px;min-width:0}
+.home-supplier-card b{font-size:13px}
+.home-supplier-card span{color:#929d85;font-size:10px;line-height:1.4}
+.home-supplier-card>i{margin-left:auto;color:#5f6b50;font-size:9px;font-style:normal;font-weight:800}
+@keyframes home-spin{to{transform:rotate(335deg)}}
+@media(max-width:620px){
+ .home-brand-hero{min-height:350px;padding:40px 20px 18px;border-radius:0 0 25px 25px}
+ .home-brand-hero h1{margin-top:42px;font-size:clamp(66px,18vw,104px)}
+ .home-brand-hero>p{max-width:230px;font-size:18px;line-height:1.3}
+ .home-hero-art{width:58%;right:-12%;top:95px;opacity:.68}
+ .home-art-caption{right:22%}
+ .home-hero-bottom{margin-top:65px}
+ .home-section{padding-top:48px}
+ .home-feature-tile{aspect-ratio:1/1;min-height:0;padding:23px;border-radius:21px}
+ .home-feature-icon{width:46px;height:46px}
+ .home-feature-copy b{font-size:25px}
+ .home-feature-copy>span{font-size:12px}
+ .home-review-card{min-height:300px;border-radius:21px}
+ .home-review-card>p{margin:38px 0;font-size:19px}
+ .home-review-author small{font-size:9px}
+ .home-supplier-grid{grid-template-columns:1fr}
+ .home-supplier-card{padding:12px 14px}
+}
