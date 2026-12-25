@@ -172,7 +172,7 @@ export default function App() {
   const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); };
   const buySupplier = (supplier: Supplier, gb?: number) => { setChosen(supplier); setSelectedPackage(gb ?? null); setOrderNotice(""); orderKeyRef.current = null; setPage("buy"); setTab("shop"); };
   const selectPackage = (gb: number) => { setSelectedPackage(gb); setOrderNotice(""); };
-  const createOrder = async (promoCode: string) => {
+  const createOrder = async (promoCode: string, expectedAmountKopecks: number) => {
     if (!supabase || !chosen || selectedPackage === null || orderBusy) return;
     if (authStatus !== "authenticated") { notify("Откройте мини-приложение через Telegram и дождитесь входа."); return; }
     const selected = packages.find((item) => item.gb === selectedPackage);
@@ -188,6 +188,7 @@ export default function App() {
         p_package_id: selected.id,
         p_idempotency_key: orderKeyRef.current.key,
         p_promo_code: promoCode.trim() || null,
+        p_expected_amount_kopecks: expectedAmountKopecks,
       });
       if (error) throw error;
       const orderId = String(data);
@@ -460,11 +461,12 @@ function Metric({label,value}:{label:string;value:string}) {return <div classNam
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
   return <div className="package-list">{packages.map(p=><div className="package-row" key={p.id}><div><b>{p.gb} ГБ</b></div><strong>{s.prices[p.gb] === undefined ? "Нет цены" : money(s.prices[p.gb])}</strong></div>)}</div>;
 }
-function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string)=>void;busy:boolean;notice:string}) {
+function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Supplier;packages:PackageItem[];selected:number|null;setSelected:(v:number)=>void;onOrder:(code:string,expectedAmountKopecks:number)=>void;busy:boolean;notice:string}) {
  const [promoCode,setPromoCode]=useState("");
  const [promoState,setPromoState]=useState<"idle"|"checking"|"valid"|"invalid">("idle");
  const [promoMessage,setPromoMessage]=useState("");
  const [discounted,setDiscounted]=useState<number|null>(null);
+ const [expectedAmountKopecks,setExpectedAmountKopecks]=useState<number|null>(null);
  const [checked,setChecked]=useState(false);
  const selectedItem=packages.find(p=>p.gb===selected);
  const price=selected!==null?s.prices[selected]:undefined;
@@ -473,20 +475,20 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   if(!promoCode.trim()||!selectedItem||price===undefined||!supabase)return;
   setPromoState("checking");setPromoMessage("Проверяем промокод…");
   const {data,error}=await supabase.rpc("preview_order_promo",{p_supplier_id:s.id,p_package_id:selectedItem.id,p_promo_code:promoCode.trim()});
-  if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setPromoMessage(data?.message||error?.message||"Промокод не подходит.");return;}
-  setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена.`);
+  if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage(data?.message||error?.message||"Промокод не подходит.");return;}
+  setExpectedAmountKopecks(Number(data.amount_kopecks));setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена.`);
  };
- const clearPromo=()=>{setPromoCode("");setPromoState("idle");setDiscounted(null);setPromoMessage("");};
+ const clearPromo=()=>{setPromoCode("");setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");};
  return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ"/>
   <div className="checkout-card">
    <div className="checkout-line"><span>Пакет</span><b>{selectedItem?selectedItem.gb+" ГБ":"—"}</b></div>
    <div className="checkout-line"><span>Продавец</span><b>{s.name}</b></div>
    <div className="checkout-line checkout-total"><span>Стоимость</span><div className="checkout-price">{discounted!==null&&<del>{money(price??0)}</del>}<strong>{money(discounted??price??0)}</strong></div></div>
   </div>
-  {!orderCreated&&<><label className="admin-field">Промокод<input className="admin-input" value={promoCode} onChange={e=>{setPromoCode(e.target.value.toUpperCase());setPromoState("idle");setDiscounted(null);setPromoMessage("");}} maxLength={40} placeholder="Введите промокод"/></label>
+  {!orderCreated&&<><label className="admin-field">Промокод<input className="admin-input" value={promoCode} onChange={e=>{setPromoCode(e.target.value.toUpperCase());setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");}} maxLength={40} placeholder="Введите промокод"/></label>
    <div className="promo-apply-row"><button className="button button-outline" disabled={!promoCode.trim()||promoState==="checking"} onClick={()=>void applyPromo()}>{promoState==="checking"?"Проверяем…":"Применить промокод"}</button>{promoState!=="idle"&&<span className={promoState==="valid"?"promo-valid":"promo-invalid"}>{promoMessage}</span>}</div>
    <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю выбранный пакет, продавца и итоговую стоимость.</span></label>
-   <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy||(promoCode.trim().length>0&&promoState!=="valid")} onClick={()=>onOrder(promoCode)}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button>
+   <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy||(promoCode.trim().length>0&&promoState!=="valid")} onClick={()=>onOrder(promoCode, promoCode.trim() ? (expectedAmountKopecks ?? 0) : Math.round((price ?? 0)*100))}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button>
   </>}
   {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
  </>;
