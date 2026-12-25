@@ -690,6 +690,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promos,setPromos] = useState<any[]>([]);
   const [promoLoading,setPromoLoading] = useState(false);
   const [promoSaving,setPromoSaving] = useState(false);
+  const [promoTogglingId,setPromoTogglingId] = useState("");
+  const [reviewActionId,setReviewActionId] = useState("");
+  const [historicalReviewsLoading,setHistoricalReviewsLoading] = useState(false);
+  const [historicalReviewsError,setHistoricalReviewsError] = useState("");
   const [promoError,setPromoError] = useState("");
   const [promoCodeInput,setPromoCodeInput] = useState("");
   const [promoDiscount,setPromoDiscount] = useState("5");
@@ -743,10 +747,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadPromos = async()=>{
     if(!supabase){setPromoError("Нет подключения к Supabase.");setPromoLoading(false);return;}
     setPromoLoading(true);setPromoError("");
-    const {data,error}=await supabase.from("promo_codes").select("id,code,discount_percent,max_uses,uses_count,starts_at,ends_at,is_active,created_at,promo_type,assigned_telegram_id").order("created_at",{ascending:false}).limit(100);
-    if(error){setPromoError("Не удалось загрузить промокоды: "+error.message);setPromos([]);}
-    else setPromos(data??[]);
-    setPromoLoading(false);
+    try {
+      const {data,error}=await supabase.from("promo_codes").select("id,code,discount_percent,max_uses,uses_count,starts_at,ends_at,is_active,created_at,promo_type,assigned_telegram_id").order("created_at",{ascending:false}).limit(100);
+      if(error)throw error;
+      setPromos(data??[]);
+    } catch(error) {
+      setPromoError("Не удалось загрузить промокоды: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setPromos([]);
+    } finally {setPromoLoading(false);}
   };
   const savePromo = async()=>{
     if(!supabase||promoSaving)return;
@@ -772,11 +780,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     } finally {setPromoSaving(false);}
   };
   const togglePromo = async(promo:any)=>{
-    if(!supabase)return;
-    setPromoError("");
-    const {error}=await supabase.from("promo_codes").update({is_active:!promo.is_active}).eq("id",promo.id);
-    if(error)setPromoError("Не удалось изменить промокод: "+error.message);
-    else setPromos(old=>old.map(item=>item.id===promo.id?{...item,is_active:!item.is_active}:item));
+    if(!supabase||promoTogglingId)return;
+    setPromoTogglingId(promo.id);setPromoError("");
+    try {
+      const {error}=await supabase.from("promo_codes").update({is_active:!promo.is_active}).eq("id",promo.id);
+      if(error)throw error;
+      setPromos(old=>old.map(item=>item.id===promo.id?{...item,is_active:!promo.is_active}:item));
+    } catch(error) {
+      setPromoError("Не удалось изменить промокод: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setPromoTogglingId("");}
   };
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
@@ -798,14 +810,18 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setReviewsLoading(false);
   };
   const setReviewPublished = async(reviewId:string,published:boolean)=>{
-    if(!supabase)return;
-    setReviewsError("");
-    const {error}=await supabase.from("reviews").update({is_published:published}).eq("id",reviewId);
-    if(error)setReviewsError("Не удалось изменить публикацию: "+error.message);
-    else setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
+    if(!supabase||reviewActionId)return;
+    setReviewActionId(reviewId);setReviewsError("");
+    try {
+      const {error}=await supabase.from("reviews").update({is_published:published}).eq("id",reviewId);
+      if(error)throw error;
+      setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
+    } catch(error) {
+      setReviewsError("Не удалось изменить публикацию: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setReviewActionId("");}
   };
   const rejectReview = async(reviewId:string)=>{
-    if(!supabase)return;
+    if(!supabase||reviewActionId)return;
     const review=adminReviews.find(item=>item.id===reviewId);
     if(!review)return;
     const entered=window.prompt("Укажите обязательную причину отклонения отзыва:");
@@ -813,22 +829,33 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const reason=entered.trim();
     if(!reason){setReviewsError("Для отклонения отзыва необходимо указать причину.");return;}
     if(reason.length>1000){setReviewsError("Причина не должна превышать 1000 символов.");return;}
-    setReviewsError("");
-    const {data:eventId,error}=await supabase.rpc("owner_reject_review_with_reason",{
-      p_review_id:reviewId,p_reason:reason
-    });
-    if(error){setReviewsError("Не удалось отклонить отзыв: "+error.message);return;}
-    setAdminReviews(old=>old.filter(item=>item.id!==reviewId));
-    const {data:delivery,error:deliveryError}=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
-    if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked"){
-      setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(deliveryError?.message||delivery?.message||delivery?.delivery));
-    }
+    setReviewActionId(reviewId);setReviewsError("");
+    try {
+      const {data:eventId,error}=await supabase.rpc("owner_reject_review_with_reason",{p_review_id:reviewId,p_reason:reason});
+      if(error)throw error;
+      setAdminReviews(old=>old.filter(item=>item.id!==reviewId));
+      try {
+        const {data:delivery,error:deliveryError}=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+        if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked")
+          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(deliveryError?.message||delivery?.message||delivery?.delivery));
+      } catch(error) {
+        setReviewsError("Отзыв отклонён, причина сохранена, но не удалось проверить отправку уведомления: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      }
+    } catch(error) {
+      setReviewsError("Не удалось отклонить отзыв: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setReviewActionId("");}
   };
   const loadHistoricalReviews = async()=>{
-    if(!supabase){setReviewsError("Нет подключения к Supabase.");return;}
-    const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published,supplier_id").order("source_order");
-    if(error)setReviewsError("Не удалось загрузить исторические отзывы: "+error.message);
-    else setHistoricalAdminReviews(data??[]);
+    if(!supabase){setHistoricalReviewsError("Нет подключения к Supabase.");setHistoricalReviewsLoading(false);return;}
+    setHistoricalReviewsLoading(true);setHistoricalReviewsError("");
+    try {
+      const {data,error}=await supabase.from("historical_reviews").select("id,author,review_date,package_label,body,source_order,is_published,supplier_id").order("source_order");
+      if(error)throw error;
+      setHistoricalAdminReviews(data??[]);
+    } catch(error) {
+      setHistoricalReviewsError("Не удалось загрузить исторические отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setHistoricalAdminReviews([]);
+    } finally {setHistoricalReviewsLoading(false);}
   };
   const setHistoricalReviewSupplier = async(reviewId:number,supplierId:string)=>{
     if(!supabase)return;
@@ -1204,7 +1231,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>{promo.is_active?"Активен":"Выключен"}</span></div>
         <p className="hint">{promo.promo_type==="public"?"Публичный":promo.promo_type==="personal"?"Персональный · Telegram ID "+promo.assigned_telegram_id:"Приватный общий"}</p>
         <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.starts_at?`с ${new Date(promo.starts_at).toLocaleString("ru-RU")}`:"без даты начала"} · {promo.ends_at?`до ${new Date(promo.ends_at).toLocaleString("ru-RU")}`:"без срока окончания"}</p>
-        <button className="button button-outline small" onClick={()=>void togglePromo(promo)}>{promo.is_active?"Отключить":"Включить"}</button>
+        <button className="button button-outline small" onClick={()=>void togglePromo(promo)} disabled={!!promoTogglingId}>{promoTogglingId===promo.id?"Сохраняем…":promo.is_active?"Отключить":"Включить"}</button>
       </article>)}</div>}
     </div>
      </details>
@@ -1262,12 +1289,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <div className="admin-order-top"><b>{review.is_anonymous?"Анонимный покупатель":review.author_name||"Без имени"} · {supplier?.name??"Поставщик"}</b><span>{review.is_published?"Опубликован":"На модерации"}</span></div>
           <p>{review.gigabytes?`${review.gigabytes} ГБ · `:""}{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</p><p>{review.body}</p>
           <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
-          <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published}>Одобрить и опубликовать</button>
-          {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)}>Отклонить и удалить</button>}
+          <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published||!!reviewActionId}>{reviewActionId===review.id?"Сохраняем…":"Одобрить и опубликовать"}</button>
+          {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)} disabled={!!reviewActionId}>{reviewActionId===review.id?"Отклоняем…":"Отклонить и удалить"}</button>
         </article>;
       })}</div>}
-      <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
-      {historicalAdminReviews.length===0?<p className="hint">Исторические отзывы не загружены.</p>:<div className="admin-order-list">{historicalAdminReviews.map(review=><article className="admin-order" key={review.id}>
+      <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()} disabled={historicalReviewsLoading}>Обновить</button></div>
+      {historicalReviewsError&&<div className="admin-message admin-error" role="alert">{historicalReviewsError}<button className="button button-outline small" onClick={()=>void loadHistoricalReviews()} disabled={historicalReviewsLoading}>Повторить загрузку</button></div>}
+      {historicalReviewsLoading?<p className="hint">Загружаем исторические отзывы…</p>:!historicalReviewsError&&historicalAdminReviews.length===0?<p className="hint">Исторические отзывы не загружены.</p>:!historicalReviewsError&&<div className="admin-order-list">{historicalAdminReviews.map(review=><article className="admin-order" key={review.id}>
         <div className="admin-order-top"><b>{review.author} · {review.package_label}</b><span>{review.supplier_id?suppliers.find(item=>item.id===review.supplier_id)?.name??"Продавец": "Общий отзыв"}</span></div>
         <p>{review.body}</p><p className="hint">{review.review_date}</p>
         <label className="admin-field">Продавец<select className="admin-input" value={review.supplier_id??""} onChange={e=>void setHistoricalReviewSupplier(review.id,e.target.value)}><option value="">Не указан — общий отзыв</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
