@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!botToken || !ownerTelegramId || !supabaseUrl || !serviceRoleKey) {
-      console.error("Missing required Edge Function secrets.");
+    console.error("telegram-auth: internal error");
       return json({ error: "Сервер авторизации ещё не настроен." }, 503);
     }
 
@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Ошибка авторизации.";
-    console.error("telegram-auth:", message);
+    console.error("telegram-auth: internal error");
     if (/Сессия Telegram устарела|Подпись Telegram не прошла проверку/i.test(message)) {
       return json({ error: message }, 401);
     }
