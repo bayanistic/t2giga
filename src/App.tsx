@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import * as XLSX from "xlsx";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle, Wifi,
@@ -1112,6 +1111,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase||ordersExportBusy||filteredOrders.length===0)return;
     setOrdersExportBusy(true);setOrdersExportMessage("");
     try{
+      const XLSX=await import("xlsx");
       const rows=[
         ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
         ...filteredOrders.map(order=>[
