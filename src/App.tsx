@@ -669,7 +669,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
         <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
         <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2_Giga?start=link" target="_blank" rel="noreferrer" className="telegram-link">@T2_Giga</a> и нажмите «Запустить» или отправьте /start.</div>
         {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
-        {loading?<p className="hint">Загружаем уведомления…</p>:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
+        {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
           <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
             <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
             <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":"ожидает отправки"}</p>
