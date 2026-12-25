@@ -884,7 +884,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     try {
       const {data,error}=await supabase.from("orders")
         .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
-        .order("created_at",{ascending:false}).range(0,99);
+        .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100);
       if(error)throw error;
       const rows=data??[];
       setOrders(rows);setOrdersHasMore(rows.length===100);setOrderTargets({});
@@ -901,25 +901,27 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     } finally {setOrdersLoading(false);}
   };
   const loadMoreOrders = async()=>{
-    if(!supabase||ordersLoadingMore||!ordersHasMore)return;
+    if(!supabase||ordersLoadingMore||!ordersHasMore||orders.length===0)return;
     setOrdersLoadingMore(true);setOrdersError("");
-    const from=orders.length;
-    const {data,error}=await supabase.from("orders")
-      .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
-      .order("created_at",{ascending:false}).range(from,from+99);
-    if(error)setOrdersError("Не удалось загрузить следующие заказы: "+error.message);
-    else {
+    try {
+      const cursor=orders[orders.length-1];
+      const {data,error}=await supabase.from("orders")
+        .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
+        .or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`)
+        .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100);
+      if(error)throw error;
       const rows=data??[];
       setOrders(old=>[...old,...rows]);
       setOrdersHasMore(rows.length===100);
       const customerIds=[...new Set(rows.map((order:any)=>order.customer_id).filter((id:string)=>customerNumbers[id]===undefined))];
       if(customerIds.length){
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
-        if(profilesError)setOrdersError("Заказы загружены, но не удалось получить номера клиентов: "+profilesError.message);
-        else setCustomerNumbers(old=>({...old,...Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number]))}));
+        if(profilesError)throw new Error("Заказы загружены, но не удалось получить номера клиентов: "+profilesError.message);
+        setCustomerNumbers(old=>({...old,...Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number]))}));
       }
-    }
-    setOrdersLoadingMore(false);
+    } catch(error) {
+      setOrdersError("Не удалось загрузить следующие заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    } finally {setOrdersLoadingMore(false);}
   };
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
