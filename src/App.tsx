@@ -276,14 +276,14 @@ export default function App() {
       {content}
       <footer className="footer"><a className="footer-telegram" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer" aria-label="Телеграм"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.8 4.2 18.5 20c-.25 1.12-.92 1.4-1.86.87l-5.15-3.8-2.49 2.4c-.28.28-.52.52-1.07.52l.37-5.24 9.53-8.61c.41-.37-.09-.57-.63-.2L5.42 13.4.35 11.81c-1.1-.34-1.12-1.1.23-1.62L20.4 2.6c.91-.34 1.7.22 1.4 1.6Z"/></svg><span>Телеграм</span></a><small className="footer-copyright">"T2 Giga" © 2025</small></footer>
     </main>
-    {page === "root" && <nav className="bottom-nav">
+    <nav className="bottom-nav">
       <NavItem active={tab==="home"} icon={<Home/>} label="Главная" onClick={() => goTab("home")}/>
       <NavItem active={tab==="shop"} icon={<ShoppingBag/>} label="Магазин" onClick={() => goTab("shop")}/>
       <NavItem active={tab==="suppliers"} icon={<Users/>} label="Поставщики" onClick={() => goTab("suppliers")}/>
       <NavItem active={tab==="actions"} icon={<Percent/>} label="Акции" onClick={() => goTab("actions")}/>
       <NavItem active={tab==="profile"} icon={<UserRound/>} label="Профиль" onClick={() => goTab("profile")}/>
       <NavItem active={tab==="more"} icon={<Menu/>} label="Ещё" onClick={() => goTab("more")}/>
-    </nav>}
+    </nav>
     {toast && <div className="toast">{toast}</div>}
   </div>;
 }
@@ -668,7 +668,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
       <div className="help-block">
         <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
         <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2_Giga?start=link" target="_blank" rel="noreferrer" className="telegram-link">@T2_Giga</a> и нажмите «Запустить» или отправьте /start.</div>
-        {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
+        {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
         {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
           <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
             <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
@@ -1391,6 +1391,15 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     try {
       const {data:userData,error:userError}=await supabase.auth.getUser();
       if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
+      // A previous attempt may have committed even if its network response was lost.
+      const {data:existingReview,error:existingReviewError}=await supabase.from("reviews")
+        .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
+      if(existingReviewError)throw existingReviewError;
+      if(existingReview?.id){
+        setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
+        setReviewMessage(old=>({...old,[order.id]:"Отзыв уже сохранён и ожидает модерации. Повторно отправлять его не нужно."}));
+        return;
+      }
       const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome,author_name:anonymous?null:authorName,is_anonymous:anonymous,is_published:false});
       if(error)throw error;
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
@@ -1414,7 +1423,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Мои заказы" description="История заказов, текущие статусы и информация о резерве."/>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>История покупок</h2><p className="hint">Здесь отображаются только заказы вашего Telegram-аккаунта.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
-      {error&&<p className="admin-message admin-error" role="alert">{error}</p>}
+      {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
       {loading?<p className="hint">Загружаем ваши заказы…</p>:error&&orders.length===0?null:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>После оформления заказа он появится в этом разделе.</span></div>:
         <div className="admin-order-list">{orders.map(order=>{
           const supplier=suppliers.find(s=>s.id===order.supplier_id);
