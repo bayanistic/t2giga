@@ -945,7 +945,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setBotSetupBusy(false);
   };
-  const exportOrdersCsv=()=>{
+  const ordersCsvHref=()=>{
     const escapeCsv=(value:unknown)=>{const text=String(value??"");return /[;"\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;};
     const rows=[
       ["Номер заказа","Дата создания","Клиент","Поставщик","Объём, ГБ","Сумма, ₽","Статус","ID заказа"],
@@ -960,15 +960,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         order.id
       ])
     ];
-    const csv="\uFEFF"+rows.map(row=>row.map(escapeCsv).join(";")).join("\r\n");
-    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    link.href=url;link.download="t2-giga-orders-"+new Date().toISOString().slice(0,10)+".csv";
-    link.style.display="none";
-    document.body.appendChild(link);
-    link.click();
-    window.setTimeout(()=>{link.remove();URL.revokeObjectURL(url);},1000);
+    return "data:text/csv;charset=utf-8,%EF%BB%BF"+encodeURIComponent(rows.map(row=>row.map(escapeCsv).join(";")).join("\r\n"));
   };
   const filteredCustomers=customers.filter(customer=>{
     const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
@@ -1087,7 +1079,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
      </details>
    <details className="admin-section"><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
     <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={exportOrdersCsv} disabled={ordersLoading||filteredOrders.length===0}>Скачать Excel (CSV)</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
+      <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><a className="button button-outline small" href={ordersCsvHref()} download={"t2-giga-orders-"+new Date().toISOString().slice(0,10)+".csv"} aria-disabled={ordersLoading||filteredOrders.length===0} style={{pointerEvents:ordersLoading||filteredOrders.length===0?"none":undefined,opacity:ordersLoading||filteredOrders.length===0?0.5:undefined}}>Скачать Excel (CSV)</a><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<p className="admin-message admin-error" role="alert">{ordersError}</p>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
