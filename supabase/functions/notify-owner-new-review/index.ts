@@ -28,6 +28,7 @@ Deno.serve(async (req) => {
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
   let alertClaimed = false;
   let alertReviewId: string | null = null;
+  let admin: ReturnType<typeof createClient> | null = null;
   try {
     const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
     const { data: userData, error: userError } = await userClient.auth.getUser();
@@ -36,7 +37,7 @@ Deno.serve(async (req) => {
     const reviewId = body?.reviewId;
     alertReviewId = typeof reviewId === "string" ? reviewId : null;
     if (typeof reviewId !== "string" || !/^[0-9a-f-]{36}$/i.test(reviewId)) return json({ error: "Некорректный отзыв." }, 400);
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,order_id,rating,body,author_name,is_anonymous,supplier_id").eq("id", reviewId).maybeSingle();
     if (reviewError) throw reviewError;
     if (!review || review.customer_id !== userData.user.id) return json({ error: "Отзыв не найден или не принадлежит пользователю." }, 404);
@@ -84,7 +85,7 @@ Deno.serve(async (req) => {
     alertClaimed = false;
     return json({ ok: true, delivery: "sent" });
   } catch (error) {
-    if (alertClaimed && alertReviewId) {
+    if (alertClaimed && alertReviewId && admin) {
       const { error: failedUpdateError } = await admin.from("owner_review_alerts").update({
         telegram_delivery_status: "failed",
         telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
