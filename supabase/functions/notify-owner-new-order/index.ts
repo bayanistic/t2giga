@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
         buyerDelivery = "sent";
       } catch (buyerError) {
         buyerDelivery = "failed";
-        console.error("Buyer new-order Telegram notification failed:", buyerError);
+    console.error("notify-owner-new-order: internal error");
       }
     }
     return json({ ok: true, owner_delivery: "sent", buyer_delivery: buyerDelivery });
@@ -166,19 +166,11 @@ Deno.serve(async (req) => {
     if (alertClaimed && admin) {
       const { error: failedUpdateError } = await admin.from("owner_order_alerts").update({
         telegram_delivery_status: "failed",
-        telegram_error: error instanceof Error ? error.message.slice(0, 500) : "Notification error",
+        telegram_error: "Не удалось отправить уведомление.",
       }).eq("order_id", alertOrderId ?? "");
       if (failedUpdateError) console.error("owner order alert failure update:", failedUpdateError);
     }
-    const details = error && typeof error === "object"
-      ? {
-          message: "message" in error ? String(error.message) : null,
-          code: "code" in error ? String(error.code) : null,
-          details: "details" in error ? String(error.details) : null,
-          hint: "hint" in error ? String(error.hint) : null,
-        }
-      : { message: String(error) };
-    console.error("notify-owner-new-order details:", JSON.stringify(details));
-    return json({ error: details.message ?? "Notification error", details }, 500);
+    console.error("notify-owner-new-order: internal error");
+    return json({ error: "Не удалось отправить уведомление. Попробуйте позже." }, 500);
   }
 });
