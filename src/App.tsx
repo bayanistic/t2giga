@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
-type Page = "root" | "supplier" | "buy" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
+type Page = "root" | "supplier" | "package" | "buy" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -197,7 +197,8 @@ export default function App() {
     } finally { setOrderBusy(false); }
   };
   const content = useMemo(() => {
-    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} onBuy={() => buySupplier(chosen)} />;
+    if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} />;
+    if (page === "package" && selectedPackage !== null) return <PackageSuppliersPage gb={selectedPackage} suppliers={suppliers} onBuy={(supplier) => buySupplier(supplier, selectedPackage)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
     if (page === "help") return <HelpPage />;
     if (page === "privacy") return <LegalPage kind="privacy" />;
@@ -213,7 +214,7 @@ export default function App() {
     if (tab === "profile") return <ProfilePage open={setPage} authenticated={authStatus === "authenticated"} authName={authName} />;
     if (tab === "home") return <HomePage suppliers={suppliers} loading={catalogLoading} onShop={() => goTab("shop")} onSupplier={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onBuy={buySupplier} />;
-    if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} onBuy={buySupplier} />;
+    if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "actions") return <ActionsPage />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
@@ -229,7 +230,7 @@ export default function App() {
     <main className="main-content">
       {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
-      <footer className="footer"><strong>"T2 Giga" © 2025</strong><a href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={15}/> Telegram</a></footer>
+      <footer className="footer"><a className="footer-telegram" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer" aria-label="Телеграм"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.8 4.2 18.5 20c-.25 1.12-.92 1.4-1.86.87l-5.15-3.8-2.49 2.4c-.28.28-.52.52-1.07.52l.37-5.24 9.53-8.61c.41-.37-.09-.57-.63-.2L5.42 13.4.35 11.81c-1.1-.34-1.12-1.1.23-1.62L20.4 2.6c.91-.34 1.7.22 1.4 1.6Z"/></svg><span>Телеграм</span></a><small className="footer-copyright">"T2 Giga" © 2025</small></footer>
     </main>
     {page === "root" && <nav className="bottom-nav">
       <NavItem active={tab==="home"} icon={<Home/>} label="Главная" onClick={() => goTab("home")}/>
@@ -289,16 +290,31 @@ function Feature({icon,title,text}:{icon:React.ReactNode;title:string;text:strin
 function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void}) {
   return <button className="supplier-card" onClick={onClick}><div className="avatar">{s.avatar}</div><div className="supplier-info"><b>{s.name}</b><span>{s.role}</span></div><div className="stock"><b>{s.stock} ГБ</b><span>доступно</span></div><ChevronRight className="card-arrow"/></button>;
 }
-function SuppliersPage({suppliers,loading,onOpen,onBuy}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void;onBuy:(s:Supplier)=>void}) {
-  return <><SectionTitle eyebrow="КАТАЛОГ" title="Поставщики" description="Выберите продавца, сравните доступный объём и перейдите к предложениям."/>{suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><button className="button button-primary small" onClick={()=>onBuy(s)}>Купить</button></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
+function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void}) {
+  const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
+  return <><SectionTitle eyebrow="ИНФОРМАЦИЯ" title="Поставщики" description="Информация о продавцах, доступных объёмах и статистике."/>
+  <div className="metric-grid"><Metric label="Поставщиков" value={String(suppliers.length)}/><Metric label="Доступно всего" value={`${totalStock} ГБ`}/></div>
+  {suppliers.length ? <div className="supplier-list">{suppliers.map(s=><div className="supplier-row" key={s.id}><SupplierCard supplier={s} onClick={()=>onOpen(s)}/><span className="supplier-stock-stat">{s.stock} ГБ доступно</span></div>)}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
 function ShopPage({suppliers,packages,loading,onBuy}:{suppliers:Supplier[];packages:PackageItem[];loading:boolean;onBuy:(s:Supplier,gb?:number)=>void}) {
-  const offers=suppliers.flatMap(s=>packages.filter(p=>p.gb<=s.stock&&s.prices[p.gb]!==undefined).map(p=>({supplier:s,gb:p.gb,price:s.prices[p.gb]}))).sort((a,b)=>a.price-b.price);
-  return <><SectionTitle eyebrow="КАТАЛОГ ПРЕДЛОЖЕНИЙ" title="Магазин" description="Выберите объём гигабайтов. В карточке указаны реальная цена и поставщик."/>
-    {offers.length ? <div className="product-grid">{offers.map(o=><article className="product-card" key={o.supplier.id+"-"+o.gb}><div className="product-visual"><ShoppingBag size={30}/><span>{o.gb} ГБ</span></div><div className="product-details"><span className="eyebrow">ПАКЕТ ГИГАБАЙТОВ</span><h2>{o.gb} ГБ интернета</h2><p>Поставщик: <b>{o.supplier.name}</b></p><div className="product-price">{money(o.price)}</div><small>Доступно у поставщика: {o.supplier.stock} ГБ</small><button className="button button-primary full" onClick={()=>onBuy(o.supplier,o.gb)}>Выбрать пакет</button></div></article>)}</div> : <EmptyCatalog loading={loading}/>}</>;
+  return <><SectionTitle eyebrow="КАТАЛОГ ТОВАРОВ" title="Магазин" description="Выберите пакет гигабайтов. На следующем шаге сравните цены разных продавцов."/>
+    {packages.length ? <div className="product-grid">{packages.map(p=>{
+      const available=suppliers.filter(s=>p.gb<=s.stock&&s.prices[p.gb]!==undefined);
+      return <button type="button" className="product-card product-card-button" key={p.id} onClick={()=>onBuy(available[0] || suppliers[0],p.gb)} disabled={!available.length}>
+        <div className="product-visual"><ShoppingBag size={30}/><span>{p.gb} ГБ</span></div>
+        <div className="product-details"><span className="eyebrow">ПАКЕТ ИНТЕРНЕТА</span><h2>{p.gb} ГБ</h2><p>{available.length ? `Предложений продавцов: ${available.length}` : "Сейчас нет в наличии"}</p><small>{available.length ? "Нажмите, чтобы сравнить продавцов и цены" : "Пакет временно недоступен"}</small></div>
+      </button>;
+    })}</div> : <EmptyCatalog loading={loading}/>}</>;
 }
-function SupplierProfile({supplier:s,packages,onBuy}:{supplier:Supplier;packages:PackageItem[];onBuy:()=>void}) {
-  return <><SectionTitle eyebrow="ПРОФИЛЬ ПРОДАВЦА" title={s.name} description={s.role}/><div className="profile-hero"><div className="avatar big">{s.avatar}</div><div><h2>{s.name} · {s.role}</h2><p>Доступно для покупки: <b className="green">{s.stock} ГБ</b></p><span className="muted">Отзывы появятся после подтверждённых заказов.</span></div></div><div className="metric-grid"><Metric label="Доступно сейчас" value={`${s.stock} ГБ`}/></div><div className="section-heading"><h2>Пакеты и цены</h2></div><PackageList supplier={s} packages={packages}/><button className="button button-primary full" onClick={onBuy}>Выбрать пакет у {s.name}</button><div className="empty-panel"><Star/><b>Пока нет оценок</b><span>Новые отзывы будут привязаны к завершённым заказам.</span></div></>;
+function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier[];onBuy:(s:Supplier)=>void}) {
+ const offers=suppliers.filter(s=>gb<=s.stock&&s.prices[gb]!==undefined).sort((a,b)=>a.prices[gb]-b.prices[gb]);
+ return <><SectionTitle eyebrow="ВЫБОР ПРОДАВЦА" title={`${gb} ГБ интернета`} description="Сравните доступные предложения и выберите продавца."/>
+ {offers.length ? <div className="admin-order-list">{offers.map(s=><article className="admin-order" key={s.id}><div className="admin-order-top"><b>{s.name}</b><span>{s.stock} ГБ доступно</span></div><div className="admin-order-meta"><span>Стоимость пакета</span><strong className="green">{money(s.prices[gb])}</strong></div><button className="button button-primary full" onClick={()=>onBuy(s)}>Выбрать продавца</button></article>)}</div> : <EmptyCatalog loading={false}/>}
+ </>;
+}
+function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
+ const priced=packages.filter(p=>s.prices[p.gb]!==undefined&&p.gb<=s.stock).length;
+ return <><SectionTitle eyebrow="ИНФОРМАЦИЯ О ПОСТАВЩИКЕ" title={s.name} description={s.role}/><div className="profile-hero"><div className="avatar big">{s.avatar}</div><div><h2>{s.name}</h2><p>{s.role}</p><span className="muted">Информация и текущая статистика поставщика.</span></div></div><div className="metric-grid"><Metric label="Доступный остаток" value={`${s.stock} ГБ`}/><Metric label="Пакетов с ценой" value={String(priced)}/><Metric label="Цены за пакет" value={String(Object.keys(s.prices).length)}/></div><div className="section-heading"><h2>Доступность по пакетам</h2></div><PackageList supplier={s} packages={packages}/><div className="empty-panel"><Star/><b>Статистика отзывов</b><span>Отзывы появятся после подтверждённых заказов.</span></div></>;
 }
 function Metric({label,value}:{label:string;value:string}) {return <div className="metric"><span>{label}</span><b>{value}</b></div>}
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
