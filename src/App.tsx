@@ -840,21 +840,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadOrders = async()=>{
     if(!supabase){setOrdersError("Нет подключения к Supabase.");setOrdersLoading(false);return;}
     setOrdersLoading(true);setOrdersError("");
-    const {data,error}=await supabase.from("orders")
-      .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
-      .order("created_at",{ascending:false}).range(0,99);
-    if(error){setOrdersError("Не удалось загрузить заказы: "+error.message);setOrders([]);setOrdersHasMore(false);}
-    else {
+    try {
+      const {data,error}=await supabase.from("orders")
+        .select("id,public_number,customer_id,supplier_id,package_id,gigabytes,amount_kopecks,status,created_at")
+        .order("created_at",{ascending:false}).range(0,99);
+      if(error)throw error;
       const rows=data??[];
       setOrders(rows);setOrdersHasMore(rows.length===100);setOrderTargets({});
       const customerIds=[...new Set(rows.map((order:any)=>order.customer_id))];
       if(customerIds.length){
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
-        if(profilesError)setOrdersError("Не удалось загрузить короткие номера клиентов: "+profilesError.message);
-        else setCustomerNumbers(Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number])));
+        if(profilesError)throw new Error("Заказы загружены, но не удалось получить короткие номера клиентов: "+profilesError.message);
+        setCustomerNumbers(Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number])));
       } else setCustomerNumbers({});
-    }
-    setOrdersLoading(false);
+    } catch(error) {
+      setOrdersError("Не удалось загрузить заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setOrders([]);
+      setOrdersHasMore(false);
+    } finally {setOrdersLoading(false);}
   };
   const loadMoreOrders = async()=>{
     if(!supabase||ordersLoadingMore||!ordersHasMore)return;
@@ -880,10 +883,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
     setCustomersLoading(true);setCustomersError("");
-    const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,telegram_chat_id,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
-    if(error){setCustomersError("Не удалось загрузить покупателей: "+error.message);setCustomers([]);}
-    else setCustomers(data??[]);
-    setCustomersLoading(false);
+    try {
+      const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,telegram_chat_id,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
+      if(error)throw error;
+      setCustomers(data??[]);
+    } catch(error) {
+      setCustomersError("Не удалось загрузить покупателей: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setCustomers([]);
+    } finally {setCustomersLoading(false);}
   };
   const refreshBroadcastRecipients=async()=>{
     if(!supabase)return;
