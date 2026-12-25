@@ -367,12 +367,14 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
   return ()=>{active=false;};
  },[s.id]);
  const oldReviews=historicalReviews.filter(r=>r.supplier_id===s.id);
- const ratings=published.map(r=>Number(r.rating));
- const average=ratings.length?ratings.reduce((sum,n)=>sum+n,0)/ratings.length:0;
+ const ratings=[...published.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
+ const ratingCount=ratings.length;
+ const average=ratingCount?ratings.reduce((sum,n)=>sum+n,0)/ratingCount:0;
+ const ratingStars=Array.from({length:5},(_,i)=>{const fill=Math.max(0,Math.min(100,(average-i)*100));return <span className="rating-star" key={i} style={{background:`linear-gradient(90deg,var(--green) ${fill}%,#41483a ${fill}%)`}}>★</span>;});
  return <div className="supplier-profile-page">
   <img className="supplier-profile-cover" src={avatarUrl(supplierAvatarFile(s.name))} alt={`Аватар ${s.name}`}/>
   <div className="supplier-profile-heading"><h1>{s.name}</h1><p>{s.role}</p></div>
-  <section className="supplier-rating-panel"><div><span className="supplier-rating-label">РЕЙТИНГ ПРОДАВЦА</span><strong>{ratings.length?average.toFixed(1).replace(".",","):"—"}</strong><span className="supplier-rating-stars">{ratings.length?"★".repeat(Math.round(average)):"Нет оценок"}</span></div><small>{ratings.length?`${ratings.length} ${ratings.length===1?"отзыв":ratings.length<5?"отзыва":"отзывов"}`:"Пока нет отзывов"}</small></section>
+  <section className="supplier-rating-panel"><div className="supplier-rating-content"><span className="supplier-rating-label">Рейтинг</span><div className="supplier-rating-value"><strong>{ratingCount?average.toFixed(1).replace(".",","):"—"}</strong><div className="supplier-rating-stars">{ratingStars}</div></div><small>{ratingCount?`на основании ${ratingCount} оценок`:"Пока нет оценок"}</small></div></section>
   <div className="supplier-profile-stock"><span>Доступный остаток</span><b>{s.stock} ГБ</b></div>
   <div className="section-heading"><h2>Доступность по пакетам</h2></div>
   <div className="supplier-package-grid">{packages.map(p=>{const isAvailable=p.gb<=s.stock&&s.prices[p.gb]!==undefined;return <article className={`supplier-package-card ${isAvailable?"is-available":"is-unavailable"}`} key={p.id}><b>{p.gb} ГБ</b><span>{isAvailable?money(s.prices[p.gb]):"Недоступно"}</span></article>;})}</div>
