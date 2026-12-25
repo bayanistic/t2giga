@@ -677,7 +677,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
     setReviewsLoading(true);setReviewsError("");
-    const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,customer_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at").order("created_at",{ascending:false}).limit(100);
     if(error){setReviewsError("Не удалось загрузить отзывы: "+error.message);setAdminReviews([]);}
     else {
       const rows=data??[];
@@ -697,10 +697,23 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   };
   const rejectReview = async(reviewId:string)=>{
     if(!supabase)return;
+    const review=adminReviews.find(item=>item.id===reviewId);
+    if(!review)return;
+    const entered=window.prompt("Укажите обязательную причину отклонения отзыва:");
+    if(entered===null)return;
+    const reason=entered.trim();
+    if(!reason){setReviewsError("Для отклонения отзыва необходимо указать причину.");return;}
+    if(reason.length>1000){setReviewsError("Причина не должна превышать 1000 символов.");return;}
     setReviewsError("");
-    const {error}=await supabase.from("reviews").delete().eq("id",reviewId);
-    if(error)setReviewsError("Не удалось удалить отклонённый отзыв: "+error.message);
-    else setAdminReviews(old=>old.filter(review=>review.id!==reviewId));
+    const {data:eventId,error}=await supabase.rpc("owner_reject_review_with_reason",{
+      p_review_id:reviewId,p_reason:reason
+    });
+    if(error){setReviewsError("Не удалось отклонить отзыв: "+error.message);return;}
+    setAdminReviews(old=>old.filter(item=>item.id!==reviewId));
+    const {data:delivery,error:deliveryError}=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+    if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked"){
+      setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(deliveryError?.message||delivery?.message||delivery?.delivery));
+    }
   };
   const loadHistoricalReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");return;}
@@ -801,9 +814,17 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const updateOrder = async(orderId:string)=>{
     const target=orderTargets[orderId];
     if(!target||!supabase||updatingOrder)return;
+    let reason="";
+    if(target==="cancelled"){
+      const entered=window.prompt("Укажите обязательную причину отмены заказа:");
+      if(entered===null)return;
+      reason=entered.trim();
+      if(!reason){setOrdersError("Для отмены заказа необходимо указать причину.");return;}
+      if(reason.length>1000){setOrdersError("Причина не должна превышать 1000 символов.");return;}
+    }
     setUpdatingOrder(orderId);setOrdersError("");
     const {error}=await supabase.rpc("owner_update_order_status",{
-      p_order_id:orderId,p_new_status:target
+      p_order_id:orderId,p_new_status:target,p_reason:reason||null
     });
     if(error)setOrdersError("Статус заказа не изменён: "+error.message);
     else {
