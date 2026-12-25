@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
     }
 
     const message = typeof body?.message === "string" ? body.message.trim() : "";
+    let campaignMessage = message;
     if (action === "test") {
       if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
       if (!owner.telegram_chat_id) return json({ error: "Сначала подключите Telegram владельца командой /start." }, 400);
@@ -91,9 +92,10 @@ Deno.serve(async (req) => {
       if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Некорректный идентификатор рассылки." }, 400);
       campaignId = id;
       const { data: campaign, error } = await admin.from("telegram_broadcasts")
-        .select("id,owner_id,status").eq("id", campaignId).maybeSingle();
+        .select("id,owner_id,status,message").eq("id", campaignId).maybeSingle();
       if (error) throw error;
       if (!campaign || campaign.owner_id !== owner.id) return json({ error: "Рассылка не найдена." }, 404);
+      campaignMessage = campaign.message;
       if (["completed", "completed_with_errors"].includes(campaign.status)) {
         return json({ error: "Эта рассылка уже завершена.", completed: true }, 409);
       }
@@ -113,7 +115,7 @@ Deno.serve(async (req) => {
 
     for (const recipient of claimed ?? []) {
       try {
-        await sendTelegram(botToken, Number(recipient.recipient_chat_id), message || (await admin.from("telegram_broadcasts").select("message").eq("id", campaignId).single()).data?.message || "");
+        await sendTelegram(botToken, Number(recipient.recipient_chat_id), campaignMessage);
         const { error } = await admin.from("telegram_broadcast_deliveries").update({
           status: "sent", sent_at: new Date().toISOString(), error: null, claimed_at: null,
         }).eq("id", recipient.delivery_id).eq("status", "sending");
