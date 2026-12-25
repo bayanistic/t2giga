@@ -213,7 +213,7 @@ export default function App() {
       const { error: ownerAlertError } = await supabase.functions.invoke("notify-owner-new-order", {
         body: { orderId },
       });
-      if (ownerAlertError) console.error("Owner new-order Telegram alert failed:", ownerAlertError);
+      if (ownerAlertError) console.error("Owner new-order Telegram alert failed.");
       const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number,amount_kopecks,discount_kopecks").eq("id", orderId).single();
       try {
         const raw = window.localStorage.getItem(pendingOrderKeysStorage);
@@ -1475,7 +1475,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
           .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
         if(!reviewLookupError&&reviewRows?.id){
           const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
-          if(ownerAlertError)console.error("Owner new-review Telegram alert failed:",ownerAlertError);
+          if(ownerAlertError)console.error("Owner new-review Telegram alert failed.");
         }
       } catch(alertError) { console.error("Owner new-review alert could not be confirmed:",alertError); }
     } catch(error) {
