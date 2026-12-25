@@ -533,6 +533,7 @@ function ActionsPage() {
   const [revealed,setRevealed] = useState<Record<string,boolean>>({});
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
+    if(section!=="codes")return;
     let active=true;
     async function load(){
       setLoading(true);setError("");
@@ -545,7 +546,7 @@ function ActionsPage() {
       finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
-  },[refreshKey]);
+  },[refreshKey,section]);
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
