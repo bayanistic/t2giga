@@ -286,3 +286,42 @@
 .home-review-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%}
 .home-supplier-avatar{object-fit:cover}
 .supplier-list-avatar,.supplier-profile-avatar,.review-page-avatar{overflow:hidden}
+
+
+/* Supplier directory and full-width supplier profile refresh */
+.supplier-row{display:block}
+.supplier-row .supplier-card{width:100%}
+.supplier-profile-page{display:grid;gap:0}
+.supplier-profile-cover{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:22px;border:1px solid rgba(182,255,53,.22);background:#10160c}
+.supplier-profile-heading{padding:20px 2px 8px}
+.supplier-profile-heading h1{margin:0 0 7px;font-size:clamp(28px,5vw,42px);letter-spacing:-.05em}
+.supplier-profile-heading p{margin:0;color:var(--muted);font-size:14px}
+.supplier-rating-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 18px;padding:16px 18px;border:1px solid rgba(182,255,53,.2);border-radius:16px;background:linear-gradient(120deg,rgba(182,255,53,.09),#10120d 65%)}
+.supplier-rating-panel>div{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;row-gap:4px}
+.supplier-rating-label{grid-column:1/-1;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.16em}
+.supplier-rating-panel strong{font-size:30px;line-height:1;color:#fff}
+.supplier-rating-stars{color:var(--green);font-size:16px;letter-spacing:.08em}
+.supplier-rating-panel small{color:var(--muted);font-size:10px;text-align:right}
+.supplier-profile-stock{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;margin-bottom:24px;border:1px solid #25291f;border-radius:12px;background:var(--panel)}
+.supplier-profile-stock span{color:var(--muted);font-size:11px}
+.supplier-profile-stock b{color:var(--green);font-size:17px}
+.supplier-profile-page .section-heading{margin:0 0 13px}
+.supplier-package-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:28px}
+.supplier-package-card{min-width:0;min-height:64px;display:grid;align-content:center;justify-items:center;gap:5px;padding:7px 3px;border:1px solid #293020;border-radius:10px;background:var(--panel);text-align:center}
+.supplier-package-card b{font-size:12px;white-space:nowrap}
+.supplier-package-card span{font-size:9px;line-height:1.2;white-space:nowrap}
+.supplier-package-card.is-available{border-color:rgba(182,255,53,.24)}
+.supplier-package-card.is-available span{color:var(--green)}
+.supplier-package-card.is-unavailable{opacity:.42}
+.supplier-package-card.is-unavailable span{color:var(--muted)}
+.supplier-reviews-heading{margin-top:0!important}
+.supplier-review-stars{color:var(--green)!important;letter-spacing:.08em}
+.supplier-review-date{display:block;margin-top:9px;color:var(--muted);font-size:10px}
+@media(max-width:420px){
+ .supplier-profile-cover{border-radius:16px}
+ .supplier-package-grid{gap:5px}
+ .supplier-package-card{min-height:58px;padding:6px 1px}
+ .supplier-package-card b{font-size:11px}
+ .supplier-package-card span{font-size:8px;letter-spacing:-.02em}
+ .supplier-rating-panel{padding:13px}
+}
