@@ -185,7 +185,8 @@ export default function App() {
     setOrderBusy(true); setOrderNotice("");
     try {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
-      if (userError || !userResult.user) throw new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
+      if (userError) throw userError;
+      if (!userResult.user) throw new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
       const signature = `${userResult.user.id}:${chosen.id}:${selected.id}:${promoCode.trim().toUpperCase()}:${expectedAmountKopecks}`;
       let savedKeys: Record<string, string> = {};
       try {
