@@ -408,7 +408,7 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
   let active=true;
   async function load(){
    if(!supabase){setLoading(false);return;}
-   const {data,error}=await supabase.from("reviews").select("id,rating,body,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+   const {data,error}=await supabase.from("reviews").select("id,rating,body,author_name,is_anonymous,created_at,deal_outcome,order_id").eq("supplier_id",s.id).eq("is_published",true).order("created_at",{ascending:false}).limit(100);
    let enriched=data??[];
    if(!error&&enriched.length){
     const orderIds=[...new Set(enriched.map((r:any)=>r.order_id).filter(Boolean))];
@@ -441,7 +441,7 @@ function SupplierProfile({supplier:s,packages,historicalReviews}:{supplier:Suppl
   <div className="supplier-package-grid">{packages.map(p=>{const isAvailable=p.gb<=s.stock&&s.prices[p.gb]!==undefined;return <article className={`supplier-package-card ${isAvailable?"is-available":"is-unavailable"}`} key={p.id}><b>{p.gb} ГБ</b><span>{isAvailable?money(s.prices[p.gb]):"Недоступно"}</span></article>;})}</div>
   <div className="section-heading supplier-reviews-heading"><h2>Отзывы продавца</h2></div>
   <div className="review-list">
-   {ratedPublished.map(r=><ReviewCard key={r.id} r={r} author="Покупатель" avatar="anonymous_user" date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}
+   {ratedPublished.map(r=><ReviewCard key={r.id} r={r} author={r.is_anonymous?"Анонимный покупатель":r.author_name||"Покупатель"} avatar={r.is_anonymous?"anonymous_user":reviewAvatarFile(r.author_name||"Покупатель")} date={new Date(r.created_at).toLocaleDateString("ru-RU")} stars={<span className="review-stars">{"★".repeat(Number(r.rating))}{"☆".repeat(5-Number(r.rating))}</span>} packageLabel={r.gigabytes?`${r.gigabytes} ГБ`:"Объём не указан"} supplierLabel={s.name}/>)}
    {oldReviews.map((r,i)=><ReviewCard key={`old-${i}`} r={r} author={r.author} avatar={reviewAvatarFile(r.author)} date={r.review_date} stars={<span className="review-stars">★★★★★</span>} packageLabel={r.package_label} supplierLabel={s.name}/>)}
    {loading&&<p className="hint">Загружаем отзывы…</p>}
    {!loading&&!ratedPublished.length&&!oldReviews.length&&<div className="empty-panel"><Star/><b>Пока нет отзывов</b><span>Отзывы этого продавца появятся здесь после публикации.</span></div>}
@@ -677,9 +677,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
     setReviewsLoading(true);setReviewsError("");
-    const {data,error}=await supabase.from("reviews").select("id,supplier_id,rating,body,is_published,created_at").order("created_at",{ascending:false}).limit(100);
+    const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at").order("created_at",{ascending:false}).limit(100);
     if(error){setReviewsError("Не удалось загрузить отзывы: "+error.message);setAdminReviews([]);}
-    else setAdminReviews(data??[]);
+    else {
+      const rows=data??[];
+      const orderIds=[...new Set(rows.map((review:any)=>review.order_id).filter(Boolean))];
+      const {data:orderRows}=orderIds.length?await supabase.from("orders").select("id,gigabytes").in("id",orderIds):{data:[] as any[]};
+      const volumes=new Map((orderRows??[]).map((order:any)=>[order.id,order.gigabytes]));
+      setAdminReviews(rows.map((review:any)=>({...review,gigabytes:volumes.get(review.order_id)??null})));
+    }
     setReviewsLoading(false);
   };
   const setReviewPublished = async(reviewId:string,published:boolean)=>{
@@ -958,10 +964,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:<div className="admin-order-list">{adminReviews.map(review=>{
         const supplier=suppliers.find(item=>item.id===review.supplier_id);
         return <article className="admin-order" key={review.id}>
-          <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {"★".repeat(review.rating)}</b><span>{review.is_published?"Опубликован":"Скрыт"}</span></div>
-          <p>{review.body}</p>
+          <div className="admin-order-top"><b>{review.is_anonymous?"Анонимный покупатель":review.author_name||"Без имени"} · {supplier?.name??"Поставщик"}</b><span>{review.is_published?"Опубликован":"На модерации"}</span></div>
+          <p>{review.gigabytes?`${review.gigabytes} ГБ · `:""}{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</p><p>{review.body}</p>
           <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
-          <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,!review.is_published)}>{review.is_published?"Скрыть отзыв":"Опубликовать отзыв"}</button>
+          <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published}>Одобрить и опубликовать</button>
+          <button className="button button-outline small" onClick={()=>void setReviewPublished(review.id,false)} disabled={!review.is_published}>Отклонить / скрыть</button>
         </article>;
       })}</div>}
       <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()}>Обновить</button></div>
@@ -981,6 +988,8 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   const [refreshKey,setRefreshKey] = useState(0);
   const [reviewRatings,setReviewRatings] = useState<Record<string,number>>({});
   const [reviewBodies,setReviewBodies] = useState<Record<string,string>>({});
+  const [reviewAuthors,setReviewAuthors] = useState<Record<string,string>>({});
+  const [reviewAnonymous,setReviewAnonymous] = useState<Record<string,boolean>>({});
   const [reviewOutcomes,setReviewOutcomes] = useState<Record<string,string>>({});
   const [savingReview,setSavingReview] = useState("");
   const [reviewMessage,setReviewMessage] = useState<Record<string,string>>({});
@@ -1027,11 +1036,14 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
     const {data:userData,error:userError}=await supabase.auth.getUser();
     if(userError||!userData.user){setReviewMessage(old=>({...old,[order.id]:"Не удалось определить аккаунт. Повторите вход через Telegram."}));setSavingReview("");return;}
     const outcome=reviewOutcomes[order.id]??"completed";
-    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome});
+    const authorName=(reviewAuthors[order.id]??"").trim();
+    const anonymous=reviewAnonymous[order.id]??false;
+    if(!anonymous&&!authorName){setReviewMessage(old=>({...old,[order.id]:"Укажите имя или выберите анонимный отзыв."}));setSavingReview("");return;}
+    const {error}=await supabase.from("reviews").insert({order_id:order.id,customer_id:userData.user.id,supplier_id:order.supplier_id,rating,body,deal_outcome:outcome,author_name:anonymous?null:authorName,is_anonymous:anonymous,is_published:false});
     if(error)setReviewMessage(old=>({...old,[order.id]:"Не удалось отправить отзыв: "+error.message}));
     else {
       setOrders(old=>old.map(item=>item.id===order.id?{...item,reviewed:true}:item));
-      setReviewMessage(old=>({...old,[order.id]:"Спасибо! Отзыв опубликован."}));
+      setReviewMessage(old=>({...old,[order.id]:"Спасибо! Отзыв отправлен на модерацию владельцу."}));
     }
     setSavingReview("");
   };
@@ -1055,7 +1067,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             {order.status==="reserved"&&<p className="hint">Заказ создан. Дождитесь согласования оплаты с владельцем.</p>}
             {order.status==="paid"&&<p className="hint">Оплата отмечена владельцем. Ожидайте передачи гигабайтов.</p>}
             {order.status==="transferring"&&<p className="hint">Передача гигабайтов выполняется. Следите за обновлением статуса.</p>}
-            {(order.status==="completed"||order.status==="cancelled"||order.status==="expired")&&<>{order.status==="completed"?<p className="hint">Заказ завершён. Спасибо за покупку!</p>:<p className="hint">Расскажите о взаимодействии с продавцом.</p>}{order.reviewed?<p className="admin-message">Вы уже оставили отзыв по этому заказу.</p>:<div className="review-form"><h3>Оставить отзыв</h3><label className="admin-field">Этап взаимодействия<select className="admin-input" value={reviewOutcomes[order.id]??"completed"} onChange={e=>setReviewOutcomes(old=>({...old,[order.id]:e.target.value}))}><option value="completed">Сделка состоялась</option><option value="not_agreed">Не договорились</option><option value="not_contacted">Не общались</option></select></label><label className="admin-field">Оценка<select className="admin-input" value={reviewRatings[order.id]??5} onChange={e=>setReviewRatings(old=>({...old,[order.id]:Number(e.target.value)}))}><option value={5}>5 — Отлично</option><option value={4}>4 — Хорошо</option><option value={3}>3 — Нормально</option><option value={2}>2 — Плохо</option><option value={1}>1 — Очень плохо</option></select></label><p className="hint">Для этапов «Не договорились» и «Не общались» оценка не учитывается в рейтинге продавца.</p><label className="admin-field">Ваш отзыв<textarea className="admin-input" rows={3} maxLength={2000} value={reviewBodies[order.id]??""} onChange={e=>setReviewBodies(old=>({...old,[order.id]:e.target.value}))} placeholder="Расскажите о покупке"/></label><button className="button button-primary small" disabled={savingReview===order.id} onClick={()=>void submitReview(order)}>{savingReview===order.id?"Отправляем…":"Опубликовать отзыв"}</button>{reviewMessage[order.id]&&<p className="hint">{reviewMessage[order.id]}</p>}</div>}</>}
+            {(order.status==="completed"||order.status==="cancelled"||order.status==="expired")&&<>{order.status==="completed"?<p className="hint">Заказ завершён. Спасибо за покупку!</p>:<p className="hint">Расскажите о взаимодействии с продавцом.</p>}{order.reviewed?<p className="admin-message">Вы уже оставили отзыв по этому заказу.</p>:<div className="review-form"><h3>Оставить отзыв</h3><label className="admin-field">Ваше имя<input className="admin-input" maxLength={60} value={reviewAuthors[order.id]??""} onChange={e=>setReviewAuthors(old=>({...old,[order.id]:e.target.value}))} placeholder="Как к вам обращаться"/></label><label className="admin-field review-anonymous-option"><input type="checkbox" checked={reviewAnonymous[order.id]??false} onChange={e=>setReviewAnonymous(old=>({...old,[order.id]:e.target.checked}))}/> Оставить отзыв анонимно</label><label className="admin-field">Оценка<select className="admin-input" value={reviewRatings[order.id]??5} onChange={e=>setReviewRatings(old=>({...old,[order.id]:Number(e.target.value)}))}><option value={5}>5 — Отлично</option><option value={4}>4 — Хорошо</option><option value={3}>3 — Нормально</option><option value={2}>2 — Плохо</option><option value={1}>1 — Очень плохо</option></select></label><p className="hint">Товар и поставщик уже указаны в заказе. Имя не связано с профилем Telegram. После отправки отзыв попадёт владельцу на модерацию.</p><label className="admin-field">Ваш отзыв<textarea className="admin-input" rows={3} maxLength={2000} value={reviewBodies[order.id]??""} onChange={e=>setReviewBodies(old=>({...old,[order.id]:e.target.value}))} placeholder="Расскажите о покупке"/></label><button className="button button-primary small" disabled={savingReview===order.id} onClick={()=>void submitReview(order)}>{savingReview===order.id?"Отправляем…":"Отправить на модерацию"}</button>{reviewMessage[order.id]&&<p className="hint">{reviewMessage[order.id]}</p>}</div>}</>}
             {(order.status==="cancelled"||order.status==="expired"||order.status==="refunded")&&<p className="hint">По этому заказу новые действия не требуются. Если нужна помощь, обратитесь к владельцу через Telegram.</p>}
           </article>;
         })}</div>}
@@ -1103,7 +1115,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
     let active=true;
     async function load(){
       if(!supabase){setLoading(false);return;}
-      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
+      const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,rating,body,author_name,is_anonymous,created_at,deal_outcome").eq("is_published",true).order("created_at",{ascending:false}).limit(100);
       let enriched=data??[];
       if(!error&&enriched.length){
         const orderIds=[...new Set(enriched.map((item:any)=>item.order_id).filter(Boolean))];
@@ -1124,7 +1136,7 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
       return <article className="review" key={review.id}>
         <div className="review-person">
           <img className="review-page-avatar" src={avatarUrl("anonymous_user")} alt="Анонимный покупатель"/>
-          <div className="review-person-meta"><b>Покупатель</b><small>{new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
+          <div className="review-person-meta"><b>{review.is_anonymous?"Анонимный покупатель":review.author_name||"Покупатель"}</b><small>{new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
         </div>
         <div className="review-details">
           <div className="review-product-row"><span className="review-stars" aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}</span><span className="review-package">{review.gigabytes?`${review.gigabytes} ГБ`:"Объём не указан"}</span></div>
