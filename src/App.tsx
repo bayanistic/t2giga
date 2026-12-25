@@ -23,6 +23,8 @@ declare global {
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
 const avatarStyle=(index:number):React.CSSProperties=>({backgroundImage:`url("${import.meta.env.BASE_URL}avatars/avatar-sprite.jpg")`,backgroundSize:"300% 300%",backgroundPosition:`${(index%3)*50}% ${Math.floor(index/3)*50}%`});
+const supplierAvatarIndex=(name:string)=>{const n=name.toLowerCase();if(n.includes("никит"))return 0;if(n.includes("роман"))return 1;if(n.includes("вениамин"))return 2;if(n.includes("елен"))return 3;return 0;};
+const reviewAvatarIndex=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени|покупатель/.test(n))return 6;if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\\s|$)/.test(n))return 5;if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\\s|$)/.test(n))return 4;return 6;};
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("home");
@@ -272,8 +274,6 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
  const touchStart=useRef<number|null>(null);
  const reviewTouchStart=useRef<number|null>(null);
  const visibleReviews=reviews.slice(0,3);
- const supplierAvatarIndex=(name:string)=>{const n=name.toLowerCase();if(n.includes("роман"))return 1;if(n.includes("вениамин"))return 2;if(n.includes("елен"))return 3;if(n.includes("никит"))return 0;return -1;};
- const reviewAvatarIndex=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени/.test(n))return 6;if(/^(анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия)(\\s|$)/.test(n))return 5;if(/^(александр|алексей|иван|дмитрий|сергей|андрей|максим|михаил|никита|роман|павел|артём|артем|владимир|егор|кирилл)(\\s|$)/.test(n))return 4;return 6;};
 
  useEffect(()=>{
   if(visibleReviews.length<2)return;
@@ -319,13 +319,13 @@ function HomePage({suppliers,reviews,loading}:{suppliers:Supplier[];reviews:Revi
   </section>
   <section className="home-section home-team">
    <div className="home-section-heading"><h2>Поставщики</h2></div>
-   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} style={supplierAvatarIndex(s.name)>=0?avatarStyle(supplierAvatarIndex(s.name)):undefined}>{supplierAvatarIndex(s.name)<0?s.avatar:null}</div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
+   {suppliers.length?<div className="home-supplier-grid">{suppliers.map((s,i)=><article className="home-supplier-card" key={s.id}><div className={"home-supplier-avatar home-supplier-avatar-"+(i%4)} style={avatarStyle(supplierAvatarIndex(s.name))} role="img" aria-label={`Аватар ${s.name}`}/></div><div><b>{s.name}</b><span>{s.role}</span></div></article>)}</div>:<EmptyCatalog loading={loading}/>}
   </section>
  </div>;
 }
 function Feature({icon,title,text}:{icon:React.ReactNode;title:string;text:string}) {return <article className="feature-card"><div className="feature-icon">{icon}</div><h3>{title}</h3><p>{text}</p></article>}
 function SupplierCard({supplier:s,onClick}:{supplier:Supplier;onClick:()=>void}) {
-  return <button className="supplier-card" onClick={onClick}><div className="avatar">{s.avatar}</div><div className="supplier-info"><b>{s.name}</b><span>{s.role}</span></div><div className="stock"><b>{s.stock} ГБ</b><span>доступно</span></div><ChevronRight className="card-arrow"/></button>;
+  return <button className="supplier-card" onClick={onClick}><div className="avatar supplier-list-avatar" style={avatarStyle(supplierAvatarIndex(s.name))} role="img" aria-label={`Аватар ${s.name}`}/><div className="supplier-info"><b>{s.name}</b><span>{s.role}</span></div><div className="stock"><b>{s.stock} ГБ</b><span>доступно</span></div><ChevronRight className="card-arrow"/></button>;
 }
 function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:boolean;onOpen:(s:Supplier)=>void}) {
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
@@ -355,7 +355,7 @@ function PackageSuppliersPage({gb,suppliers,onBuy}:{gb:number;suppliers:Supplier
 }
 function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
  const priced=packages.filter(p=>s.prices[p.gb]!==undefined&&p.gb<=s.stock).length;
- return <><SectionTitle eyebrow="ИНФОРМАЦИЯ О ПОСТАВЩИКЕ" title={s.name} description={s.role}/><div className="profile-hero"><div className="avatar big">{s.avatar}</div><div><h2>{s.name}</h2><p>{s.role}</p><span className="muted">Информация и текущая статистика поставщика.</span></div></div><div className="metric-grid"><Metric label="Доступный остаток" value={`${s.stock} ГБ`}/><Metric label="Пакетов с ценой" value={String(priced)}/><Metric label="Цены за пакет" value={String(Object.keys(s.prices).length)}/></div><div className="section-heading"><h2>Доступность по пакетам</h2></div><PackageList supplier={s} packages={packages}/><div className="empty-panel"><Star/><b>Статистика отзывов</b><span>Отзывы появятся после подтверждённых заказов.</span></div></>;
+ return <><SectionTitle eyebrow="ИНФОРМАЦИЯ О ПОСТАВЩИКЕ" title={s.name} description={s.role}/><div className="profile-hero"><div className="avatar big supplier-profile-avatar" style={avatarStyle(supplierAvatarIndex(s.name))} role="img" aria-label={`Аватар ${s.name}`}/><div><h2>{s.name}</h2><p>{s.role}</p><span className="muted">Информация и текущая статистика поставщика.</span></div></div><div className="metric-grid"><Metric label="Доступный остаток" value={`${s.stock} ГБ`}/><Metric label="Пакетов с ценой" value={String(priced)}/><Metric label="Цены за пакет" value={String(Object.keys(s.prices).length)}/></div><div className="section-heading"><h2>Доступность по пакетам</h2></div><PackageList supplier={s} packages={packages}/><div className="empty-panel"><Star/><b>Статистика отзывов</b><span>Отзывы появятся после подтверждённых заказов.</span></div></>;
 }
 function Metric({label,value}:{label:string;value:string}) {return <div className="metric"><span>{label}</span><b>{value}</b></div>}
 function PackageList({supplier:s,packages}:{supplier:Supplier;packages:PackageItem[]}) {
@@ -1016,9 +1016,9 @@ function ReviewsPage({reviews,suppliers}:{reviews:Review[];suppliers:Supplier[]}
   return <><SectionTitle eyebrow="ОТЗЫВЫ" title="Отзывы покупателей" description="Исторические отзывы сохранены отдельно. Новые отзывы публикуются по завершённым заказам."/>
     <div className="review-list">{published.map(review=>{
       const supplier=suppliers.find(item=>item.id===review.supplier_id);
-      return <article className="review" key={review.id}><div className="review-top"><b>{supplier?.name??"Поставщик"}</b><span><span style={{color:"#eab308"}} aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span> · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
+      return <article className="review" key={review.id}><div className="review-top"><div className="review-person"><div className="review-page-avatar" style={avatarStyle(6)} role="img" aria-label="Анонимный покупатель"/><b>Покупатель</b></div><span><span style={{color:"#eab308"}} aria-label={`Оценка ${review.rating} из 5`}>{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span> · {new Date(review.created_at).toLocaleDateString("ru-RU")}</span></div><p>{review.body}</p></article>;
     })}{loading&&<p className="hint">Загружаем новые отзывы…</p>}{published.length===0&&!loading&&<p className="hint">Новых опубликованных отзывов пока нет.</p>}
-    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}><div className="review-top"><b>{r.author}</b><span><span style={{color:"#eab308"}} aria-label="Оценка 5 из 5">★★★★★</span> · {r.review_date} · {r.package_label}</span></div>{supplier&&<p className="hint">Продавец: {supplier.name}</p>}<p>{r.body}</p></article>;})}</div>
+    {reviews.map((r,i)=>{const supplier=suppliers.find(item=>item.id===r.supplier_id);return <article className="review" key={"history-"+i}><div className="review-top"><div className="review-person"><div className="review-page-avatar" style={avatarStyle(reviewAvatarIndex(r.author))} role="img" aria-label={`Аватар ${r.author}`}/><b>{r.author}</b></div><span><span style={{color:"#eab308"}} aria-label="Оценка 5 из 5">★★★★★</span> · {r.review_date} · {r.package_label}</span></div>{supplier&&<p className="hint">Продавец: {supplier.name}</p>}<p>{r.body}</p></article>;})}</div>
   </>;
 }
 function LogPage() {return <><SectionTitle eyebrow="ПРОЗРАЧНОСТЬ" title="Журнал продаж" description="Публичные записи будут появляться после фактической передачи гигабайтов."/><div className="empty-panel"><History/><b>Пока нет новых событий</b><span>Исторические объёмы не превращаются в фиктивные записи журнала.</span></div></>}
