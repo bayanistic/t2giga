@@ -1354,6 +1354,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
     return !q || [customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
   });
+  const activeOrdersCount=orders.filter(order=>!["completed","cancelled","expired","refunded"].includes(order.status)).length;
+  const archivedOrdersCount=orders.length-activeOrdersCount;
   const filteredOrders=orders.filter(order=>{
     const isArchived=["completed","cancelled","expired","refunded"].includes(order.status);
     const matchesView=orderView==="archive"?isArchived:!isArchived;
@@ -1501,7 +1503,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <div className="admin-orders-heading"><div><h2>Заказы</h2><p className="hint">История загружается блоками по 100 записей. Экспорт учитывает текущие поиск и фильтр.</p></div><div className="admin-actions-row"><button className="button button-outline small" onClick={()=>void exportOrdersXlsx()} disabled={ordersLoading||ordersExportBusy}>{ordersExportBusy?"Готовим файл…":"Скачать Excel (.xlsx)"}</button><button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Обновить</button></div></div>
       {ordersError&&<div className="admin-message admin-error" role="alert">{ordersError}<button className="button button-outline small" onClick={()=>void loadOrders()} disabled={ordersLoading}>Повторить загрузку</button></div>}
       {ordersExportMessage&&<p className="hint" role="status">{ordersExportMessage}</p>}
-      {!ordersLoading&&orders.length>0&&<div className="segmented-tabs admin-order-tabs"><button className={orderView==="active"?"active":""} onClick={()=>setOrderView("active")}>В работе</button><button className={orderView==="archive"?"active":""} onClick={()=>setOrderView("archive")}>Архив</button></div>}
+      {!ordersLoading&&orders.length>0&&<div className="segmented-tabs admin-order-tabs"><button className={orderView==="active"?"active":""} onClick={()=>setOrderView("active")}>В работе · {activeOrdersCount}</button><button className={orderView==="archive"?"active":""} onClick={()=>setOrderView("archive")}>Архив · {archivedOrdersCount}</button></div>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
         <label className="admin-field">Статус<select className="admin-input" value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)}>
