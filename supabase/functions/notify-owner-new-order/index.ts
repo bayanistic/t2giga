@@ -223,14 +223,14 @@ Deno.serve(async (req) => {
         const buyerLines = [
           "Изменение статуса заказа",
           "",
-          `Заказ ${orderNumber} на ${order.gigabytes} ГБ — принят.`,
+          `Заказ ${orderNumber} на ${order.gigabytes} ГБ — создан.`,
           "",
-          "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
+          "Для согласования оплаты и передачи гигабайтов напишите в поддержку:",
           `Поставщик: ${escapeHtml(supplier.name)}`,
           `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
           promoCode ? `Промокод: ${escapeHtml(promoCode)}` : "",
           discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
-          '<a href="https://t.me/T2_Giga?direct">Связаться с владельцем</a>',
+          '<a href="https://t.me/T2_Giga?direct">Написать</a>',
         ].filter(Boolean);
         try {
           await sendBuyerTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
