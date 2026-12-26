@@ -1249,7 +1249,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const saveReceivedAmount = async(order:any)=>{
     if(!supabase||savingReceivedAmount)return;
     const raw=receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":(order.received_amount_kopecks/100).toFixed(2));
-    const amount=Number(raw);
+    const amount=Number(raw.replace(",", "."));
     if(!raw.trim()||!Number.isFinite(amount)||amount<0||!/^\\d+(?:[.,]\\d{1,2})?$/.test(raw.trim())){
       setReceivedAmountMessages(old=>({...old,[order.id]:"Укажите корректную сумму в рублях, например 180 или 180,50."}));
       return;
@@ -1621,14 +1621,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
               <div className="admin-payment-entry">
                 <label className="admin-field">Получено от покупателя, ₽
-                  <input className="admin-input" type="number" min="0" step="0.01" inputMode="decimal"
+                  <input className="admin-input" type="text" inputMode="decimal"
                     value={receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":(order.received_amount_kopecks/100).toFixed(2))}
                     onChange={e=>setReceivedAmountInputs(old=>({...old,[order.id]:e.target.value}))}
                     placeholder="Например, 180,00"/>
                 </label>
                 <div className="admin-payment-summary">
                   <span>Стоимость заказа: <b>{money(order.amount_kopecks/100)}</b></span>
-                  <span>Переплата: <b>{money(Math.max(0,Math.round(Number(receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"0":(order.received_amount_kopecks/100).toString()))*100)-Number(order.amount_kopecks??0))/100)}</b></span>
+                  <span>Переплата: <b>{money(Math.max(0,Math.round(Number((receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"0":(order.received_amount_kopecks/100).toString())).replace(",", "."))*100)-Number(order.amount_kopecks??0))/100)}</b></span>
                 </div>
                 <button className="button button-primary small" disabled={savingReceivedAmount===order.id||!String(receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":order.received_amount_kopecks/100)).trim()}
                   onClick={()=>void saveReceivedAmount(order)}>
