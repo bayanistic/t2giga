@@ -1125,8 +1125,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const allowedNext:Record<string,string[]> = {
     reserved:["awaiting_payment","cancelled","expired"],
     awaiting_payment:["paid","cancelled","expired"],
-    paid:["transferring"],
-    transferring:["completed"]
+    paid:["transferring","cancelled"],
+    transferring:["completed","cancelled"]
   };
   const statusLabels:Record<string,string> = {
     reserved:"Резерв",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
