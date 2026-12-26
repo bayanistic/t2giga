@@ -52,7 +52,17 @@ Deno.serve(async (req) => {
       p_event_id: event.id,
     });
     if (claimError) throw claimError;
-    if (!claimed) return json({ ok: true, delivery: "already_processing" });
+    if (!claimed) {
+      const { data: currentEvent, error: currentEventError } = await admin.from("review_rejection_events")
+        .select("telegram_delivery_status")
+        .eq("id", event.id).single();
+      if (currentEventError) throw currentEventError;
+      const currentStatus = currentEvent?.telegram_delivery_status;
+      if (currentStatus === "sent") return json({ ok: true, delivery: "already_sent" });
+      if (currentStatus === "not_linked") return json({ ok: true, delivery: "not_linked", message: "Покупатель ещё не подключил Telegram-бота." });
+      if (currentStatus === "failed") return json({ ok: true, delivery: "failed", message: "Предыдущая попытка отправки не удалась." });
+      return json({ ok: true, delivery: "already_processing" });
+    }
     claimedEventId = event.id;
 
     const { data: order, error: orderError } = await admin.from("orders")
