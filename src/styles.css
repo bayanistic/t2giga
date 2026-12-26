@@ -71,6 +71,9 @@
 .package-offer-price{font-size:19px;color:var(--green);letter-spacing:-.03em}
 .package-offer-buy{flex:0 0 auto;min-width:94px;margin:0}
 .checkout-card{display:grid;gap:0;margin:4px 0 18px;padding:5px 16px;background:var(--panel);border:1px solid #293020;border-radius:14px}
+.checkout-info{display:grid;gap:6px;margin:0 0 16px;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:rgba(167,252,0,.045)}
+.checkout-info b{font-size:12px;color:var(--green)}
+.checkout-info p{margin:0;font-size:11px;line-height:1.65;color:#d4d9ce}
 .checkout-line{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:13px 0;border-bottom:1px solid #252b1e;font-size:12px}
 .checkout-line:last-child{border-bottom:0}
 .checkout-line span{color:var(--muted)}
