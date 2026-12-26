@@ -91,6 +91,25 @@ Deno.serve(async (req) => {
     if (buyerClaimError) throw buyerClaimError;
     buyerClaimed = buyerClaim === true;
 
+    // If a claim was not acquired, report the persisted delivery state instead of
+    // collapsing sent, failed, unlinked, and in-progress into one ambiguous result.
+    let previousAlert: { telegram_delivery_status: string | null; buyer_telegram_delivery_status: string | null } | null = null;
+    if (!ownerClaimed || !buyerClaimed) {
+      const { data, error } = await admin.from("owner_order_alerts")
+        .select("telegram_delivery_status,buyer_telegram_delivery_status")
+        .eq("order_id", orderId).maybeSingle();
+      if (error) throw error;
+      previousAlert = data;
+    }
+    const deliveryFromStatus = (status: string | null | undefined) => {
+      if (status === "sent") return "already_sent";
+      if (status === "failed") return "failed";
+      if (status === "not_linked") return "not_linked";
+      if (status === "superseded") return "superseded";
+      if (status === "pending" || status === "sending") return "already_processing";
+      return "already_processed_or_in_progress";
+    };
+
     const [
       { data: owner, error: ownerError },
       { data: buyer, error: buyerError },
@@ -116,7 +135,9 @@ Deno.serve(async (req) => {
     const discount = Number(order.discount_kopecks ?? 0);
     const orderNumber = `ORD-${String(order.public_number).padStart(6, "0")}`;
 
-    let ownerDelivery = "already_processed_or_in_progress";
+    let ownerDelivery = ownerClaimed
+      ? "pending"
+      : deliveryFromStatus(previousAlert?.telegram_delivery_status);
     if (ownerClaimed) {
       if (!owner?.telegram_chat_id) {
         const { error } = await admin.from("owner_order_alerts").update({
@@ -168,7 +189,9 @@ Deno.serve(async (req) => {
       ownerClaimed = false;
     }
 
-    let buyerDelivery = "already_processed_or_in_progress";
+    let buyerDelivery = buyerClaimed
+      ? "pending"
+      : deliveryFromStatus(previousAlert?.buyer_telegram_delivery_status);
     if (buyerClaimed) {
       if (!buyer.telegram_chat_id) {
         const { error } = await admin.from("owner_order_alerts").update({
