@@ -53,7 +53,18 @@ Deno.serve(async (req) => {
       p_notification_id: notification.id,
     });
     if (claimError) throw claimError;
-    if (!claimed) return json({ ok: true, delivery: "already_processing" });
+    if (!claimed) {
+      const { data: latestNotification, error: latestError } = await admin.from("notifications")
+        .select("telegram_delivery_status").eq("id", notification.id).single();
+      if (latestError) throw latestError;
+      if (latestNotification.telegram_delivery_status === "superseded") {
+        return json({ ok: true, delivery: "superseded" });
+      }
+      if (latestNotification.telegram_delivery_status === "sent") {
+        return json({ ok: true, delivery: "already_sent" });
+      }
+      return json({ ok: true, delivery: "already_processing" });
+    }
     claimedNotificationId = notification.id;
 
     const { data: profile, error: profileError } = await admin.from("profiles")
