@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
-type Page = "root" | "supplier" | "package" | "buy" | "event" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
+type Page = "root" | "supplier" | "package" | "buy" | "event" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin" | "savings-pot";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -265,6 +265,7 @@ export default function App() {
     if (page === "orders") return <OrdersPage suppliers={suppliers} authenticated={authStatus === "authenticated"} />;
     if (page === "promos") return <PersonalPromosPage authenticated={authStatus === "authenticated"} />;
     if (page === "notifications") return <NotificationsPage authenticated={authStatus === "authenticated"} />;
+    if (page === "savings-pot") return <SavingsPotPage authenticated={authStatus === "authenticated"} isOwner={authRole === "owner"} />;
     if (page === "admin") return authRole === "owner"
       ? <AdminPage suppliers={suppliers} packages={packages} />
       : <EmptyPage title="Доступ запрещён" text="Панель владельца доступна только аккаунту с ролью owner." />;
@@ -670,7 +671,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   </>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
-  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"privacy" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"terms" as Page}];
+  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Счастливая копилка",d:"Текущая сумма, победители и архив розыгрышей",i:<Star/>,p:"savings-pot" as Page},{t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"privacy" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"terms" as Page}];
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
 }
 function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
@@ -1921,6 +1922,83 @@ function LegalPage({kind}:{kind:"privacy"|"terms"}) {
  <h2>9. Поддержка</h2><p>По всем вопросам, связанным с оформлением заказа, оплатой, передачей гигабайтов, отменой и возвратом, обращайтесь в поддержку T2 Giga.</p><p>{contact}</p>
  </div></>;
 }
+
+function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:boolean}) {
+  const [data,setData]=useState<any>(null);
+  const [ownerData,setOwnerData]=useState<any>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [refreshKey,setRefreshKey]=useState(0);
+  const [prizeChoice,setPrizeChoice]=useState("ozon");
+  const [savingPrize,setSavingPrize]=useState<number|null>(null);
+  const [message,setMessage]=useState("");
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
+      setLoading(true);setError("");
+      try{
+        const {data:publicState,error:publicError}=await supabase.rpc("savings_pot_public_state");
+        if(publicError)throw publicError;
+        let privateState=null;
+        if(isOwner){
+          const {data:ownerState,error:ownerError}=await supabase.rpc("savings_pot_owner_state");
+          if(ownerError)throw ownerError;
+          privateState=ownerState;
+        }
+        if(active){setData(publicState);setOwnerData(privateState);}
+      }catch{
+        if(active)setError("Не удалось загрузить данные копилки. Проверьте, что миграция копилки применена в Supabase.");
+      }finally{if(active)setLoading(false);}
+    }
+    void load();
+    return ()=>{active=false;};
+  },[isOwner,refreshKey]);
+  const choosePrize=async(cycleNumber:number)=>{
+    if(!supabase||savingPrize!==null)return;
+    setSavingPrize(cycleNumber);setMessage("");
+    try{
+      const {error}=await supabase.rpc("savings_pot_choose_prize",{p_cycle_number:cycleNumber,p_prize_choice:prizeChoice});
+      if(error)throw error;
+      setMessage("Выбор приза сохранён.");
+      setRefreshKey(v=>v+1);
+    }catch{setMessage("Не удалось сохранить выбор. Попробуйте ещё раз.");}
+    finally{setSavingPrize(null);}
+  };
+  const active=data?.active;
+  const balance=Number(active?.balance_kopecks??0);
+  const target=Number(active?.target_kopecks??50000);
+  const progress=target>0?Math.min(100,balance/target*100):0;
+  const prizeLabels:Record<string,string>={ozon:"Сертификат Ozon",wildberries:"Сертификат Wildberries",yandex_market:"Сертификат Яндекс Маркета",cash:"Денежный приз"};
+  return <>
+    <SectionTitle eyebrow="АКЦИЯ" title="Счастливая копилка" description="Каждая переплата по заказу пополняет общий призовой фонд. Когда сумма достигает цели, система автоматически выбирает одного победителя."/>
+    <section className="pot-current">
+      <div className="pot-kicker">ТЕКУЩИЙ ПРИЗОВОЙ ФОНД</div>
+      <div className="pot-balance">{money(balance/100)} <span>из {money(target/100)}</span></div>
+      <div className="pot-track"><i style={{width:progress+"%"}}/></div>
+      <p>{Number(active?.rollover_kopecks??0)>0?"В этой копилке уже учтён перенос "+money(Number(active.rollover_kopecks)/100)+" с предыдущего розыгрыша.":"Когда фонд достигнет 500 ₽, будет выбран один победитель."}</p>
+    </section>
+    {!authenticated&&<p className="hint">Войдите через Telegram, чтобы участвовать в акции и выбрать приз в случае победы.</p>}
+    {message&&<p className="hint" role="status">{message}</p>}
+    <div className="pot-section-heading"><h2>Итоги розыгрышей</h2><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Обновить</button></div>
+    {loading?<p className="hint">Загружаем данные копилки…</p>:error?<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить</button></div>:
+      (data?.archive??[]).length===0?<div className="empty-panel"><Star/><b>Первый розыгрыш ещё впереди</b><span>Здесь появятся имена победителей и итоги завершённых циклов.</span></div>:
+      <div className="pot-archive">{(data.archive as any[]).map((cycle:any)=><article className="pot-result" key={cycle.cycle_number}>
+        <div className="pot-result-top"><b>Розыгрыш №{cycle.cycle_number}</b><span>{cycle.completed_at?new Date(cycle.completed_at).toLocaleDateString("ru-RU"):""}</span></div>
+        <div className="pot-winner"><span>Победитель</span><strong>{cycle.winner_display_name}</strong></div>
+        <div className="pot-result-meta"><span>Фонд: {money(Number(cycle.balance_kopecks)/100)}</span><span>Участников: {cycle.participant_count}</span></div>
+        {cycle.prize_choice&&<p className="pot-prize">Приз: {prizeLabels[cycle.prize_choice]??cycle.prize_choice}</p>}
+        {cycle.is_winner&&!cycle.prize_choice&&<div className="pot-prize-picker"><b>Поздравляем! Выберите свой приз:</b><select className="field" value={prizeChoice} onChange={event=>setPrizeChoice(event.target.value)}><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></select><button className="button button-primary" disabled={savingPrize===cycle.cycle_number} onClick={()=>void choosePrize(Number(cycle.cycle_number))}>{savingPrize===cycle.cycle_number?"Сохраняем…":"Подтвердить приз"}</button></div>}
+      </article>)}</div>}
+    {isOwner&&<section className="pot-owner-panel">
+      <h2>Список участников — только для владельца</h2>
+      <p className="hint">Имена участников и история участия не отображаются другим покупателям.</p>
+      {ownerData?.participants?.length? <div className="pot-participants">{ownerData.participants.map((person:any)=><div key={person.customer_id}><b>{person.public_display_name}</b><small>Участник текущего цикла · {new Date(person.joined_at).toLocaleDateString("ru-RU")}</small></div>)}</div>:<p className="hint">В текущем цикле участников пока нет.</p>}
+      {(ownerData?.archive??[]).map((cycle:any)=><details className="pot-private-cycle" key={cycle.cycle_number}><summary>Участники розыгрыша №{cycle.cycle_number} — {cycle.participants?.length??0}</summary><div className="pot-participants">{(cycle.participants??[]).map((person:any)=><div key={person.customer_id}><b>{person.public_display_name}</b><small>{new Date(person.joined_at).toLocaleDateString("ru-RU")}</small></div>)}</div></details>)}
+    </section>}
+  </>;
+}
+
 function ReviewsPage({suppliers}:{suppliers:Supplier[]}) {
   const [published,setPublished] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
