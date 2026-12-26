@@ -780,3 +780,36 @@
 .savings-hero-caption{position:absolute;bottom:18px;left:0;right:0;color:#ffe2a5;font-size:23px;font-weight:950;letter-spacing:.04em;text-align:center;text-shadow:0 3px 12px #160e24}
 .savings-hero-caption small{display:block;margin-top:3px;color:#d9c6d9;font-size:8px;letter-spacing:.22em}
 @media(max-width:520px){.savings-event-art{min-height:165px}.savings-pig{transform:translate(-50%,-50%) scale(.88)}.savings-event-hero{min-height:250px}.savings-hero-pig{transform:translate(-50%,-50%) scale(1.05)}.savings-hero-gift-one{right:9%}.savings-hero-gift-two{right:24%}.savings-hero-coin-one{left:8%}.savings-hero-coin-three{left:15%}}
+
+
+/* Align the savings-pot artwork with the T2 Giga black/white/neon-green identity */
+.savings-event-card{border-color:rgba(167,252,0,.32);background:linear-gradient(145deg,#151b10,#080a07 78%)}
+.savings-event-card:hover,.savings-event-card:focus-visible{border-color:var(--green)}
+.savings-event-art{background:radial-gradient(ellipse at 48% 55%,rgba(167,252,0,.2),transparent 48%),linear-gradient(145deg,#1b2411 0%,#10170b 54%,#090d07 100%)}
+.savings-event-art:before,.savings-event-art:after{border-color:rgba(167,252,0,.13)}
+.savings-art-ribbon{color:#c5d3b1}
+.savings-art-title{color:var(--green)}
+.savings-art-target{border-color:rgba(167,252,0,.65);color:#101509;background:linear-gradient(135deg,#d9ff8a,#a7fc00);box-shadow:0 4px 14px #0008}
+.savings-pig{border-color:#5b8b21;background:linear-gradient(145deg,#e1ff9d 0%,#b6f45a 62%,#83c832 100%);box-shadow:inset -8px -8px 0 rgba(53,91,15,.13),0 12px 18px rgba(0,0,0,.38)}
+.savings-pig:before,.savings-pig-ear{border-color:#5b8b21;background:#c9f779}
+.savings-pig-eye{background:#263c12;box-shadow:0 0 0 2px #efffd3}
+.savings-pig-nose{border-color:#5b8b21;background:#d8ff9b}
+.savings-pig-nose:after{background:#557d25;box-shadow:7px 0 #557d25}
+.savings-pig-slot{background:#557d25}
+.savings-pig-leg{border-color:#5b8b21;background:#a7e94b}
+.savings-coin,.savings-hero-coin{border-color:#779d36;color:#426b13;background:radial-gradient(circle at 32% 28%,#f3ffd9,#c8f76d 55%,#8bcf35);box-shadow:0 5px 10px #0008,inset 0 0 0 3px rgba(255,255,255,.55)}
+.savings-gift,.savings-hero-gift{border-color:#557d25;background:linear-gradient(135deg,#d8ff8a,#8ccf36)}
+.savings-gift:before,.savings-hero-gift:before{background:#f4ffe0}
+.savings-gift:after,.savings-hero-gift:after{border-color:#f4ffe0}
+.savings-gift i,.savings-hero-gift i{background:#f4ffe0}
+.savings-gift-two,.savings-hero-gift-two{border-color:#557d25;background:linear-gradient(135deg,#f3f6ed,#aab99a)}
+.savings-event-status{border-color:rgba(167,252,0,.28);color:var(--green)}
+.savings-event-card .event-promo-more{color:var(--green)}
+.savings-event-card .event-promo-copy>strong{color:#f2f5eb}
+.savings-event-card .event-promo-copy>span:not(.event-promo-status):not(.event-promo-more){color:#aab39c}
+.savings-event-hero{border-color:rgba(167,252,0,.32);background:radial-gradient(ellipse at 50% 58%,rgba(167,252,0,.2),transparent 47%),linear-gradient(145deg,#1b2411 0%,#10170b 52%,#090d07 100%);box-shadow:0 18px 38px rgba(0,0,0,.22)}
+.savings-event-hero:before,.savings-event-hero:after{border-color:rgba(167,252,0,.13)}
+.savings-hero-kicker{color:#c5d3b1}
+.savings-hero-pig{border-color:#5b8b21;background:linear-gradient(145deg,#eaffb8 0%,#b6f45a 62%,#83c832 100%);box-shadow:inset -12px -12px 0 rgba(53,91,15,.13),0 20px 30px rgba(0,0,0,.4)}
+.savings-hero-caption{color:var(--green);text-shadow:0 3px 12px #000}
+.savings-hero-caption small{color:#c5d3b1}
