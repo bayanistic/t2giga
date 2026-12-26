@@ -12,7 +12,7 @@ type Page = "root" | "supplier" | "package" | "buy" | "event" | "help" | "privac
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
-  avatar: string; prices: Record<number, number>; nextRestockDate: string | null;
+  avatar: string; prices: Record<number, number>; restockDay: number | null;
 };
 type Review = { author: string; review_date: string; package_label: string; body: string; supplier_id?: string | null };
 
@@ -109,7 +109,7 @@ export default function App() {
     async function loadCatalog() {
       try {
       const [supplierRes, packageRes, priceRes, stockRes, reviewRes] = await Promise.all([
-        supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active,next_restock_date").eq("is_active", true).order("sort_order"),
+        supabase!.from("suppliers").select("id,public_number,name,description,sort_order,is_active,restock_day_of_month").eq("is_active", true).order("sort_order"),
         supabase!.from("package_catalog").select("id,public_number,gigabytes,sort_order,is_active").eq("is_active", true).order("sort_order"),
         supabase!.from("supplier_prices").select("supplier_id,package_id,price_kopecks,is_active").eq("is_active", true),
         supabase!.from("supplier_stock").select("supplier_id,available_gb"),
@@ -148,7 +148,7 @@ export default function App() {
         stock: stockBySupplier.get(s.id) ?? 0,
         avatar: s.name.trim().charAt(0).toUpperCase(),
         prices: pricesBySupplier.get(s.id) ?? {},
-        nextRestockDate: s.next_restock_date ?? null
+        restockDay: s.restock_day_of_month ?? null
       }));
       setDbError("");
       setSuppliers(loadedSuppliers);
@@ -386,17 +386,12 @@ function SuppliersPage({suppliers,loading,onOpen}:{suppliers:Supplier[];loading:
   const totalStock=suppliers.reduce((sum,s)=>sum+s.stock,0);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{const timer=window.setInterval(()=>setClock(Date.now()),60000);return ()=>window.clearInterval(timer);},[]);
-  const legacyDays:Record<string,number>={"никита":7,"роман":8,"вениамин":10,"елена":23};
   const restockDates=suppliers.map(s=>{
-    if(s.nextRestockDate){
-      const parsed=new Date(s.nextRestockDate+"T00:00:00");
-      return Number.isNaN(parsed.getTime())?null:parsed.getTime();
-    }
-    const key=Object.keys(legacyDays).find(name=>s.name.toLowerCase().includes(name));
-    if(!key)return null;
+    if(!s.restockDay)return null;
     const now=new Date(clock);
-    let target=new Date(now.getFullYear(),now.getMonth(),legacyDays[key],0,0,0,0);
-    if(target.getTime()<=clock)target=new Date(now.getFullYear(),now.getMonth()+1,legacyDays[key],0,0,0,0);
+    const makeDate=(year:number,month:number)=>new Date(year,month,Math.min(s.restockDay??1,new Date(year,month+1,0).getDate()),0,0,0,0);
+    let target=makeDate(now.getFullYear(),now.getMonth());
+    if(target.getTime()<=clock)target=makeDate(now.getFullYear(),now.getMonth()+1);
     return target.getTime();
   }).filter((value):value is number=>value!==null&&value>clock);
   const nearest=restockDates.length?Math.min(...restockDates):clock;
@@ -834,7 +829,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const selected = suppliers.find(s=>s.id===supplierId) ?? suppliers[0];
   const [name,setName] = useState(selected?.name ?? "");
   const [description,setDescription] = useState(selected?.role ?? "");
-  const [restockDate,setRestockDate] = useState(selected?.nextRestockDate ?? "");
+  const [restockDay,setRestockDay] = useState(String(selected?.restockDay ?? ""));
   const [totalGb,setTotalGb] = useState(0);
   const [reservedGb,setReservedGb] = useState(0);
   const [prices,setPrices] = useState<Record<number,string>>({});
@@ -1267,7 +1262,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   useEffect(()=>{
     if(!supplierSectionOpen || !selected || !supabase) return;
     let active=true;
-    setName(selected.name); setDescription(selected.role); setRestockDate(selected.nextRestockDate ?? ""); setMessage("");
+    setName(selected.name); setDescription(selected.role); setRestockDay(String(selected.restockDay ?? "")); setMessage("");
     setPrices(Object.fromEntries(packages.map(p=>[p.gb,String(selected.prices[p.gb] ?? "")])));
     setLoading(true);
     void supabase.from("supplier_inventory").select("total_gb,reserved_gb").eq("supplier_id",selected.id).single()
@@ -1296,11 +1291,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }
     setSaving(true);setMessage("");
     try{
-      const {error:saveError}=await supabase.rpc("owner_save_supplier_catalog",{
+      const dayValue=restockDay===""?null:Number(restockDay);
+      if(dayValue!==null&&(!Number.isInteger(dayValue)||dayValue<1||dayValue>31)){setMessage("Укажите день месяца от 1 до 31.");return;}
+      const {error:saveError}=await supabase.rpc("owner_save_supplier_catalog_with_restock_day",{
         p_supplier_id:selected.id,
         p_name:name.trim(),
         p_description:description.trim(),
-        p_next_restock_date:restockDate||null,
+        p_restock_day_of_month:dayValue,
         p_total_gb:total,
         p_prices:priceRows.map(({package_id,price_kopecks})=>({package_id,price_kopecks}))
       });
@@ -1709,7 +1706,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <label className="admin-field">Название<input className="admin-input" value={name} onChange={e=>setName(e.target.value)} maxLength={80}/></label>
       <label className="admin-field">Описание<input className="admin-input" value={description} onChange={e=>setDescription(e.target.value)} maxLength={120}/></label>
-      <label className="admin-field">Дата следующего обновления ассортимента<input className="admin-input" type="date" value={restockDate} onChange={e=>setRestockDate(e.target.value)}/><small className="hint">Дата задаётся вручную для выбранного поставщика. Таймер на странице поставщиков использует ближайшую указанную дату.</small></label>
+      <label className="admin-field">День обновления ассортимента каждый месяц<input className="admin-input" type="number" min="1" max="31" step="1" value={restockDay} onChange={e=>setRestockDay(e.target.value)} placeholder="1–31"/><small className="hint">День можно менять здесь. Следующая дата обновления рассчитывается автоматически каждый месяц.</small></label>
       <div className="admin-stock-grid"><label className="admin-field">Общий остаток, ГБ<input className="admin-input" type="number" min={reservedGb} step="1" value={totalGb} onChange={e=>setTotalGb(Number(e.target.value))}/></label><div className="admin-reserved"><span>Зарезервировано</span><b>{loading?"…":reservedGb+" ГБ"}</b></div></div>
       <p className="hint">Общий остаток включает зарезервированные гигабайты. Нельзя установить значение ниже {reservedGb} ГБ. Доступный остаток рассчитывается автоматически.</p>
       <h2>Цены пакетов</h2>
