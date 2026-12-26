@@ -589,6 +589,23 @@ function ActionsPage({onOpenEvent}:{onOpenEvent:()=>void}) {
       </span>
       <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
     </button> : <>
+    <button className="event-promo-card" onClick={()=>setPage("savings-pot")}>
+      <span className="event-promo-art">
+        <span className="event-promo-spark">✦</span>
+        <span className="event-promo-art-label">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
+        <span className="event-promo-tree" aria-hidden="true">
+          <span className="event-promo-tree-star">★</span>
+          <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
+          <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
+          <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
+          <span className="event-promo-tree-trunk"/>
+        </span>
+        <span className="event-promo-art-caption">РОЗЫГРЫШ ПРИЗА</span>
+        <span className="event-promo-price-tag"><strong>500 ₽</strong><small>цель</small></span>
+      </span>
+      <span className="event-promo-copy"><span className="event-promo-status">АКТИВНОЕ МЕРОПРИЯТИЕ</span><strong>Счастливая копилка</strong><span>Переплаты по заказам пополняют призовой фонд. Когда он достигнет 500 ₽, владелец вручную проведёт розыгрыш.</span><span className="event-promo-more">Участвовать и посмотреть итоги <ChevronRight size={15}/></span></span>
+    </button>
+    <button className="event-promo-card" onClick={onOpenEvent}>
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
     {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
       <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
@@ -671,7 +688,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   </>;
 }
 function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
-  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []), {t:"Счастливая копилка",d:"Текущая сумма, победители и архив розыгрышей",i:<Star/>,p:"savings-pot" as Page},{t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"privacy" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"terms" as Page}];
+  const items = [...(isOwner ? [{t:"Админ-панель",d:"Управление T2 Giga",i:<ShieldCheck/>,p:"admin" as Page}] : []),{t:"Отзывы",d:"Исторические отзывы и новые оценки",i:<MessageCircle/>,p:"reviews" as Page},{t:"Журнал продаж",d:"Публичные события передачи ГБ",i:<History/>,p:"log" as Page},{t:"Помощь",d:"Инструкция и ответы на вопросы",i:<CircleHelp/>,p:"help" as Page},{t:"Политика конфиденциальности",d:"Обработка персональных данных",i:<FileText/>,p:"privacy" as Page},{t:"Условия покупки",d:"Правила оформления и получения ГБ",i:<BookOpen/>,p:"terms" as Page}];
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
 }
 function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
