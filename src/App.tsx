@@ -723,6 +723,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [reviewActionId,setReviewActionId] = useState("");
   const [retryingReviewAlertId,setRetryingReviewAlertId] = useState("");
   const [reviewAlertMessages,setReviewAlertMessages] = useState<Record<string,string>>({});
+  const [rejectionRetryEvents,setRejectionRetryEvents] = useState<Record<string,string>>({});
+  const [retryingRejectionEventId,setRetryingRejectionEventId] = useState("");
+  const [rejectionRetryMessages,setRejectionRetryMessages] = useState<Record<string,string>>({});
   const [historicalReviewsLoading,setHistoricalReviewsLoading] = useState(false);
   const [historicalReviewsError,setHistoricalReviewsError] = useState("");
   const [promoError,setPromoError] = useState("");
@@ -845,6 +848,25 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setReviewAlertMessages(old=>({...old,[reviewId]:"Не удалось отправить уведомление. Можно повторить попытку позже."}));
     } finally {setRetryingReviewAlertId("");}
   };
+  const retryReviewRejectionAlert = async(eventId:string)=>{
+    if(!supabase||retryingRejectionEventId)return;
+    setRetryingRejectionEventId(eventId);
+    setRejectionRetryMessages(old=>({...old,[eventId]:""}));
+    try {
+      let result=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+      if(result.error||result.data?.delivery==="failed"){
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        result=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+      }
+      if(result.error)throw result.error;
+      const delivery=result.data?.delivery;
+      const message=delivery==="sent"?"Уведомление покупателю отправлено.":delivery==="already_sent"?"Уведомление уже было отправлено.":delivery==="already_processing"?"Отправка уже выполняется. Повторите позже.":delivery==="not_linked"?"Покупатель ещё не подключил Telegram.":delivery==="failed"?"Telegram не доставил уведомление. Повторите позже.":"Не удалось подтвердить отправку.";
+      setRejectionRetryMessages(old=>({...old,[eventId]:message}));
+      if(delivery==="sent"||delivery==="already_sent")setRejectionRetryEvents(old=>{const next={...old};delete next[eventId];return next;});
+    } catch(error) {
+      setRejectionRetryMessages(old=>({...old,[eventId]:"Не удалось отправить уведомление. Можно повторить попытку позже."}));
+    } finally {setRetryingRejectionEventId("");}
+  };
   const setReviewPublished = async(reviewId:string,published:boolean)=>{
     if(!supabase||reviewActionId)return;
     setReviewActionId(reviewId);setReviewsError("");
@@ -877,10 +899,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           deliveryResult=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
         }
         const {data:delivery,error:deliveryError}=deliveryResult;
-        if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked")
-          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(delivery?.message||delivery?.delivery||"не удалось отправить уведомление"));
+        if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked"){
+          setRejectionRetryEvents(old=>({...old,[eventId]:eventId}));
+          setRejectionRetryMessages(old=>({...old,[eventId]:delivery?.message||"Уведомление не доставлено. Доступен повтор."}));
+          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление покупателю требует повторной отправки.");
+        }
       } catch(error) {
-        setReviewsError("Отзыв отклонён, причина сохранена, но не удалось проверить отправку уведомления: "+("внутренняя ошибка"));
+        setRejectionRetryEvents(old=>({...old,[eventId]:eventId}));
+        setRejectionRetryMessages(old=>({...old,[eventId]:"Не удалось проверить доставку. Повторите отправку."}));
+        setReviewsError("Отзыв отклонён, причина сохранена, но статус уведомления не подтверждён.");
       }
     } catch(error) {
       setReviewsError("Не удалось отклонить отзыв: "+("внутренняя ошибка"));
@@ -1454,6 +1481,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Новые отзывы ждут ручного одобрения. Отклонённые отзывы удаляются безвозвратно.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
       {reviewsError&&<div className="admin-message admin-error" role="alert">{reviewsError}<button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Повторить загрузку</button></div>}
+      {Object.keys(rejectionRetryEvents).length>0&&<div className="admin-message admin-error" role="status"><b>Повторная отправка уведомлений об отклонении</b>{Object.keys(rejectionRetryEvents).map(eventId=><div key={eventId}><span className="hint">{rejectionRetryMessages[eventId]||"Уведомление ожидает повторной отправки."}</span><button className="button button-outline small" onClick={()=>void retryReviewRejectionAlert(eventId)} disabled={!!retryingRejectionEventId}>{retryingRejectionEventId===eventId?"Отправляем…":"Повторить уведомление покупателю"}</button></div>)}</div>}
       {reviewsLoading?<p className="hint">Загружаем отзывы…</p>:!reviewsError&&adminReviews.length===0?<p className="hint">Новых отзывов пока нет.</p>:!reviewsError&&<div className="admin-order-list">{adminReviews.map(review=>{
         const supplier=suppliers.find(item=>item.id===review.supplier_id);
         return <article className="admin-order" key={review.id}>
