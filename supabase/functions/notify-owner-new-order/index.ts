@@ -15,7 +15,7 @@ async function sendTelegram(token: string, chatId: number, message: string) {
     body: JSON.stringify({ chat_id: chatId, text: message }),
   });
   const result = await response.json();
-  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
+  if (!response.ok || !result.ok) throw new Error("Telegram delivery failed");
 }
 
 function escapeHtml(value: string) {
@@ -36,7 +36,7 @@ async function sendBuyerTelegram(token: string, chatId: number, message: string)
     }),
   });
   const result = await response.json();
-  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
+  if (!response.ok || !result.ok) throw new Error("Telegram buyer delivery failed");
 }
 
 Deno.serve(async (req) => {
@@ -50,9 +50,13 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("Authorization");
   if (!authorization) return json({ error: "Требуется авторизация." }, 401);
 
-  let alertClaimed = false;
-  let alertOrderId: string | null = null;
-  let admin: ReturnType<typeof createClient> | null = null;
+  const admin = createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  let ownerClaimed = false;
+  let buyerClaimed = false;
+  let orderId: string | null = null;
+
   try {
     const userClient = createClient(url, anonKey, {
       global: { headers: { Authorization: authorization } },
@@ -61,15 +65,10 @@ Deno.serve(async (req) => {
     if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
 
     const body = await req.json();
-    const orderId = body?.orderId;
-    alertOrderId = typeof orderId === "string" ? orderId : null;
-    if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) {
+    orderId = typeof body?.orderId === "string" ? body.orderId : null;
+    if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) {
       return json({ error: "Некорректный заказ." }, 400);
     }
-
-    admin = createClient(url, serviceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
 
     const { data: order, error: orderError } = await admin.from("orders")
       .select("id,customer_id,supplier_id,gigabytes,public_number,amount_kopecks,original_amount_kopecks,discount_kopecks,promo_code_id,status")
@@ -79,32 +78,31 @@ Deno.serve(async (req) => {
       return json({ error: "Заказ не найден или не принадлежит пользователю." }, 404);
     }
 
-    // Atomically claim a new alert or retry a failed/abandoned attempt.
-    const { data: claimed, error: claimError } = await admin.rpc("claim_owner_order_alert", { p_order_id: orderId });
-    if (claimError) throw claimError;
-    if (!claimed) return json({ ok: true, delivery: "already_processed" });
-    alertClaimed = true;
+    // Owner and buyer deliveries have separate atomic claims and separate outcomes.
+    const { data: ownerClaim, error: ownerClaimError } = await admin.rpc(
+      "claim_owner_order_alert", { p_order_id: orderId },
+    );
+    if (ownerClaimError) throw ownerClaimError;
+    ownerClaimed = ownerClaim === true;
 
-    const [{ data: owner, error: ownerError }, { data: buyer, error: buyerError }, { data: supplier, error: supplierError }] =
-      await Promise.all([
-        admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
-        admin.from("profiles").select("display_name,telegram_username,telegram_id,telegram_chat_id").eq("id", order.customer_id).single(),
-        admin.from("suppliers").select("name").eq("id", order.supplier_id).single(),
-      ]);
+    const { data: buyerClaim, error: buyerClaimError } = await admin.rpc(
+      "claim_owner_order_buyer_delivery", { p_order_id: orderId },
+    );
+    if (buyerClaimError) throw buyerClaimError;
+    buyerClaimed = buyerClaim === true;
+
+    const [
+      { data: owner, error: ownerError },
+      { data: buyer, error: buyerError },
+      { data: supplier, error: supplierError },
+    ] = await Promise.all([
+      admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
+      admin.from("profiles").select("display_name,telegram_username,telegram_id,telegram_chat_id").eq("id", order.customer_id).single(),
+      admin.from("suppliers").select("name").eq("id", order.supplier_id).single(),
+    ]);
     if (ownerError) throw ownerError;
     if (buyerError) throw buyerError;
     if (supplierError) throw supplierError;
-
-    if (!owner?.telegram_chat_id) {
-      const { error: notLinkedError } = await admin.from("owner_order_alerts").update({
-        telegram_delivery_status: "not_linked",
-        telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
-      }).eq("order_id", orderId);
-      if (notLinkedError) throw notLinkedError;
-      alertClaimed = false;
-      return json({ ok: true, delivery: "not_linked" });
-    }
-    if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
 
     let promoCode = "";
     if (order.promo_code_id) {
@@ -113,62 +111,127 @@ Deno.serve(async (req) => {
       if (promoError) throw promoError;
       promoCode = promo?.code ?? "";
     }
-    const buyerName = buyer.display_name || (buyer.telegram_id ? `Telegram ${buyer.telegram_id}` : "Покупатель");
-    const username = buyer.telegram_username ? `@ ${buyer.telegram_username.replace(/^@/, "")}`.replace("@ ", "@") : "не указан";
+
     const original = Number(order.original_amount_kopecks ?? order.amount_kopecks);
     const discount = Number(order.discount_kopecks ?? 0);
     const orderNumber = `ORD-${String(order.public_number).padStart(6, "0")}`;
-    const lines = [
-      "Новый заказ",
-      "",
-      `Заказ ${orderNumber} на ${order.gigabytes} ГБ — зарезервирован.`,
-      "",
-      `Покупатель: ${buyerName}`,
-      `Telegram: ${username}`,
-      `Поставщик: ${supplier.name}`,
-      `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
-      promoCode ? `Промокод: ${promoCode}` : "",
-      discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽ (до скидки ${(original / 100).toLocaleString("ru-RU")} ₽)` : "",
-    ].filter(Boolean);
 
-    await sendTelegram(botToken, Number(owner.telegram_chat_id), lines.join("\n"));
-    const { error: sentUpdateError } = await admin.from("owner_order_alerts").update({
-      telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
-    }).eq("order_id", orderId);
-    if (sentUpdateError) throw sentUpdateError;
-    alertClaimed = false;
-
-    // Buyer notification is independent from the owner's alert and never changes order state.
-    let buyerDelivery = "not_linked";
-    if (buyer.telegram_chat_id) {
-      const buyerLines = [
-        "Изменение статуса заказа",
-        "",
-        `Заказ ORD-${String(order.public_number).padStart(6, "0")} на ${order.gigabytes} ГБ — принят.`,
-        "",
-        "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
-        `Поставщик: ${escapeHtml(supplier.name)}`,
-        `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
-        promoCode ? `Промокод: ${escapeHtml(promoCode)}` : "",
-        discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
-        '<a href="https://t.me/T2_Giga?direct">Связаться с владельцем</a>',
-      ].filter(Boolean);
-      try {
-        await sendBuyerTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
-        buyerDelivery = "sent";
-      } catch (buyerError) {
-        buyerDelivery = "failed";
-    console.error("notify-owner-new-order: internal error");
+    let ownerDelivery = "already_processed_or_in_progress";
+    if (ownerClaimed) {
+      if (!owner?.telegram_chat_id) {
+        const { error } = await admin.from("owner_order_alerts").update({
+          telegram_delivery_status: "not_linked",
+          telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
+        }).eq("order_id", orderId);
+        if (error) throw error;
+        ownerDelivery = "not_linked";
+      } else if (!botToken) {
+        const { error } = await admin.from("owner_order_alerts").update({
+          telegram_delivery_status: "failed",
+          telegram_error: "Не удалось отправить уведомление.",
+        }).eq("order_id", orderId);
+        if (error) throw error;
+        ownerDelivery = "failed";
+      } else {
+        const buyerName = buyer.display_name || (buyer.telegram_id ? `Telegram ${buyer.telegram_id}` : "Покупатель");
+        const username = buyer.telegram_username ? `@${buyer.telegram_username.replace(/^@/, "")}` : "не указан";
+        const ownerLines = [
+          "Новый заказ",
+          "",
+          `Заказ ${orderNumber} на ${order.gigabytes} ГБ — зарезервирован.`,
+          "",
+          `Покупатель: ${buyerName}`,
+          `Telegram: ${username}`,
+          `Поставщик: ${supplier.name}`,
+          `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
+          promoCode ? `Промокод: ${promoCode}` : "",
+          discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽ (до скидки ${(original / 100).toLocaleString("ru-RU")} ₽)` : "",
+        ].filter(Boolean);
+        try {
+          await sendTelegram(botToken, Number(owner.telegram_chat_id), ownerLines.join("\n"));
+          const { error } = await admin.from("owner_order_alerts").update({
+            telegram_delivery_status: "sent", telegram_error: null, sent_at: new Date().toISOString(),
+          }).eq("order_id", orderId);
+          if (error) throw error;
+          ownerDelivery = "sent";
+          ownerClaimed = false;
+        } catch {
+          await admin.from("owner_order_alerts").update({
+            telegram_delivery_status: "failed",
+            telegram_error: "Не удалось отправить уведомление.",
+          }).eq("order_id", orderId);
+          ownerDelivery = "failed";
+          ownerClaimed = false;
+          console.error("notify-owner-new-order: owner delivery failed.");
+        }
       }
+      ownerClaimed = false;
     }
-    return json({ ok: true, owner_delivery: "sent", buyer_delivery: buyerDelivery });
-  } catch (error) {
-    if (alertClaimed && admin) {
-      const { error: failedUpdateError } = await admin.from("owner_order_alerts").update({
+
+    let buyerDelivery = "already_processed_or_in_progress";
+    if (buyerClaimed) {
+      if (!buyer.telegram_chat_id) {
+        const { error } = await admin.from("owner_order_alerts").update({
+          buyer_telegram_delivery_status: "not_linked",
+          buyer_telegram_error: "Покупатель ещё не подключил Telegram-бота командой /start.",
+        }).eq("order_id", orderId);
+        if (error) throw error;
+        buyerDelivery = "not_linked";
+      } else if (!botToken) {
+        const { error } = await admin.from("owner_order_alerts").update({
+          buyer_telegram_delivery_status: "failed",
+          buyer_telegram_error: "Не удалось отправить уведомление.",
+        }).eq("order_id", orderId);
+        if (error) throw error;
+        buyerDelivery = "failed";
+      } else {
+        const buyerLines = [
+          "Изменение статуса заказа",
+          "",
+          `Заказ ${orderNumber} на ${order.gigabytes} ГБ — принят.`,
+          "",
+          "Владелец свяжется с вами для согласования оплаты и передачи гигабайтов.",
+          `Поставщик: ${escapeHtml(supplier.name)}`,
+          `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
+          promoCode ? `Промокод: ${escapeHtml(promoCode)}` : "",
+          discount > 0 ? `Скидка: ${(discount / 100).toLocaleString("ru-RU")} ₽` : "",
+          '<a href="https://t.me/T2_Giga?direct">Связаться с владельцем</a>',
+        ].filter(Boolean);
+        try {
+          await sendBuyerTelegram(botToken, Number(buyer.telegram_chat_id), buyerLines.join("\n"));
+          const { error } = await admin.from("owner_order_alerts").update({
+            buyer_telegram_delivery_status: "sent",
+            buyer_telegram_error: null,
+          }).eq("order_id", orderId);
+          if (error) throw error;
+          buyerDelivery = "sent";
+          buyerClaimed = false;
+        } catch {
+          await admin.from("owner_order_alerts").update({
+            buyer_telegram_delivery_status: "failed",
+            buyer_telegram_error: "Не удалось отправить уведомление.",
+          }).eq("order_id", orderId);
+          buyerDelivery = "failed";
+          buyerClaimed = false;
+          console.error("notify-owner-new-order: buyer delivery failed.");
+        }
+      }
+      buyerClaimed = false;
+    }
+
+    return json({ ok: true, owner_delivery: ownerDelivery, buyer_delivery: buyerDelivery });
+  } catch {
+    if (ownerClaimed && orderId) {
+      await admin.from("owner_order_alerts").update({
         telegram_delivery_status: "failed",
         telegram_error: "Не удалось отправить уведомление.",
-      }).eq("order_id", alertOrderId ?? "");
-      if (failedUpdateError) console.error("Internal diagnostic update failed.");
+      }).eq("order_id", orderId);
+    }
+    if (buyerClaimed && orderId) {
+      await admin.from("owner_order_alerts").update({
+        buyer_telegram_delivery_status: "failed",
+        buyer_telegram_error: "Не удалось отправить уведомление.",
+      }).eq("order_id", orderId);
     }
     console.error("notify-owner-new-order: internal error");
     return json({ error: "Не удалось отправить уведомление. Попробуйте позже." }, 500);
