@@ -604,8 +604,16 @@ function NewYearEventPage() {
       <span className="new-year-event-kicker">T2 GIGA · НОВОГОДНЕЕ ПРЕДЛОЖЕНИЕ</span>
       <span className="new-year-event-spark new-year-event-spark-one">✦</span>
       <span className="new-year-event-spark new-year-event-spark-two">✧</span>
-      <div className="new-year-event-price"><strong>6,50 ₽</strong><span>за 1 ГБ</span></div>
+      <span className="event-promo-tree new-year-event-tree" aria-hidden="true">
+        <span className="event-promo-tree-star">✦</span>
+        <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
+        <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
+        <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
+        <span className="event-promo-tree-trunk"/>
+        <i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/>
+      </span>
       <span className="new-year-event-hero-caption">СПЕЦИАЛЬНАЯ ЦЕНА ОТ НИКИТЫ</span>
+      <span className="event-promo-price-tag new-year-event-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
     </div>
     <div className="new-year-event-content">
       <span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span>
