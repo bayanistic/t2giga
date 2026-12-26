@@ -928,7 +928,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase)return;
     setBroadcastBusy("preview");setBroadcastError("");setBroadcastResult("");
     const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"preview",message:broadcastMessage.trim()||"Проверка"}});
-    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось посчитать получателей.");
+    if(error||!data?.ok)setBroadcastError("Не удалось посчитать получателей. Попробуйте позже.");
     else setBroadcastRecipients(Number(data.recipients??0));
     setBroadcastBusy("");
   };
@@ -936,7 +936,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase||broadcastBusy||!broadcastMessage.trim())return;
     setBroadcastBusy("test");setBroadcastError("");setBroadcastResult("");
     const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"test",message:broadcastMessage.trim()}});
-    if(error||!data?.ok)setBroadcastError(error?.message||data?.error||"Не удалось отправить тест.");
+    if(error||!data?.ok)setBroadcastError("Не удалось отправить тест. Попробуйте позже.");
     else setBroadcastResult("Тестовое сообщение отправлено владельцу в Telegram.");
     setBroadcastBusy("");
   };
@@ -945,7 +945,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBroadcastHistoryLoading(true);
     try{
       const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"history"}});
-      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось загрузить историю.");
+      if(error||!data?.ok)throw new Error("Не удалось загрузить историю рассылок. Попробуйте позже.");
       setBroadcastHistory(data.campaigns??[]);
     }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось загрузить историю рассылок.");}
     finally{setBroadcastHistoryLoading(false);}
@@ -955,7 +955,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
     try{
       const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"resume",campaignId}});
-      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось продолжить рассылку.");
+      if(error||!data?.ok)throw new Error("Не удалось продолжить рассылку. Попробуйте позже.");
       setBroadcastResult(data.hasMore
         ? `Обработана часть рассылки: отправлено ${data.sent} из ${data.total}. Осталось в очереди: ${data.pending}. Можно продолжить ещё раз.`
         : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего: ${data.total}.`);
@@ -969,7 +969,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
     try{
       const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:broadcastMessage.trim(),requestId:crypto.randomUUID()}});
-      if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось выполнить рассылку.");
+      if(error||!data?.ok)throw new Error("Не удалось выполнить рассылку. Попробуйте позже.");
       setBroadcastResult(data.hasMore
         ? `Первая часть отправлена: ${data.sent} из ${data.total}. В очереди осталось: ${data.pending}. Продолжите рассылку в истории ниже.`
         : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
