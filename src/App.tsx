@@ -210,10 +210,21 @@ export default function App() {
       if (error) throw error;
       const orderId = String(data);
       // Alert the owner after the order transaction succeeds; the server verifies ownership and deduplicates by order ID.
-      const { error: ownerAlertError } = await supabase.functions.invoke("notify-owner-new-order", {
+      let ownerAlertResult = await supabase.functions.invoke("notify-owner-new-order", {
         body: { orderId },
       });
-      if (ownerAlertError) console.error("Owner new-order Telegram alert failed.");
+      for (let attempt = 0; attempt < 1; attempt += 1) {
+        const delivery = ownerAlertResult.data as { owner_delivery?: string; buyer_delivery?: string } | null;
+        const needsRetry = Boolean(ownerAlertResult.error)
+          || delivery?.owner_delivery === "failed"
+          || delivery?.buyer_delivery === "failed";
+        if (!needsRetry) break;
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        ownerAlertResult = await supabase.functions.invoke("notify-owner-new-order", {
+          body: { orderId },
+        });
+      }
+      if (ownerAlertResult.error) console.error("Owner new-order Telegram alert failed.");
       const { data: createdOrder, error: numberError } = await supabase.from("orders").select("public_number,amount_kopecks,discount_kopecks").eq("id", orderId).single();
       try {
         const raw = window.localStorage.getItem(pendingOrderKeysStorage);
