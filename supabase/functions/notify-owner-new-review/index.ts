@@ -38,9 +38,13 @@ Deno.serve(async (req) => {
     alertReviewId = typeof reviewId === "string" ? reviewId : null;
     if (typeof reviewId !== "string" || !/^[0-9a-f-]{36}$/i.test(reviewId)) return json({ error: "Некорректный отзыв." }, 400);
     admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,order_id,rating,body,author_name,is_anonymous,supplier_id").eq("id", reviewId).maybeSingle();
+    const { data: callerProfile, error: callerProfileError } = await admin.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
+    if (callerProfileError) throw callerProfileError;
+    const isOwner = callerProfile?.role === "owner";
+    const { data: review, error: reviewError } = await admin.from("reviews").select("id,customer_id,order_id,rating,body,author_name,is_anonymous,supplier_id,is_published").eq("id", reviewId).maybeSingle();
     if (reviewError) throw reviewError;
-    if (!review || review.customer_id !== userData.user.id) return json({ error: "Отзыв не найден или не принадлежит пользователю." }, 404);
+    if (!review || (review.customer_id !== userData.user.id && !isOwner)) return json({ error: "Отзыв не найден или доступ запрещён." }, 404);
+    if (review.is_published) return json({ ok: true, delivery: "already_processed" });
     const { data: order, error: orderError } = await admin.from("orders")
       .select("public_number,gigabytes").eq("id", review.order_id).single();
     if (orderError) throw orderError;
