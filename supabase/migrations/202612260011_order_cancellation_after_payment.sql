@@ -115,7 +115,7 @@ begin
       when 'cancelled' then 'отменён.'
       when 'expired' then 'закрыт.'
       else 'обновлён.'
-    end || E'\\n\\n' || v_body
+    end || E'\n\n' || v_body
   )
   on conflict (order_id, order_status) do nothing;
 end;
