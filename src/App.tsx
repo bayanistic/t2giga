@@ -581,13 +581,15 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         </span>
         <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
       </button>
-      <button className="event-promo-card" onClick={onOpenSavingsPot}>
-        <span className="event-promo-art">
-          <span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
-          <span className="event-promo-tree" aria-hidden="true"><span className="event-promo-tree-star">★</span><span className="event-promo-tree-layer event-promo-tree-layer-one"/><span className="event-promo-tree-layer event-promo-tree-layer-two"/><span className="event-promo-tree-layer event-promo-tree-layer-three"/><span className="event-promo-tree-trunk"/></span>
-          <span className="event-promo-art-caption">РОЗЫГРЫШ ПРИЗА</span><span className="event-promo-price-tag"><strong>500 ₽</strong><small>цель</small></span>
+      <button className="event-promo-card savings-event-card" onClick={onOpenSavingsPot}>
+        <span className="savings-event-art" aria-hidden="true">
+          <span className="savings-art-ribbon">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
+          <span className="savings-coin savings-coin-one">₽</span><span className="savings-coin savings-coin-two">₽</span><span className="savings-coin savings-coin-three">₽</span>
+          <span className="savings-pig"><i className="savings-pig-ear"/><i className="savings-pig-leg savings-pig-leg-one"/><i className="savings-pig-leg savings-pig-leg-two"/><i className="savings-pig-eye"/><i className="savings-pig-nose"/><i className="savings-pig-slot"/></span>
+          <span className="savings-gift savings-gift-one"><i/></span><span className="savings-gift savings-gift-two"><i/></span>
+          <span className="savings-art-title">СОБИРАЕМ ПРИЗЫ!</span><span className="savings-art-target">ЦЕЛЬ 500 ₽</span>
         </span>
-        <span className="event-promo-copy"><span className="event-promo-status">АКТИВНОЕ МЕРОПРИЯТИЕ</span><strong>Счастливая копилка</strong><span>Переплаты по заказам пополняют призовой фонд. Когда он достигнет 500 ₽, владелец вручную проведёт розыгрыш.</span><span className="event-promo-more">Участвовать и посмотреть итоги <ChevronRight size={15}/></span></span>
+        <span className="event-promo-copy"><span className="event-promo-status savings-event-status">РОЗЫГРЫШ ПРИЗОВ</span><strong>Счастливая копилка</strong><span>Копим монеты вместе: достигнем 500 ₽ — владелец проведёт розыгрыш подарка среди участников.</span><span className="event-promo-more">Заглянуть в копилку <ChevronRight size={15}/></span></span>
       </button>
     </> : <>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
@@ -2078,7 +2080,14 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const prizeLabels:Record<string,string>={ozon:"Сертификат Ozon",wildberries:"Сертификат Wildberries",yandex_market:"Сертификат Яндекс Маркета",cash:"Денежный приз"};
   const prizeOptions=<><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></>;
   return <>
-    <SectionTitle eyebrow="АКЦИЯ" title="Счастливая копилка" description="Переплаты по заказам пополняют общий призовой фонд. Когда фонд достигает цели, владелец вручную запускает розыгрыш."/>
+    <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Каждая переплата помогает наполнить призовой фонд. Когда соберём 500 ₽, владелец вручную проведёт розыгрыш."/>
+    <section className="savings-event-hero" aria-label="Счастливая копилка — монеты и подарки">
+      <span className="savings-hero-kicker">КОПИМ ВМЕСТЕ · ВЫИГРЫВАЕМ ВМЕСТЕ</span>
+      <span className="savings-hero-coin savings-hero-coin-one">₽</span><span className="savings-hero-coin savings-hero-coin-two">₽</span><span className="savings-hero-coin savings-hero-coin-three">₽</span>
+      <span className="savings-hero-pig"><i className="savings-pig-ear"/><i className="savings-pig-leg savings-pig-leg-one"/><i className="savings-pig-leg savings-pig-leg-two"/><i className="savings-pig-eye"/><i className="savings-pig-nose"/><i className="savings-pig-slot"/></span>
+      <span className="savings-hero-gift savings-hero-gift-one"><i/></span><span className="savings-hero-gift savings-hero-gift-two"><i/></span>
+      <span className="savings-hero-caption">500 ₽ <small>ПРИЗОВОЙ ФОНД</small></span>
+    </section>
     <section className="pot-current">
       <div className="pot-kicker">ТЕКУЩИЙ ПРИЗОВОЙ ФОНД</div>
       <div className="pot-balance">{money(balance/100)} <span>из {money(target/100)}</span></div>
