@@ -1298,16 +1298,20 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setSavingReceivedAmount(order.id);
     setReceivedAmountMessages(old=>({...old,[order.id]:""}));
     try{
-      const {error}=await supabase.rpc("owner_set_order_received_amount",{
+      const {data:result,error}=await supabase.rpc("owner_set_order_received_amount",{
         p_order_id:order.id,p_received_amount_kopecks:kopecks
       });
       if(error)throw error;
       setOrders(old=>old.map(item=>item.id===order.id?{...item,received_amount_kopecks:kopecks}:item));
       setReceivedAmountInputs(old=>({...old,[order.id]:(kopecks/100).toFixed(2)}));
       const overpayment=Math.max(0,kopecks-Number(order.amount_kopecks??0));
-      setReceivedAmountMessages(old=>({...old,[order.id]:overpayment>0
-        ? `Сохранено. Переплата: ${money(overpayment/100)}.`
-        : "Сумма сохранена. Переплаты нет."
+      setReceivedAmountMessages(old=>({...old,[order.id]:result?.status==="public_name_required"
+        ? `Сумма сохранена, переплата ${money(overpayment/100)} пока не включена в копилку: покупателю нужно указать имя для розыгрышей в профиле. После этого сохраните сумму ещё раз.`
+        : result?.draw_completed
+          ? `Сохранено. Переплата ${money(overpayment/100)} учтена. Копилка достигла цели — победитель выбран автоматически.`
+          : overpayment>0
+            ? `Сохранено. Переплата ${money(overpayment/100)} учтена в копилке.`
+            : "Сумма сохранена. Переплаты нет."
       }));
     }catch{
       setReceivedAmountMessages(old=>({...old,[order.id]:"Не удалось сохранить полученную сумму. Проверьте соединение и повторите."}));
@@ -1986,7 +1990,7 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
       <div className="pot-archive">{(data.archive as any[]).map((cycle:any)=><article className="pot-result" key={cycle.cycle_number}>
         <div className="pot-result-top"><b>Розыгрыш №{cycle.cycle_number}</b><span>{cycle.completed_at?new Date(cycle.completed_at).toLocaleDateString("ru-RU"):""}</span></div>
         <div className="pot-winner"><span>Победитель</span><strong>{cycle.winner_display_name}</strong></div>
-        <div className="pot-result-meta"><span>Фонд: {money(Number(cycle.balance_kopecks)/100)}</span><span>Участников: {cycle.participant_count}</span></div>
+        <div className="pot-result-meta"><span>Фонд: {money(Number(cycle.drawn_amount_kopecks??cycle.balance_kopecks)/100)}</span><span>Участников: {cycle.participant_count}</span></div>
         {cycle.prize_choice&&<p className="pot-prize">Приз: {prizeLabels[cycle.prize_choice]??cycle.prize_choice}</p>}
         {cycle.is_winner&&!cycle.prize_choice&&<div className="pot-prize-picker"><b>Поздравляем! Выберите свой приз:</b><select className="field" value={prizeChoice} onChange={event=>setPrizeChoice(event.target.value)}><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></select><button className="button button-primary" disabled={savingPrize===cycle.cycle_number} onClick={()=>void choosePrize(Number(cycle.cycle_number))}>{savingPrize===cycle.cycle_number?"Сохраняем…":"Подтвердить приз"}</button></div>}
       </article>)}</div>}
