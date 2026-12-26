@@ -1308,7 +1308,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setReceivedAmountMessages(old=>({...old,[order.id]:result?.status==="public_name_required"
         ? `Сумма сохранена, переплата ${money(overpayment/100)} пока не включена в копилку: покупателю нужно указать имя для розыгрышей в профиле. После этого сохраните сумму ещё раз.`
         : result?.draw_completed
-          ? `Сохранено. Переплата ${money(overpayment/100)} учтена. Копилка достигла цели — победитель выбран автоматически.`
+          ? `Сохранено. Переплата ${money(overpayment/100)} учтена. Копилка достигла цели — после проверки участников можно вручную начать розыгрыш.`
           : overpayment>0
             ? `Сохранено. Переплата ${money(overpayment/100)} учтена в копилке.`
             : "Сумма сохранена. Переплаты нет."
@@ -1935,6 +1935,7 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const [refreshKey,setRefreshKey]=useState(0);
   const [prizeChoice,setPrizeChoice]=useState("ozon");
   const [savingPrize,setSavingPrize]=useState<number|null>(null);
+  const [drawing,setDrawing]=useState(false);
   const [message,setMessage]=useState("");
   useEffect(()=>{
     let active=true;
@@ -1952,21 +1953,33 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
         }
         if(active){setData(publicState);setOwnerData(privateState);}
       }catch{
-        if(active)setError("Не удалось загрузить данные копилки. Проверьте, что миграция копилки применена в Supabase.");
+        if(active)setError("Не удалось загрузить данные копилки. Проверьте, что миграции копилки применены в Supabase.");
       }finally{if(active)setLoading(false);}
     }
     void load();
     return ()=>{active=false;};
   },[isOwner,refreshKey]);
-  const choosePrize=async(cycleNumber:number)=>{
+  const drawPot=async()=>{
+    if(!supabase||drawing||balance<target)return;
+    if(!window.confirm("Начать розыгрыш? Победитель будет выбран случайно, а текущий список участников зафиксируется."))return;
+    setDrawing(true);setMessage("");
+    try{
+      const {data:result,error}=await supabase.rpc("savings_pot_draw");
+      if(error)throw error;
+      setMessage("Розыгрыш №"+result.cycle_number+" завершён. Победитель: "+result.winner_display_name+".");
+      setRefreshKey(v=>v+1);
+    }catch{setMessage("Не удалось провести розыгрыш. Проверьте сумму копилки и повторите.");}
+    finally{setDrawing(false);}
+  };
+  const saveActualPrize=async(cycleNumber:number)=>{
     if(!supabase||savingPrize!==null)return;
     setSavingPrize(cycleNumber);setMessage("");
     try{
-      const {error}=await supabase.rpc("savings_pot_choose_prize",{p_cycle_number:cycleNumber,p_prize_choice:prizeChoice});
+      const {error}=await supabase.rpc("savings_pot_set_actual_prize",{p_cycle_number:cycleNumber,p_prize_choice:prizeChoice});
       if(error)throw error;
-      setMessage("Выбор приза сохранён.");
+      setMessage("Фактически выданный приз сохранён в архиве.");
       setRefreshKey(v=>v+1);
-    }catch{setMessage("Не удалось сохранить выбор. Попробуйте ещё раз.");}
+    }catch{setMessage("Не удалось сохранить выданный приз. Попробуйте ещё раз.");}
     finally{setSavingPrize(null);}
   };
   const active=data?.active;
@@ -1974,25 +1987,27 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const target=Number(active?.target_kopecks??50000);
   const progress=target>0?Math.min(100,balance/target*100):0;
   const prizeLabels:Record<string,string>={ozon:"Сертификат Ozon",wildberries:"Сертификат Wildberries",yandex_market:"Сертификат Яндекс Маркета",cash:"Денежный приз"};
+  const prizeOptions=<><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></>;
   return <>
-    <SectionTitle eyebrow="АКЦИЯ" title="Счастливая копилка" description="Каждая переплата по заказу пополняет общий призовой фонд. Когда сумма достигает цели, система автоматически выбирает одного победителя."/>
+    <SectionTitle eyebrow="АКЦИЯ" title="Счастливая копилка" description="Переплаты по заказам пополняют общий призовой фонд. Когда фонд достигает цели, владелец вручную запускает розыгрыш."/>
     <section className="pot-current">
       <div className="pot-kicker">ТЕКУЩИЙ ПРИЗОВОЙ ФОНД</div>
       <div className="pot-balance">{money(balance/100)} <span>из {money(target/100)}</span></div>
       <div className="pot-track"><i style={{width:progress+"%"}}/></div>
-      <p>{Number(active?.rollover_kopecks??0)>0?"В этой копилке уже учтён перенос "+money(Number(active.rollover_kopecks)/100)+" с предыдущего розыгрыша.":"Когда фонд достигнет 500 ₽, будет выбран один победитель."}</p>
+      <p>{Number(active?.rollover_kopecks??0)>0?"В этой копилке уже учтён перенос "+money(Number(active.rollover_kopecks)/100)+" с предыдущего розыгрыша.":balance>=target?"Цель достигнута. Владелец может проверить участников и начать розыгрыш.":"Когда фонд достигнет 500 ₽, владелец сможет вручную начать розыгрыш."}</p>
+      {isOwner&&balance>=target&&<button className="button button-primary" disabled={drawing} onClick={()=>void drawPot()}>{drawing?"Проводим розыгрыш…":"Начать розыгрыш"}</button>}
     </section>
-    {!authenticated&&<p className="hint">Войдите через Telegram, чтобы участвовать в акции и выбрать приз в случае победы.</p>}
+    {!authenticated&&<p className="hint">Войдите через Telegram, чтобы участвовать в акции.</p>}
     {message&&<p className="hint" role="status">{message}</p>}
     <div className="pot-section-heading"><h2>Итоги розыгрышей</h2><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Обновить</button></div>
     {loading?<p className="hint">Загружаем данные копилки…</p>:error?<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить</button></div>:
-      (data?.archive??[]).length===0?<div className="empty-panel"><Star/><b>Первый розыгрыш ещё впереди</b><span>Здесь появятся имена победителей и итоги завершённых циклов.</span></div>:
+      (data?.archive??[]).length===0?<div className="empty-panel"><Star/><b>Первый розыгрыш ещё впереди</b><span>Здесь появятся имена победителей и сведения о выданных призах.</span></div>:
       <div className="pot-archive">{(data.archive as any[]).map((cycle:any)=><article className="pot-result" key={cycle.cycle_number}>
         <div className="pot-result-top"><b>Розыгрыш №{cycle.cycle_number}</b><span>{cycle.completed_at?new Date(cycle.completed_at).toLocaleDateString("ru-RU"):""}</span></div>
         <div className="pot-winner"><span>Победитель</span><strong>{cycle.winner_display_name}</strong></div>
         <div className="pot-result-meta"><span>Фонд: {money(Number(cycle.drawn_amount_kopecks??cycle.balance_kopecks)/100)}</span><span>Участников: {cycle.participant_count}</span></div>
-        {cycle.prize_choice&&<p className="pot-prize">Приз: {prizeLabels[cycle.prize_choice]??cycle.prize_choice}</p>}
-        {cycle.is_winner&&!cycle.prize_choice&&<div className="pot-prize-picker"><b>Поздравляем! Выберите свой приз:</b><select className="field" value={prizeChoice} onChange={event=>setPrizeChoice(event.target.value)}><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></select><button className="button button-primary" disabled={savingPrize===cycle.cycle_number} onClick={()=>void choosePrize(Number(cycle.cycle_number))}>{savingPrize===cycle.cycle_number?"Сохраняем…":"Подтвердить приз"}</button></div>}
+        <p className="pot-prize">{cycle.prize_choice?"Выданный приз: "+(prizeLabels[cycle.prize_choice]??cycle.prize_choice):"Приз ещё не отмечен владельцем."}</p>
+        {isOwner&&!cycle.prize_choice&&<div className="pot-prize-picker"><b>Какой приз фактически получил победитель?</b><select className="field" value={prizeChoice} onChange={event=>setPrizeChoice(event.target.value)}>{prizeOptions}</select><button className="button button-primary" disabled={savingPrize===cycle.cycle_number} onClick={()=>void saveActualPrize(Number(cycle.cycle_number))}>{savingPrize===cycle.cycle_number?"Сохраняем…":"Сохранить выданный приз"}</button></div>}
       </article>)}</div>}
     {isOwner&&<section className="pot-owner-panel">
       <h2>Список участников — только для владельца</h2>
