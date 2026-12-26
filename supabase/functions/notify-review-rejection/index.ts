@@ -22,15 +22,19 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const authorization = req.headers.get("Authorization");
   if (!authorization) return json({ error: "Требуется авторизация." }, 401);
+
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  let admin: ReturnType<typeof createClient> | null = null;
+  let claimedEventId: string | null = null;
+
   try {
     const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
-    const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: owner, error: ownerError } = await admin.from("profiles")
       .select("role").eq("id", userData.user.id).single();
     if (ownerError || owner?.role !== "owner") return json({ error: "Доступ только владельцу." }, 403);
@@ -44,6 +48,13 @@ Deno.serve(async (req) => {
     if (eventError || !event) return json({ error: "Событие отклонения не найдено." }, 404);
     if (event.telegram_delivery_status === "sent") return json({ ok: true, delivery: "already_sent" });
 
+    const { data: claimed, error: claimError } = await admin.rpc("claim_review_rejection_telegram_delivery", {
+      p_event_id: event.id,
+    });
+    if (claimError) throw claimError;
+    if (!claimed) return json({ ok: true, delivery: "already_processing" });
+    claimedEventId = event.id;
+
     const { data: order, error: orderError } = await admin.from("orders")
       .select("public_number,gigabytes").eq("id", event.order_id).single();
     if (orderError) throw orderError;
@@ -51,12 +62,15 @@ Deno.serve(async (req) => {
       .select("telegram_chat_id").eq("id", event.customer_id).single();
     if (profileError) throw profileError;
     if (!profile.telegram_chat_id) {
-      await admin.from("review_rejection_events").update({
+      const { error } = await admin.from("review_rejection_events").update({
         telegram_delivery_status: "not_linked", telegram_error: "Покупатель ещё не подключил Telegram-бота.",
       }).eq("id", event.id);
+      if (error) throw error;
+      claimedEventId = null;
       return json({ ok: true, delivery: "not_linked", message: "Покупатель ещё не подключил Telegram-бота." });
     }
-    if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
+    if (!botToken) throw new Error("Telegram bot is not configured.");
+
     try {
       await sendTelegram(botToken, Number(profile.telegram_chat_id), [
         "T2 Giga",
@@ -68,18 +82,28 @@ Deno.serve(async (req) => {
         "Отзыв не прошёл модерацию.",
         `Причина: ${event.reason}`,
       ].join("\n"));
-      await admin.from("review_rejection_events").update({
-        telegram_delivery_status: "sent", telegram_error: null,
-      }).eq("id", event.id);
-      return json({ ok: true, delivery: "sent" });
     } catch (sendError) {
-      const message = sendError instanceof Error ? sendError.message : "Telegram delivery failed";
-      await admin.from("review_rejection_events").update({
+      const { error } = await admin.from("review_rejection_events").update({
         telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
       }).eq("id", event.id);
+      if (error) throw error;
+      claimedEventId = null;
       return json({ ok: true, delivery: "failed", message: "Причина сохранена, но Telegram не доставил сообщение." });
     }
+
+    const { error: sentError } = await admin.from("review_rejection_events").update({
+      telegram_delivery_status: "sent", telegram_error: null,
+    }).eq("id", event.id);
+    if (sentError) throw sentError;
+    claimedEventId = null;
+    return json({ ok: true, delivery: "sent" });
   } catch (error) {
+    if (admin && claimedEventId) {
+      const { error: updateError } = await admin.from("review_rejection_events").update({
+        telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
+      }).eq("id", claimedEventId);
+      if (updateError) console.error("Internal diagnostic update failed.");
+    }
     console.error("notify-review-rejection: internal error");
     return json({ error: "Не удалось выполнить операцию. Попробуйте позже." }, 500);
   }
