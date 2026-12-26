@@ -585,7 +585,28 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         <span className="savings-event-art" aria-hidden="true">
           <span className="savings-art-ribbon">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
           <span className="savings-coin savings-coin-one">₽</span><span className="savings-coin savings-coin-two">₽</span><span className="savings-coin savings-coin-three">₽</span>
-          <span className="savings-vault" aria-hidden="true"><i className="savings-vault-slot"/><i className="savings-vault-rim"/><i className="savings-vault-coin"/></span>
+          <svg className="savings-bank-illustration" viewBox="0 0 240 170" role="img" aria-label="Стильная зелёная копилка с монетой">
+            <defs>
+              <linearGradient id="bankBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efffd0"/><stop offset=".48" stopColor="#b6ff35"/><stop offset="1" stopColor="#5e9d1c"/></linearGradient>
+              <linearGradient id="bankGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2b0"/><stop offset=".55" stopColor="#e9b94e"/><stop offset="1" stopColor="#a86a19"/></linearGradient>
+              <filter id="bankShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="7" floodColor="#000" floodOpacity=".42"/></filter>
+            </defs>
+            <g filter="url(#bankShadow)">
+              <path d="M66 54 54 24Q51 15 61 19L94 39Q121 28 151 42L177 20Q186 14 185 27L181 57Q199 75 198 101Q197 135 162 145L82 145Q42 139 37 108Q30 77 66 54Z" fill="url(#bankBody)" stroke="#6b9b2b" strokeWidth="3" strokeLinejoin="round"/>
+              <path d="M54 111Q44 130 57 143L77 143Q84 134 77 119M151 119Q145 134 155 144L177 144Q188 130 175 112" fill="#91d83a" stroke="#6b9b2b" strokeWidth="3"/>
+              <path d="M179 74Q205 65 218 82Q226 96 212 108Q197 120 178 107Z" fill="url(#bankBody)" stroke="#6b9b2b" strokeWidth="3"/>
+              <ellipse cx="211" cy="93" rx="8" ry="6" fill="#568b20"/><circle cx="208" cy="92" r="2" fill="#dfffad"/><circle cx="216" cy="95" r="2" fill="#dfffad"/>
+              <path d="M76 45Q81 32 91 40L103 51Q91 58 76 45Z" fill="#8fcb39" stroke="#6b9b2b" strokeWidth="2"/>
+              <ellipse cx="161" cy="73" rx="4" ry="5" fill="#20370d"/><circle cx="162" cy="71" r="1.5" fill="#fff"/>
+              <path d="M105 44h36" stroke="#426b18" strokeWidth="7" strokeLinecap="round"/><path d="M106 42h34" stroke="#eaffc7" strokeWidth="2" strokeLinecap="round" opacity=".8"/>
+              <path d="M94 91Q112 105 145 94" stroke="#fff" strokeWidth="3" opacity=".28" fill="none" strokeLinecap="round"/>
+            </g>
+            <g filter="url(#bankShadow)" transform="translate(113 3) rotate(8)">
+              <ellipse cx="0" cy="23" rx="15" ry="22" fill="url(#bankGold)" stroke="#9d6c20" strokeWidth="2"/>
+              <ellipse cx="0" cy="23" rx="9" ry="15" fill="none" stroke="#fff0b0" strokeWidth="2" opacity=".8"/>
+              <path d="M-5 23h10M0 17v12" stroke="#9d6c20" strokeWidth="2" strokeLinecap="round"/>
+            </g>
+          </svg>
           <span className="savings-gift savings-gift-one"><i/></span><span className="savings-gift savings-gift-two"><i/></span>
           <span className="savings-art-title">СОБИРАЕМ ПРИЗЫ!</span><span className="savings-art-target">ЦЕЛЬ 500 ₽</span>
         </span>
@@ -2084,7 +2105,28 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
     <section className="savings-event-hero" aria-label="Призовой фонд, монеты и подарки">
       <span className="savings-hero-kicker">T2 GIGA · ОБЩИЙ ПРИЗОВОЙ ФОНД</span>
       <span className="savings-hero-coin savings-hero-coin-one">₽</span><span className="savings-hero-coin savings-hero-coin-two">₽</span><span className="savings-hero-coin savings-hero-coin-three">₽</span>
-      <span className="savings-vault savings-vault-large"><i className="savings-vault-slot"/><i className="savings-vault-rim"/><i className="savings-vault-coin"/></span>
+      <svg className="savings-bank-illustration" viewBox="0 0 240 170" role="img" aria-label="Стильная зелёная копилка с монетой">
+            <defs>
+              <linearGradient id="bankBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efffd0"/><stop offset=".48" stopColor="#b6ff35"/><stop offset="1" stopColor="#5e9d1c"/></linearGradient>
+              <linearGradient id="bankGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2b0"/><stop offset=".55" stopColor="#e9b94e"/><stop offset="1" stopColor="#a86a19"/></linearGradient>
+              <filter id="bankShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="7" floodColor="#000" floodOpacity=".42"/></filter>
+            </defs>
+            <g filter="url(#bankShadow)">
+              <path d="M66 54 54 24Q51 15 61 19L94 39Q121 28 151 42L177 20Q186 14 185 27L181 57Q199 75 198 101Q197 135 162 145L82 145Q42 139 37 108Q30 77 66 54Z" fill="url(#bankBody)" stroke="#6b9b2b" strokeWidth="3" strokeLinejoin="round"/>
+              <path d="M54 111Q44 130 57 143L77 143Q84 134 77 119M151 119Q145 134 155 144L177 144Q188 130 175 112" fill="#91d83a" stroke="#6b9b2b" strokeWidth="3"/>
+              <path d="M179 74Q205 65 218 82Q226 96 212 108Q197 120 178 107Z" fill="url(#bankBody)" stroke="#6b9b2b" strokeWidth="3"/>
+              <ellipse cx="211" cy="93" rx="8" ry="6" fill="#568b20"/><circle cx="208" cy="92" r="2" fill="#dfffad"/><circle cx="216" cy="95" r="2" fill="#dfffad"/>
+              <path d="M76 45Q81 32 91 40L103 51Q91 58 76 45Z" fill="#8fcb39" stroke="#6b9b2b" strokeWidth="2"/>
+              <ellipse cx="161" cy="73" rx="4" ry="5" fill="#20370d"/><circle cx="162" cy="71" r="1.5" fill="#fff"/>
+              <path d="M105 44h36" stroke="#426b18" strokeWidth="7" strokeLinecap="round"/><path d="M106 42h34" stroke="#eaffc7" strokeWidth="2" strokeLinecap="round" opacity=".8"/>
+              <path d="M94 91Q112 105 145 94" stroke="#fff" strokeWidth="3" opacity=".28" fill="none" strokeLinecap="round"/>
+            </g>
+            <g filter="url(#bankShadow)" transform="translate(113 3) rotate(8)">
+              <ellipse cx="0" cy="23" rx="15" ry="22" fill="url(#bankGold)" stroke="#9d6c20" strokeWidth="2"/>
+              <ellipse cx="0" cy="23" rx="9" ry="15" fill="none" stroke="#fff0b0" strokeWidth="2" opacity=".8"/>
+              <path d="M-5 23h10M0 17v12" stroke="#9d6c20" strokeWidth="2" strokeLinecap="round"/>
+            </g>
+          </svg>
       <span className="savings-hero-gift savings-hero-gift-one"><i/></span><span className="savings-hero-gift savings-hero-gift-two"><i/></span>
       <span className="savings-hero-caption">500 ₽ <small>ЦЕЛЬ ОДНОГО РОЗЫГРЫША</small></span>
     </section>
