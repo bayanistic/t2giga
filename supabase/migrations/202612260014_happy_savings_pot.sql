@@ -276,6 +276,7 @@ as $$
         'participant_count', c.participant_count,
         'winner_display_name', c.winner_display_name,
         'prize_choice', c.prize_choice,
+        'is_winner', c.winner_customer_id = auth.uid(),
         'completed_at', c.completed_at
       ) order by c.cycle_number desc)
       from public.savings_pot_cycles c
@@ -328,7 +329,16 @@ begin
         'winner_customer_id', c.winner_customer_id,
         'winner_display_name', c.winner_display_name,
         'prize_choice', c.prize_choice,
-        'completed_at', c.completed_at
+        'completed_at', c.completed_at,
+        'participants', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'customer_id', p.customer_id,
+            'public_display_name', p.public_display_name,
+            'joined_at', p.joined_at
+          ) order by p.joined_at)
+          from public.savings_pot_participants p
+          where p.cycle_id = c.id
+        ), '[]'::jsonb)
       ) order by c.cycle_number desc)
       from public.savings_pot_cycles c
       where c.status = 'drawn'
