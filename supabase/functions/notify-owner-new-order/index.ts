@@ -74,8 +74,20 @@ Deno.serve(async (req) => {
       .select("id,customer_id,supplier_id,gigabytes,public_number,amount_kopecks,original_amount_kopecks,discount_kopecks,promo_code_id,status")
       .eq("id", orderId).maybeSingle();
     if (orderError) throw orderError;
-    if (!order || order.customer_id !== userData.user.id) {
+    if (!order) return json({ error: "Заказ не найден." }, 404);
+
+    const { data: callerProfile, error: callerProfileError } = await admin.from("profiles")
+      .select("role").eq("id", userData.user.id).maybeSingle();
+    if (callerProfileError) throw callerProfileError;
+    const callerIsOwner = callerProfile?.role === "owner";
+    if (!callerIsOwner && order.customer_id !== userData.user.id) {
       return json({ error: "Заказ не найден или не принадлежит пользователю." }, 404);
+    }
+
+    // Initial-order alerts are only valid while the order remains in its reserved state.
+    // Never let a manual retry resurrect an obsolete notice after a status transition.
+    if (order.status !== "reserved") {
+      return json({ ok: true, owner_delivery: "superseded", buyer_delivery: "superseded" });
     }
 
     // Owner and buyer deliveries have separate atomic claims and separate outcomes.
