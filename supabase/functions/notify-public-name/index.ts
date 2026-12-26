@@ -27,11 +27,15 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  let stage = "initialization";
   try {
+    stage = "user_auth";
     const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
+    stage = "service_client";
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    stage = "read_request";
     const body = await req.json();
     const requestId = body?.requestId;
     if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "Некорректный запрос." }, 400);
@@ -42,6 +46,7 @@ Deno.serve(async (req) => {
     if (requestError) throw requestError;
     if (!request) return json({ error: "Запрос имени не найден." }, 404);
 
+    stage = "read_caller";
     const { data: caller, error: callerError } = await admin.from("profiles")
       .select("role").eq("id", userData.user.id).single();
     if (callerError) throw callerError;
@@ -50,6 +55,7 @@ Deno.serve(async (req) => {
     let message = "";
 
     if (body?.action === "request") {
+      stage = "prepare_owner_notice";
       if (request.customer_id !== userData.user.id || request.status !== "pending" || isOwner) {
         return json({ error: "Доступ к запросу запрещён." }, 403);
       }
@@ -73,6 +79,7 @@ Deno.serve(async (req) => {
         "Откройте панель владельца → Модерация имён.",
       ].join("\n");
     } else if (body?.action === "decision") {
+      stage = "prepare_customer_notice";
       if (!isOwner || !["approved", "rejected"].includes(request.status)) {
         return json({ error: "Доступ к уведомлению запрещён." }, 403);
       }
@@ -88,11 +95,13 @@ Deno.serve(async (req) => {
       return json({ error: "Неизвестное действие." }, 400);
     }
 
+    stage = "telegram_delivery";
     if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
     await sendTelegram(botToken, chatId, message);
     return json({ ok: true, delivery: "sent" });
   } catch (error) {
-    console.error("notify-public-name: internal error");
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("notify-public-name failed at " + stage + ": " + detail);
     return json({ error: "Не удалось отправить уведомление." }, 500);
   }
 });
