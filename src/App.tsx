@@ -1250,7 +1250,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase||savingReceivedAmount)return;
     const raw=receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":(order.received_amount_kopecks/100).toFixed(2));
     const amount=Number(raw.replace(",", "."));
-    if(!raw.trim()||!Number.isFinite(amount)||amount<0||!/^\\d+(?:[.,]\\d{1,2})?$/.test(raw.trim())){
+    if(!raw.trim()||!Number.isFinite(amount)||amount<0||!/^\d+(?:[.,]\d{1,2})?$/.test(raw.trim())){
       setReceivedAmountMessages(old=>({...old,[order.id]:"Укажите корректную сумму в рублях, например 180 или 180,50."}));
       return;
     }
