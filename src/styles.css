@@ -579,3 +579,59 @@
 
 /* Anonymous review controls */
 .review-anonymous-option{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:10px 12px;background:#090b07;border:1px solid #2b3123;border-radius:9px;color:#e5e9df;cursor:pointer}.review-anonymous-option input{order:2;flex:0 0 auto;width:18px;height:18px;margin:0;accent-color:var(--green)}.review-form .admin-input:disabled{opacity:.45;cursor:not-allowed;background:#11140e;color:#858b7d}
+
+
+/* New Year event card and dedicated event details page */
+.event-promo-card{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);width:100%;padding:0;overflow:hidden;text-align:left;color:#f2f5eb;background:linear-gradient(145deg,#151b10,#080a07 75%);border:1px solid rgba(167,252,0,.32);border-radius:18px;cursor:pointer;transition:border-color .2s,transform .2s}
+.event-promo-card:hover,.event-promo-card:focus-visible{border-color:var(--green);outline:none}
+.event-promo-card:active{transform:scale(.99)}
+.event-promo-art{position:relative;display:flex;min-height:190px;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;padding:18px 10px;background:radial-gradient(ellipse at 50% 42%,rgba(167,252,0,.22),transparent 60%),linear-gradient(150deg,#1b2411,#090d07)}
+.event-promo-art:before,.event-promo-art:after{position:absolute;content:"";width:170px;height:170px;border:1px solid rgba(167,252,0,.13);border-radius:50%;pointer-events:none}
+.event-promo-art:before{top:-105px;left:-75px}
+.event-promo-art:after{right:-95px;bottom:-120px;width:220px;height:220px}
+.event-promo-spark{position:absolute;top:15px;right:18px;color:var(--green);font-size:27px;text-shadow:0 0 16px rgba(167,252,0,.65)}
+.event-promo-art-label,.event-promo-art-caption{position:relative;color:#c5d3b1;font-size:8px;font-weight:800;letter-spacing:.18em;text-align:center}
+.event-promo-art strong{position:relative;color:var(--green);font-size:clamp(29px,6vw,43px);line-height:1;font-weight:900;letter-spacing:-.07em;text-shadow:0 0 22px rgba(167,252,0,.2);white-space:nowrap}
+.event-promo-art strong small{font-size:13px;letter-spacing:0}
+.event-promo-copy{display:grid;align-content:center;justify-items:start;gap:10px;padding:18px}
+.event-promo-status{display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:5px 8px;border:1px solid rgba(167,252,0,.28);border-radius:20px;color:var(--green);font-size:8px;font-weight:850;letter-spacing:.1em}
+.event-promo-copy>strong{font-size:clamp(17px,3vw,23px);line-height:1.15;letter-spacing:-.04em}
+.event-promo-copy>span:not(.event-promo-status):not(.event-promo-date):not(.event-promo-more){color:#aab39c;font-size:11px;line-height:1.5}
+.event-promo-date{color:#d8e5c7;font-size:10px}
+.event-promo-more{display:inline-flex;align-items:center;gap:3px;margin-top:3px;color:var(--green);font-size:11px;font-weight:800}
+.new-year-event-page{overflow:hidden;border:1px solid #293321;border-radius:20px;background:#0b0e08}
+.new-year-event-hero{position:relative;display:flex;min-height:230px;flex-direction:column;align-items:center;justify-content:center;gap:13px;overflow:hidden;padding:28px 18px;background:radial-gradient(ellipse at 50% 48%,rgba(167,252,0,.2),transparent 58%),linear-gradient(145deg,#1a2311,#080b06 75%)}
+.new-year-event-hero:before,.new-year-event-hero:after{position:absolute;content:"";width:250px;height:250px;border:1px solid rgba(167,252,0,.12);border-radius:50%;pointer-events:none}
+.new-year-event-hero:before{top:-170px;left:-110px}
+.new-year-event-hero:after{right:-130px;bottom:-190px;width:330px;height:330px}
+.new-year-event-kicker,.new-year-event-hero-caption{position:relative;color:#bdc9ae;font-size:9px;font-weight:850;letter-spacing:.2em;text-align:center}
+.new-year-event-price{position:relative;display:grid;justify-items:center;gap:4px}
+.new-year-event-price strong{color:var(--green);font-size:clamp(58px,13vw,88px);line-height:1;font-weight:950;letter-spacing:-.09em;text-shadow:0 0 28px rgba(167,252,0,.22)}
+.new-year-event-price span{color:#e1ebd6;font-size:14px;font-weight:750}
+.new-year-event-spark{position:absolute;color:var(--green);text-shadow:0 0 16px rgba(167,252,0,.7)}
+.new-year-event-spark-one{top:28px;right:13%;font-size:35px}
+.new-year-event-spark-two{bottom:35px;left:14%;font-size:27px}
+.new-year-event-content{display:grid;gap:16px;padding:clamp(18px,4vw,30px)}
+.new-year-event-content h1{margin:0;font-size:clamp(26px,5vw,38px);line-height:1.08;letter-spacing:-.055em}
+.new-year-event-lead{margin:0;color:#c1c9b8;font-size:14px;line-height:1.65}
+.new-year-event-price-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.new-year-event-price-compare>div{display:grid;gap:8px;padding:15px;border:1px solid rgba(167,252,0,.2);border-radius:13px;background:linear-gradient(145deg,rgba(167,252,0,.07),#0b0e08)}
+.new-year-event-price-compare span{color:#aab39c;font-size:10px;line-height:1.4}
+.new-year-event-price-compare strong{color:var(--green);font-size:clamp(19px,4vw,25px);white-space:nowrap}
+.new-year-event-price-compare strong small{font-size:11px;color:#d4dfc8}
+.new-year-event-conditions{display:grid;gap:10px;padding:17px;border:1px solid #293321;border-radius:14px;background:#090c07}
+.new-year-event-conditions h2{margin:0;font-size:18px}
+.new-year-event-conditions ul{display:grid;gap:10px;margin:0;padding-left:19px;color:#c3cbbb;font-size:12px;line-height:1.65}
+.new-year-event-conditions li::marker{color:var(--green)}
+.new-year-event-note{display:flex;align-items:flex-start;gap:10px;padding:13px;border:1px solid rgba(167,252,0,.17);border-radius:12px;color:#b9c5ab;background:rgba(167,252,0,.045);font-size:11px;line-height:1.55}
+.new-year-event-note svg{flex:0 0 auto;color:var(--green)}
+@media(max-width:560px){
+ .event-promo-card{grid-template-columns:1fr}
+ .event-promo-art{min-height:155px}
+ .event-promo-copy{padding:16px}
+ .new-year-event-hero{min-height:205px}
+ .new-year-event-content{gap:14px}
+ .new-year-event-price-compare{gap:7px}
+ .new-year-event-price-compare>div{padding:12px 10px}
+ .new-year-event-price-compare strong{font-size:clamp(17px,5vw,22px)}
+}
