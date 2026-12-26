@@ -877,3 +877,7 @@
  .savings-event-hero .savings-bank-illustration{top:48%;width:min(72%,230px)}
  .savings-event-hero .savings-hero-caption{bottom:13px;font-size:20px}
 }
+
+
+/* Keep event cards visually separated in the events list. */
+.event-promo-card+.event-promo-card{margin-top:16px}
