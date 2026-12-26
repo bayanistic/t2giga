@@ -674,13 +674,52 @@ function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
   return <><SectionTitle eyebrow="НАВИГАЦИЯ" title="Ещё" description="Дополнительные разделы T2 Giga."/><div className="menu-list">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div></>;
 }
 function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
+  const [publicName,setPublicName]=useState("");
+  const [loadingName,setLoadingName]=useState(false);
+  const [savingName,setSavingName]=useState(false);
+  const [nameMessage,setNameMessage]=useState("");
   const items = [
     {t:"Мои заказы",d:"История покупок и статусы заказов",i:<ShoppingBag/>,p:"orders" as Page},
     {t:"Мои промокоды",d:"Персональные предложения для вашего аккаунта",i:<Ticket/>,p:"promos" as Page},
     {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
   ];
+  useEffect(()=>{
+    let active=true;
+    async function loadPublicName(){
+      if(!supabase||!authenticated)return;
+      setLoadingName(true);
+      try{
+        const {data:userData,error:userError}=await supabase.auth.getUser();
+        if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт.");
+        const {data,error}=await supabase.from("profiles").select("public_display_name").eq("id",userData.user.id).single();
+        if(error)throw error;
+        if(active)setPublicName(data?.public_display_name??"");
+      }catch{
+        if(active)setNameMessage("Не удалось загрузить публичное имя. Попробуйте обновить страницу.");
+      }finally{if(active)setLoadingName(false);}
+    }
+    void loadPublicName();
+    return ()=>{active=false;};
+  },[authenticated]);
+  const savePublicName=async()=>{
+    if(!supabase||!authenticated||savingName)return;
+    const value=publicName.trim();
+    if(value.length<2||value.length>32){setNameMessage("Укажите имя длиной от 2 до 32 символов.");return;}
+    setSavingName(true);setNameMessage("");
+    try{
+      const {data:userData,error:userError}=await supabase.auth.getUser();
+      if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт.");
+      const {error}=await supabase.from("profiles").update({public_display_name:value}).eq("id",userData.user.id);
+      if(error)throw error;
+      setPublicName(value);
+      setNameMessage("Публичное имя сохранено.");
+    }catch{
+      setNameMessage("Не удалось сохранить имя. Проверьте подключение и повторите попытку.");
+    }finally{setSavingName(false);}
+  };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
+    {authenticated&&<section className="help-block profile-public-name"><h2>Имя для розыгрышей</h2><p>Это имя будет видно публично только в случае вашей победы в «Счастливой копилке». Список участников виден только владельцу.</p><label htmlFor="public-display-name">Публичное имя</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="Как вас показывать в результатах"/><button className="button button-primary" onClick={()=>void savePublicName()} disabled={savingName||loadingName}>{savingName?"Сохраняем…":"Сохранить имя"}</button>{nameMessage&&<p className="hint" role="status">{nameMessage}</p>}</section>}
     <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga/?direct" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
