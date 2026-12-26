@@ -849,7 +849,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setAdminReviews(old=>old.filter(item=>item.id!==reviewId));
       try {
-        const {data:delivery,error:deliveryError}=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+        let deliveryResult=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+        if(deliveryResult.error||deliveryResult.data?.delivery==="failed"){
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          deliveryResult=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
+        }
+        const {data:delivery,error:deliveryError}=deliveryResult;
         if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked")
           setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(delivery?.message||delivery?.delivery||"не удалось отправить уведомление"));
       } catch(error) {
@@ -1081,7 +1086,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       statusSaved=true;
       try {
-        const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
+        let deliveryResult=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
+        if(deliveryResult.error||deliveryResult.data?.delivery==="failed"){
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          deliveryResult=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
+        }
+        const {data:delivery,error:deliveryError}=deliveryResult;
         if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+"внутренняя ошибка");
         else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
         else if(delivery?.delivery==="failed")setOrdersError("Статус сохранён, но Telegram не доставил сообщение. Уведомление осталось в истории сайта.");
@@ -1485,8 +1495,12 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         const {data:reviewRows,error:reviewLookupError}=await supabase.from("reviews")
           .select("id").eq("order_id",order.id).eq("customer_id",userData.user.id).maybeSingle();
         if(!reviewLookupError&&reviewRows?.id){
-          const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
-          if(ownerAlertError)console.error("Owner new-review Telegram alert failed.");
+          let ownerAlertResult=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
+          if(ownerAlertResult.error){
+            await new Promise(resolve=>setTimeout(resolve,1200));
+            ownerAlertResult=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
+          }
+          if(ownerAlertResult.error)console.error("Owner new-review Telegram alert failed.");
         }
       } catch(alertError) { console.error("Owner new-review alert could not be confirmed."); }
     } catch(error) {
