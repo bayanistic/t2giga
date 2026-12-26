@@ -1,6 +1,9 @@
 -- Manual Happy Savings Pot draw and owner-recorded prize delivery.
 -- Reaching the target never draws automatically; the owner starts each draw.
 
+-- Migration 014 already created this function; replace its implementation safely.
+drop function if exists public.owner_set_order_received_amount(uuid, integer);
+
 create function public.owner_set_order_received_amount(
   p_order_id uuid,
   p_received_amount_kopecks integer
