@@ -50,7 +50,15 @@ Deno.serve(async (req) => {
     if (orderError) throw orderError;
     const { data: claimed, error: claimError } = await admin.rpc("claim_owner_review_alert", { p_review_id: reviewId });
     if (claimError) throw claimError;
-    if (!claimed) return json({ ok: true, delivery: "already_processed" });
+    if (!claimed) {
+      const { data: existingAlert, error: existingAlertError } = await admin.from("owner_review_alerts")
+        .select("telegram_delivery_status").eq("review_id", reviewId).maybeSingle();
+      if (existingAlertError) throw existingAlertError;
+      const status = existingAlert?.telegram_delivery_status;
+      if (status === "sent") return json({ ok: true, delivery: "already_processed" });
+      if (status === "pending" || status === "sending") return json({ ok: true, delivery: "already_processing" });
+      return json({ ok: true, delivery: status || "already_processed" });
+    }
     alertClaimed = true;
     const [{ data: owner, error: ownerError }, { data: supplier, error: supplierError }] = await Promise.all([
       admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
