@@ -1372,8 +1372,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     .admin-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .admin-section-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--border,#26352d);border-radius:14px;background:var(--surface,#101813);color:var(--text,#fff);cursor:pointer;transition:border-color .18s,transform .18s}
     .admin-section-card:hover{border-color:var(--accent,#A7FC00);transform:translateY(-1px)}
-    .admin-section-icon{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:rgba(167,252,0,.1);color:var(--accent,#A7FC00)}
+    .admin-section-card:focus-visible,.admin-section-nav>.button:focus-visible{outline:2px solid var(--accent,#A7FC00);outline-offset:3px}
+    .admin-section-icon{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:rgba(167,252,0,.1);color:var(--accent,#A7FC00);flex:0 0 auto}
     .admin-section-card b{font-size:15px}
+    .admin-section-page-title{display:flex;align-items:center;gap:10px}
+    .admin-section-title-icon{width:32px;height:32px}
     .admin-section-card small{font-size:12px;opacity:.7}
     .admin-section-page-title{margin:14px 0}
     @media(max-width:360px){.admin-section-grid{grid-template-columns:1fr}}
@@ -1410,7 +1413,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
-      </div>:<h2 className="admin-section-page-title">{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
