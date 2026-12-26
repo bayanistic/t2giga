@@ -269,7 +269,7 @@ create index if not exists public_name_requests_pending_created
   on public.public_name_requests(created_at) where status='pending';
 
 alter table public.public_name_requests enable row level security;
-revoke all on public.public_name_requests from anon, authenticated;
+revoke all on public.public_name_requests from public, anon, authenticated;
 revoke update (public_display_name) on public.profiles from authenticated;
 
 create or replace function public.customer_public_name_state()
