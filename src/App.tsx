@@ -585,7 +585,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         <span className="savings-event-art" aria-hidden="true">
           <span className="savings-art-ribbon">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
           <span className="savings-coin savings-coin-one">₽</span><span className="savings-coin savings-coin-two">₽</span><span className="savings-coin savings-coin-three">₽</span>
-          <span className="savings-pig"><i className="savings-pig-ear"/><i className="savings-pig-leg savings-pig-leg-one"/><i className="savings-pig-leg savings-pig-leg-two"/><i className="savings-pig-eye"/><i className="savings-pig-nose"/><i className="savings-pig-slot"/></span>
+          <span className="savings-vault" aria-hidden="true"><i className="savings-vault-slot"/><i className="savings-vault-rim"/><i className="savings-vault-coin"/></span>
           <span className="savings-gift savings-gift-one"><i/></span><span className="savings-gift savings-gift-two"><i/></span>
           <span className="savings-art-title">СОБИРАЕМ ПРИЗЫ!</span><span className="savings-art-target">ЦЕЛЬ 500 ₽</span>
         </span>
@@ -2080,22 +2080,51 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const prizeLabels:Record<string,string>={ozon:"Сертификат Ozon",wildberries:"Сертификат Wildberries",yandex_market:"Сертификат Яндекс Маркета",cash:"Денежный приз"};
   const prizeOptions=<><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></>;
   return <>
-    <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Каждая переплата помогает наполнить призовой фонд. Когда соберём 500 ₽, владелец вручную проведёт розыгрыш."/>
-    <section className="savings-event-hero" aria-label="Счастливая копилка — монеты и подарки">
-      <span className="savings-hero-kicker">КОПИМ ВМЕСТЕ · ВЫИГРЫВАЕМ ВМЕСТЕ</span>
+    <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Пополняем общий призовой фонд вместе. При достижении 500 ₽ владелец вручную запускает розыгрыш среди допущенных участников."/>
+    <section className="savings-event-hero" aria-label="Призовой фонд, монеты и подарки">
+      <span className="savings-hero-kicker">T2 GIGA · ОБЩИЙ ПРИЗОВОЙ ФОНД</span>
       <span className="savings-hero-coin savings-hero-coin-one">₽</span><span className="savings-hero-coin savings-hero-coin-two">₽</span><span className="savings-hero-coin savings-hero-coin-three">₽</span>
-      <span className="savings-hero-pig"><i className="savings-pig-ear"/><i className="savings-pig-leg savings-pig-leg-one"/><i className="savings-pig-leg savings-pig-leg-two"/><i className="savings-pig-eye"/><i className="savings-pig-nose"/><i className="savings-pig-slot"/></span>
+      <span className="savings-vault savings-vault-large"><i className="savings-vault-slot"/><i className="savings-vault-rim"/><i className="savings-vault-coin"/></span>
       <span className="savings-hero-gift savings-hero-gift-one"><i/></span><span className="savings-hero-gift savings-hero-gift-two"><i/></span>
-      <span className="savings-hero-caption">500 ₽ <small>ПРИЗОВОЙ ФОНД</small></span>
+      <span className="savings-hero-caption">500 ₽ <small>ЦЕЛЬ ОДНОГО РОЗЫГРЫША</small></span>
     </section>
     <section className="pot-current">
       <div className="pot-kicker">ТЕКУЩИЙ ПРИЗОВОЙ ФОНД</div>
       <div className="pot-balance">{money(balance/100)} <span>из {money(target/100)}</span></div>
       <div className="pot-track"><i style={{width:progress+"%"}}/></div>
-      <p>{Number(active?.rollover_kopecks??0)>0?"В этой копилке уже учтён перенос "+money(Number(active.rollover_kopecks)/100)+" с предыдущего розыгрыша.":balance>=target?"Цель достигнута. Владелец может проверить участников и начать розыгрыш.":"Когда фонд достигнет 500 ₽, владелец сможет вручную начать розыгрыш."}</p>
+      <p>{Number(active?.rollover_kopecks??0)>0?"В текущем цикле учтён перенос "+money(Number(active.rollover_kopecks)/100)+" из предыдущего розыгрыша.":balance>=target?"Цель достигнута. Владелец проверит список участников и вручную запустит розыгрыш.":"Когда фонд достигнет 500 ₽, владелец сможет вручную начать розыгрыш."}</p>
       {isOwner&&balance>=target&&<button className="button button-primary" disabled={drawing} onClick={()=>void drawPot()}>{drawing?"Проводим розыгрыш…":"Начать розыгрыш"}</button>}
     </section>
-    {!authenticated&&<p className="hint">Войдите через Telegram, чтобы участвовать в акции.</p>}
+    <section className="savings-rules">
+      <div className="savings-rules-heading"><span>ПРАВИЛА УЧАСТИЯ</span><h2>Как работает «Счастливая копилка»</h2><p>Прозрачные условия: от пополнения фонда до объявления победителя.</p></div>
+      <div className="savings-rule">
+        <b><span>01</span> Как пополняется фонд</b>
+        <p>Если при оплате заказа вы вносите сумму больше его стоимости, разница между полученной суммой и стоимостью заказа добавляется в общий призовой фонд. Владелец фиксирует фактически полученную оплату в заказе.</p>
+      </div>
+      <div className="savings-rule">
+        <b><span>02</span> Как получить участие</b>
+        <p>Одно такое пополнение даёт покупателю одно участие в текущем розыгрыше. Размер переплаты не влияет на количество шансов: даже несколько пополнений от одного человека в рамках одного цикла не создают дополнительных участий.</p>
+        <p>Для участия нужно указать публичное имя в профиле и дождаться его одобрения владельцем. Пока имя проверяется, переплата уже учитывается в фонде, но участие появится после одобрения. Telegram ID и username публично не показываются.</p>
+      </div>
+      <div className="savings-rule">
+        <b><span>03</span> Когда проводится розыгрыш</b>
+        <p>Цель одного цикла — <strong>500 ₽</strong>. Когда фонд достигает этой суммы, владелец сначала завершает обработку текущих заказов и проверяет список участников, а затем вручную нажимает кнопку «Начать розыгрыш». Автоматического запуска нет.</p>
+      </div>
+      <div className="savings-rule">
+        <b><span>04</span> Как выбирается приз</b>
+        <p>Победитель выбирается случайным образом из списка участников текущего цикла. Один розыгрыш — один победитель. Победитель выбирает один из вариантов: сертификат Ozon, Wildberries, Яндекс Маркета или денежный приз. После фактической выдачи владелец отмечает полученный приз в архиве.</p>
+      </div>
+      <div className="savings-rule">
+        <b><span>05</span> Что происходит после розыгрыша</b>
+        <p>После завершения цикла список участников начинается заново. Участники предыдущего розыгрыша автоматически не переносятся в следующий — для нового участия нужно пополнить фонд в новом цикле.</p>
+        <p>Если очередная переплата превышает сумму, необходимую для достижения 500 ₽, сумма одного розыгрыша фиксируется на уровне 500 ₽, а остаток переходит в следующий цикл.</p>
+      </div>
+      <div className="savings-rule savings-rule-final">
+        <b><span>06</span> Итоги и открытость</b>
+        <p>В этом разделе публикуются текущая сумма фонда, имя победителя, дата розыгрыша и информация о выданном призе. Полный список участников доступен только владельцу и не публикуется.</p>
+      </div>
+    </section>
+    {!authenticated&&<p className="hint">Войдите через Telegram, чтобы участвовать в акции и указать публичное имя в профиле.</p>}
     {message&&<p className="hint" role="status">{message}</p>}
     <div className="pot-section-heading"><h2>Итоги розыгрышей</h2><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Обновить</button></div>
     {loading?<p className="hint">Загружаем данные копилки…</p>:error?<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить</button></div>:
