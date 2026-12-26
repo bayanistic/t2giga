@@ -100,7 +100,15 @@ Deno.serve(async (req) => {
     await sendTelegram(botToken, chatId, message);
     return json({ ok: true, delivery: "sent" });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = error && typeof error === "object"
+      ? JSON.stringify({
+          name: (error as { name?: unknown }).name,
+          message: (error as { message?: unknown }).message,
+          code: (error as { code?: unknown }).code,
+          details: (error as { details?: unknown }).details,
+          hint: (error as { hint?: unknown }).hint,
+        })
+      : error instanceof Error ? error.message : String(error);
     console.error("notify-public-name failed at " + stage + ": " + detail);
     return json({ error: "Не удалось отправить уведомление." }, 500);
   }
