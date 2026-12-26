@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
-type Page = "root" | "supplier" | "package" | "buy" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
+type Page = "root" | "supplier" | "package" | "buy" | "event" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -256,6 +256,7 @@ export default function App() {
     if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} />;
     if (page === "package" && selectedPackage !== null) return <PackageSuppliersPage gb={selectedPackage} suppliers={suppliers} onBuy={(supplier) => buySupplier(supplier, selectedPackage)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
+    if (page === "event") return <NewYearEventPage />;
     if (page === "help") return <HelpPage />;
     if (page === "privacy") return <LegalPage kind="privacy" />;
     if (page === "terms") return <LegalPage kind="terms" />;
@@ -271,7 +272,7 @@ export default function App() {
     if (tab === "home") return <HomePage suppliers={suppliers} reviews={historicalReviews} loading={catalogLoading} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "actions") return <ActionsPage />;
+    if (tab === "actions") return <ActionsPage onOpenEvent={() => setPage("event")} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
@@ -545,7 +546,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
  </>;
 }
-function ActionsPage() {
+function ActionsPage({onOpenEvent}:{onOpenEvent:()=>void}) {
   const [section,setSection]=useState<"events"|"codes">("events");
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
@@ -570,7 +571,10 @@ function ActionsPage() {
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
-    {section==="events" ? <div className="empty-panel"><Percent/><b>Скоро здесь появятся события</b><span>Розыгрыши и специальные активности T2 Giga будут публиковаться здесь.</span></div> : <>
+    {section==="events" ? <button className="event-promo-card" onClick={onOpenEvent}>
+      <span className="event-promo-art"><span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · NEW YEAR</span><strong>6,50 ₽<small>/ ГБ</small></strong><span className="event-promo-art-caption">НОВОГОДНЯЯ ЦЕНА</span></span>
+      <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
+    </button> : <>
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
     {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
       <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
@@ -580,6 +584,36 @@ function ActionsPage() {
       </article>)}</div>}
     </>}
   </>;
+}
+function NewYearEventPage() {
+  return <section className="new-year-event-page">
+    <div className="new-year-event-hero">
+      <span className="new-year-event-kicker">T2 GIGA · НОВОГОДНЕЕ ПРЕДЛОЖЕНИЕ</span>
+      <span className="new-year-event-spark new-year-event-spark-one">✦</span>
+      <span className="new-year-event-spark new-year-event-spark-two">✧</span>
+      <div className="new-year-event-price"><strong>6,50 ₽</strong><span>за 1 ГБ</span></div>
+      <span className="new-year-event-hero-caption">СПЕЦИАЛЬНАЯ ЦЕНА ОТ НИКИТЫ</span>
+    </div>
+    <div className="new-year-event-content">
+      <span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span>
+      <h1>Новогодняя цена от Никиты!</h1>
+      <p className="new-year-event-lead">Встречайте Новый год с выгодой: заказывайте гигабайты от поставщика Никиты по специальной цене.</p>
+      <div className="new-year-event-price-compare">
+        <div><span>До конца акции</span><strong>6,50 ₽ <small>/ ГБ</small></strong></div>
+        <div><span>С 1 января 2027 года</span><strong>7,50 ₽ <small>/ ГБ</small></strong></div>
+      </div>
+      <div className="new-year-event-conditions">
+        <h2>Условия акции</h2>
+        <ul>
+          <li>Специальная цена действует только на пакеты поставщика Никиты.</li>
+          <li>Акция действует по 31 декабря 2026 года включительно.</li>
+          <li>Цена 6,50 ₽ за 1 ГБ фиксируется для заказов, оформленных до окончания акции, даже если их обработка состоится в январе.</li>
+          <li>С 1 января 2027 года цена составит 7,50 ₽ за 1 ГБ.</li>
+        </ul>
+      </div>
+      <div className="new-year-event-note"><ShieldCheck size={18}/><span>При оформлении заказа проверяйте выбранного поставщика и итоговую стоимость перед подтверждением.</span></div>
+    </div>
+  </section>;
 }
 function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [promos,setPromos] = useState<any[]>([]);
