@@ -626,7 +626,7 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   ];
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
-    <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
+    <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga/?direct" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
 function NotificationsPage({authenticated}:{authenticated:boolean}) {
