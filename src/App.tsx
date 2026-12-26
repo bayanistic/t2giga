@@ -1388,8 +1388,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setOrders(old=>old.map(item=>item.id===order.id?{...item,received_amount_kopecks:kopecks}:item));
       setReceivedAmountInputs(old=>({...old,[order.id]:(kopecks/100).toFixed(2)}));
       const overpayment=Math.max(0,kopecks-Number(order.amount_kopecks??0));
-      setReceivedAmountMessages(old=>({...old,[order.id]:result?.status==="public_name_required"
-        ? `Сумма сохранена, переплата ${money(overpayment/100)} пока не включена в копилку: покупателю нужно указать имя для розыгрышей в профиле. После этого сохраните сумму ещё раз.`
+      setReceivedAmountMessages(old=>({...old,[order.id]:result?.status==="contribution_pending_name"
+        ? `Сумма сохранена, переплата ${money(overpayment/100)} уже включена в копилку. Покупатель пока не участвует в розыгрыше: его имя ожидает одобрения владельца.`
+        : result?.status==="public_name_required"
+          ? `Сумма сохранена, переплата ${money(overpayment/100)} пока не включена в копилку: покупателю нужно отправить имя на проверку в профиле.`
         : result?.draw_completed
           ? `Сохранено. Переплата ${money(overpayment/100)} учтена. Копилка достигла цели — после проверки участников можно вручную начать розыгрыш.`
           : overpayment>0
