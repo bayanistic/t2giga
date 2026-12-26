@@ -723,9 +723,19 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [reviewActionId,setReviewActionId] = useState("");
   const [retryingReviewAlertId,setRetryingReviewAlertId] = useState("");
   const [reviewAlertMessages,setReviewAlertMessages] = useState<Record<string,string>>({});
-  const [rejectionRetryEvents,setRejectionRetryEvents] = useState<Record<string,string>>({});
+  const [rejectionRetryEvents,setRejectionRetryEvents] = useState<Record<string,string>>(()=>{
+    try {
+      const saved=localStorage.getItem("t2giga-review-rejection-retries");
+      const parsed=saved?JSON.parse(saved):{};
+      return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{};
+    } catch {return {};}
+  });
   const [retryingRejectionEventId,setRetryingRejectionEventId] = useState("");
   const [rejectionRetryMessages,setRejectionRetryMessages] = useState<Record<string,string>>({});
+  useEffect(()=>{
+    try {localStorage.setItem("t2giga-review-rejection-retries",JSON.stringify(rejectionRetryEvents));}
+    catch {}
+  },[rejectionRetryEvents]);
   const [historicalReviewsLoading,setHistoricalReviewsLoading] = useState(false);
   const [historicalReviewsError,setHistoricalReviewsError] = useState("");
   const [promoError,setPromoError] = useState("");
