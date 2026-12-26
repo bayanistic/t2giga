@@ -1372,16 +1372,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     .admin-section-card small{font-size:12px;opacity:.7}
     .admin-section-page-title{margin:14px 0}
     @media(max-width:360px){.admin-section-grid{grid-template-columns:1fr}}
-    .admin-section>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px;cursor:pointer;min-height:64px}
+    .admin-section>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px;pointer-events:none;min-height:64px}
     .admin-section>summary::-webkit-details-marker{display:none}
-    .admin-section>summary:after{content:"＋";font-size:20px;opacity:.8}
-    .admin-section[open]>summary:after{content:"－"}
+    .admin-section>summary:after{content:none}
     .admin-section>summary span:first-child{display:flex;flex-direction:column;gap:4px}
     .admin-section>summary b{font-size:16px}
     .admin-section>summary small{font-size:12px;opacity:.7}
     .admin-section-count{font-size:13px;opacity:.75}
     .admin-section>.admin-editor{margin:0;border:0;border-top:1px solid var(--border,#26352d);border-radius:0}
-  `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Управление T2 Giga в отдельных раскрывающихся разделах."/>
+  `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Выберите отдельный раздел для работы с настройками и данными."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
     {activeAdminSection==="overview"&&<section className="admin-stats-panel">
       <div className="admin-orders-heading"><div><h2>Статистика T2 Giga</h2><p className="hint">Показатели загружены напрямую из базы данных.</p></div><button className="button button-outline small" disabled={statsLoading} onClick={()=>void loadStats()}>{statsLoading?"Обновляем…":"Обновить"}</button></div>
