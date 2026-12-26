@@ -67,7 +67,9 @@ insert into public.savings_pot_cycles(target_kopecks, balance_kopecks, rollover_
 select 50000, 0, 0
 where not exists (select 1 from public.savings_pot_cycles where status = 'active');
 
-create or replace function public.owner_set_order_received_amount(
+drop function if exists public.owner_set_order_received_amount(uuid, integer);
+
+create function public.owner_set_order_received_amount(
   p_order_id uuid,
   p_received_amount_kopecks integer
 )
@@ -369,7 +371,7 @@ begin
   if v_user_id is null then
     raise exception 'Authentication required' using errcode = '28000';
   end if;
-  if p_prize_choice not in ('ozon', 'wildberries', 'yandex_market', 'cash') then
+  if p_prize_choice is null or p_prize_choice not in ('ozon', 'wildberries', 'yandex_market', 'cash') then
     raise exception 'Unsupported prize choice' using errcode = '22023';
   end if;
 
