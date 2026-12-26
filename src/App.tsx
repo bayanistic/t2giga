@@ -677,7 +677,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
         {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
           <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
             <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
-            <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":"ожидает отправки"}</p>
+            <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":item.telegram_delivery_status==="superseded"?"устарело — новое уведомление заменило это":"ожидает отправки"}</p>
             {!item.read_at&&<button className="button button-outline small" disabled={busy===item.id} onClick={()=>void markRead(item.id)}>{busy===item.id?"Сохраняем…":"Отметить прочитанным"}</button>}
           </article>)}</div>}
       </div>}
@@ -1083,7 +1083,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         already_processing:"Отправка уже выполняется. Повторите проверку позже.",
         not_linked:"Telegram покупателя не подключён. Уведомление сохранено на сайте.",
         failed:"Telegram не доставил сообщение. Можно повторить попытку позже.",
-        no_notification:"Для текущего статуса уведомление не найдено."
+        no_notification:"Для текущего статуса уведомление не найдено.",
+        superseded:"Статус заказа уже изменился. Старое уведомление не отправлялось."
       };
       setOrderNotificationMessages(old=>({...old,[order.id]:messages[data?.delivery]??"Результат отправки не удалось определить."}));
     } catch {
