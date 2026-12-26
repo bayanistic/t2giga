@@ -3,7 +3,8 @@ import { supabase } from "./lib/supabase";
 import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle, Wifi,
-  History, Ticket, Bell, FileText, CircleHelp, UserRound
+  History, Ticket, Bell, FileText, CircleHelp, UserRound, Send, Truck,
+  ClipboardList
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
@@ -1369,7 +1370,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     .admin-stats-grid{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}\n    .admin-stats-panel{margin:14px 0;padding:16px;border:1px solid var(--border,#26352d);border-radius:16px;background:var(--surface,#101813)}\n    .admin-stats-panel .admin-orders-heading{margin-bottom:12px}\n    .admin-stats-grid .metric{display:flex;flex-direction:row;align-items:baseline;gap:5px;min-width:0;padding:7px 10px;border:1px solid var(--border,#26352d);border-radius:9px;background:var(--surface,#101813);font-size:12px;white-space:nowrap}.admin-stats-grid .metric span:after{content:" |";opacity:.65}.admin-stats-grid .metric b{font-size:14px;font-weight:700}\n    @media(max-width:520px){.admin-stats-grid{gap:6px}.admin-stats-grid .metric{padding:6px 8px;font-size:11px}.admin-stats-grid .metric b{font-size:13px}}\n    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
     .admin-section-nav{margin:14px 0}
     .admin-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .admin-section-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:84px;border:1px solid var(--border,#26352d);border-radius:14px;background:var(--surface,#101813);color:var(--text,#fff);cursor:pointer}
+    .admin-section-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--border,#26352d);border-radius:14px;background:var(--surface,#101813);color:var(--text,#fff);cursor:pointer;transition:border-color .18s,transform .18s}
+    .admin-section-card:hover{border-color:var(--accent,#A7FC00);transform:translateY(-1px)}
+    .admin-section-icon{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:rgba(167,252,0,.1);color:var(--accent,#A7FC00)}
     .admin-section-card b{font-size:15px}
     .admin-section-card small{font-size:12px;opacity:.7}
     .admin-section-page-title{margin:14px 0}
@@ -1400,13 +1403,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <div className="admin-section-nav">
       {activeAdminSection!=="overview"&&<button className="button button-outline small" onClick={()=>setActiveAdminSection("overview")}>← Все разделы</button>}
       {activeAdminSection==="overview"?<div className="admin-section-grid">
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><b>Telegram-уведомления</b><small>Подключение бота</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><b>Массовая рассылка</b><small>Сообщения покупателям</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("customers")}><b>Покупатели</b><small>Профили и Telegram</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><b>Поставщики</b><small>Цены и остатки</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><b>Промокоды</b><small>Скидки и назначения</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><b>Заказы</b><small>В работе и архив</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><b>Отзывы</b><small>Модерация и публикация</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><span className="admin-section-icon"><Send size={21}/></span><b>Массовая рассылка</b><small>Сообщения покупателям</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("customers")}><span className="admin-section-icon"><Users size={21}/></span><b>Покупатели</b><small>Профили и Telegram</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
       </div>:<h2 className="admin-section-page-title">{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
