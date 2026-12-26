@@ -7,6 +7,8 @@ create table if not exists public.savings_pot_cycles (
   target_kopecks integer not null default 50000 check (target_kopecks > 0),
   balance_kopecks bigint not null default 0 check (balance_kopecks >= 0),
   rollover_kopecks bigint not null default 0 check (rollover_kopecks >= 0),
+  drawn_amount_kopecks bigint check (drawn_amount_kopecks is null or drawn_amount_kopecks >= 0),
+  overflow_kopecks bigint not null default 0 check (overflow_kopecks >= 0),
   status text not null default 'active' check (status in ('active', 'drawn')),
   participant_count integer,
   winner_customer_id uuid references public.profiles(id) on delete set null,
@@ -203,6 +205,9 @@ begin
             participant_count = v_participant_count,
             winner_customer_id = v_winner_id,
             winner_display_name = v_winner_name,
+            drawn_amount_kopecks = v_cycle.target_kopecks,
+            overflow_kopecks = v_rollover,
+            balance_kopecks = v_cycle.target_kopecks,
             completed_at = now()
         where id = v_cycle.id;
 
@@ -273,6 +278,8 @@ as $$
         'cycle_number', c.cycle_number,
         'target_kopecks', c.target_kopecks,
         'balance_kopecks', c.balance_kopecks,
+        'drawn_amount_kopecks', c.drawn_amount_kopecks,
+        'overflow_kopecks', c.overflow_kopecks,
         'participant_count', c.participant_count,
         'winner_display_name', c.winner_display_name,
         'prize_choice', c.prize_choice,
