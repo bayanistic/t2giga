@@ -1545,7 +1545,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               <button className="button button-outline small" disabled={retryingOrderNotification===order.id} onClick={()=>void retryOrderNotification(order)}>
                 {retryingOrderNotification===order.id?"Проверяем отправку…":"Повторить уведомление Telegram"}
               </button>
-              {orderNotificationMessages[order.id]&&<p className="hint">{orderNotificationMessages[order.id]}</p>}
+              {orderNotificationMessages[order.id]&&<p className="hint" role="status" aria-live="polite">{orderNotificationMessages[order.id]}</p>}
             </div>}
             {next.length>0&&<div className="admin-order-actions">
               <select className="admin-input" value={orderTargets[order.id]??""} onChange={e=>setOrderTargets(old=>({...old,[order.id]:e.target.value}))}>
