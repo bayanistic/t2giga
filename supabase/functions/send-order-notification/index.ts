@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
 async function sendTelegram(token: string, chatId: number, text: string) {
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
+    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
   });
   const result = await response.json();
   if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
@@ -81,8 +81,12 @@ Deno.serve(async (req) => {
     if (!botToken) throw new Error("Telegram bot is not configured.");
 
     try {
+      const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const supportLink = notification.order_status === "awaiting_payment"
+        ? "\\n\\n<a href=\"https://t.me/T2_Giga?direct\">Написать</a>"
+        : "";
       await sendTelegram(botToken, Number(profile.telegram_chat_id),
-        `T2 Giga\n${notification.title}\n\n${notification.body}`);
+        `T2 Giga\\n${escapeHtml(notification.title)}\\n\\n${escapeHtml(notification.body)}${supportLink}`);
     } catch (sendError) {
       const { error } = await admin.from("notifications").update({
         telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
