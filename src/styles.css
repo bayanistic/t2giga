@@ -694,12 +694,15 @@
 .admin-payment-summary b{color:#fff;font-size:12px}
 .admin-payment-entry .button{justify-self:start}
 
-.profile-public-name{display:grid;gap:12px;margin:18px 0}
-.profile-public-name h2{margin:0}
-.profile-public-name p{margin:0}
-.profile-public-name label{font-size:13px;font-weight:700;color:var(--muted,#777)}
-.profile-public-name input{width:100%;min-height:46px;padding:12px 14px;border:1px solid var(--border,#333);border-radius:12px;background:var(--surface,#111);color:inherit;font:inherit;box-sizing:border-box}
-.profile-public-name .button{justify-self:start}
+.profile-public-name{display:grid;gap:9px;margin:12px 0 16px;padding:14px 15px;border:1px solid var(--line,#293321);border-radius:14px;background:var(--panel,#10130d)}
+.profile-public-name h2{margin:0;font-size:16px}
+.profile-public-name>p{margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+.profile-public-name .profile-approved-name{color:#dce8cf;font-size:12px}
+.profile-public-name label{margin-top:2px;font-size:12px;font-weight:700;color:var(--muted,#777)}
+.profile-public-name input{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border,#333);border-radius:10px;background:var(--surface,#111);color:inherit;font:inherit;font-size:13px;box-sizing:border-box}
+.profile-public-name .button{justify-self:start;min-height:38px;padding:9px 13px;font-size:12px}
+.profile-public-name [role="status"]{font-size:11px}
+@media(max-width:520px){.profile-public-name{gap:8px;padding:12px}.profile-public-name input{min-height:40px}}
 
 .pot-current{background:linear-gradient(145deg,#10291c,#07130d);border:1px solid rgba(167,252,0,.24);border-radius:22px;padding:24px;margin:18px 0 28px;color:#f5f8f2;box-shadow:0 16px 38px rgba(0,0,0,.16)}
 .pot-kicker{font-size:11px;letter-spacing:.14em;color:#b6ff35;font-weight:800}
