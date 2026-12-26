@@ -87,9 +87,9 @@ begin
       'reason', case when p_new_status = 'cancelled' then btrim(p_reason) else null end)
   );
 
-  v_title := 'Изменение статуса заказа';
+  v_title := case when p_new_status = 'awaiting_payment' then 'Заказ подтверждён' else 'Изменение статуса заказа' end;
   v_body := case p_new_status
-    when 'awaiting_payment' then 'Заказ принят владельцем. Свяжитесь с владельцем для согласования оплаты и передачи гигабайтов.'
+    when 'awaiting_payment' then 'Владелец подтвердил ваш заказ. Теперь можно согласовать оплату и передачу гигабайтов.'
     when 'paid' then 'Оплата подтверждена владельцем. Ожидайте передачи гигабайтов.'
     when 'transferring' then 'Владелец начал передачу гигабайтов.'
     when 'completed' then 'Передача гигабайтов завершена. Спасибо за покупку!'
@@ -107,7 +107,7 @@ begin
     'Заказ ORD-' || lpad(v_order.public_number::text, 6, '0') ||
     ' на ' || v_order.gigabytes::text || ' ГБ — ' ||
     case p_new_status
-      when 'awaiting_payment' then 'принят.'
+      when 'awaiting_payment' then 'подтверждён владельцем.'
       when 'paid' then 'оплачен.'
       when 'transferring' then 'передаётся.'
       when 'completed' then 'завершён.'
