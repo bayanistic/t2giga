@@ -865,3 +865,15 @@
  .savings-event-art .savings-bank-illustration{width:min(90%,190px);top:52%}
  .savings-event-hero .savings-bank-illustration{width:min(86%,285px);top:47%}
 }
+
+
+/* Separate the money bag from the caption on the savings event page. */
+.savings-event-hero{min-height:340px}
+.savings-event-hero .savings-hero-kicker{top:18px}
+.savings-event-hero .savings-bank-illustration{top:49%;width:min(68%,260px)}
+.savings-event-hero .savings-hero-caption{bottom:15px;z-index:5}
+@media(max-width:520px){
+ .savings-event-hero{min-height:315px}
+ .savings-event-hero .savings-bank-illustration{top:48%;width:min(72%,230px)}
+ .savings-event-hero .savings-hero-caption{bottom:13px;font-size:20px}
+}
