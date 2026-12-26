@@ -721,6 +721,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promoSaving,setPromoSaving] = useState(false);
   const [promoTogglingId,setPromoTogglingId] = useState("");
   const [reviewActionId,setReviewActionId] = useState("");
+  const [retryingReviewAlertId,setRetryingReviewAlertId] = useState("");
+  const [reviewAlertMessages,setReviewAlertMessages] = useState<Record<string,string>>({});
   const [historicalReviewsLoading,setHistoricalReviewsLoading] = useState(false);
   const [historicalReviewsError,setHistoricalReviewsError] = useState("");
   const [promoError,setPromoError] = useState("");
@@ -824,6 +826,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setAdminReviews((data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null})));
     }
     setReviewsLoading(false);
+  };
+  const retryOwnerReviewAlert = async(reviewId:string)=>{
+    if(!supabase||retryingReviewAlertId)return;
+    setRetryingReviewAlertId(reviewId);
+    setReviewAlertMessages(old=>({...old,[reviewId]:""}));
+    try {
+      let result=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId}});
+      if(result.error||result.data?.delivery==="failed"){
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        result=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId}});
+      }
+      if(result.error)throw result.error;
+      const delivery=result.data?.delivery;
+      const message=delivery==="sent"?"Уведомление владельцу отправлено.":delivery==="not_linked"?"Telegram владельца не подключён.":delivery==="already_processed"?"Уведомление уже обработано. Повторная отправка не требуется.":delivery==="already_processing"?"Уведомление уже отправляется. Повторите позже.":"Не удалось подтвердить отправку уведомления.";
+      setReviewAlertMessages(old=>({...old,[reviewId]:message}));
+    } catch(error) {
+      setReviewAlertMessages(old=>({...old,[reviewId]:"Не удалось отправить уведомление. Можно повторить попытку позже."}));
+    } finally {setRetryingReviewAlertId("");}
   };
   const setReviewPublished = async(reviewId:string,published:boolean)=>{
     if(!supabase||reviewActionId)return;
@@ -1442,6 +1462,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <p className="hint">{new Date(review.created_at).toLocaleString("ru-RU")}</p>
           <button className="button button-primary small" onClick={()=>void setReviewPublished(review.id,true)} disabled={review.is_published||!!reviewActionId}>{reviewActionId===review.id?"Сохраняем…":"Одобрить и опубликовать"}</button>
           {!review.is_published&&<button className="button button-outline small" onClick={()=>void rejectReview(review.id)} disabled={!!reviewActionId}>{reviewActionId===review.id?"Отклоняем…":"Отклонить и удалить"}</button>}
+          {!review.is_published&&<button className="button button-outline small" onClick={()=>void retryOwnerReviewAlert(review.id)} disabled={!!retryingReviewAlertId}>{retryingReviewAlertId===review.id?"Отправляем…":"Повторить уведомление владельцу"}</button>}
+          {reviewAlertMessages[review.id]&&<p className="hint" role="status">{reviewAlertMessages[review.id]}</p>}
         </article>;
       })}</div>}
       <div className="admin-orders-heading"><div><h3>Исторические отзывы</h3><p className="hint">Старые отзывы сохраняются без изменений. Если выяснится продавец, выберите его; иначе оставьте «Не указан».</p></div><button className="button button-outline small" onClick={()=>void loadHistoricalReviews()} disabled={historicalReviewsLoading}>Обновить</button></div>
