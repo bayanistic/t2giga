@@ -707,6 +707,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [updatingOrder,setUpdatingOrder] = useState("");
   const [retryingOrderNotification,setRetryingOrderNotification] = useState("");
   const [orderNotificationMessages,setOrderNotificationMessages] = useState<Record<string,string>>({});
+  const [retryingInitialOrderAlert,setRetryingInitialOrderAlert] = useState("");
+  const [initialOrderAlertMessages,setInitialOrderAlertMessages] = useState<Record<string,string>>({});
   const [orderSearch,setOrderSearch] = useState("");
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
@@ -1153,6 +1155,36 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setRetryingOrderNotification("");
     }
   };
+  const retryInitialOrderAlert = async(order:{id:string;status:string})=>{
+    if(!supabase||retryingInitialOrderAlert||order.status!=="reserved")return;
+    setRetryingInitialOrderAlert(order.id);
+    setInitialOrderAlertMessages(old=>({...old,[order.id]:""}));
+    try {
+      let result=await supabase.functions.invoke("notify-owner-new-order",{body:{orderId:order.id}});
+      const hasFailure=(data:any)=>data?.owner_delivery==="failed"||data?.buyer_delivery==="failed";
+      if(result.error||hasFailure(result.data)){
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        result=await supabase.functions.invoke("notify-owner-new-order",{body:{orderId:order.id}});
+      }
+      if(result.error)throw result.error;
+      const label=(status:string|undefined)=>{
+        const labels:Record<string,string>={
+          sent:"отправлено",
+          already_sent:"уже отправлено",
+          failed:"ошибка — можно повторить",
+          not_linked:"Telegram не подключён",
+          already_processing:"отправка выполняется",
+          superseded:"неактуально — статус заказа изменился"
+        };
+        return labels[status??""]??"статус не подтверждён";
+      };
+      setInitialOrderAlertMessages(old=>({...old,[order.id]:`Владелец: ${label(result.data?.owner_delivery)}. Покупатель: ${label(result.data?.buyer_delivery)}.`}));
+    } catch {
+      setInitialOrderAlertMessages(old=>({...old,[order.id]:"Не удалось проверить отправку. Повторите попытку позже."}));
+    } finally {
+      setRetryingInitialOrderAlert("");
+    }
+  };
   const updateOrder = async(orderId:string)=>{
     const target=orderTargets[orderId];
     if(!target||!supabase||updatingOrder)return;
@@ -1470,6 +1502,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               <div><span>Номер поставщика</span><b>{publicId("SUP",supplier?.publicNumber??0,4)}</b></div>
               <div><span>Номер пакета</span><b>{publicId("PKG",pack?.publicNumber??0,4)}</b></div>
               <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
+            </div>}
+            {expanded&&order.status==="reserved"&&<div className="admin-order-actions">
+              <button className="button button-outline small" disabled={retryingInitialOrderAlert===order.id} onClick={()=>void retryInitialOrderAlert(order)}>
+                {retryingInitialOrderAlert===order.id?"Проверяем отправку…":"Проверить / повторить уведомления о создании"}
+              </button>
+              {initialOrderAlertMessages[order.id]&&<p className="hint" role="status">{initialOrderAlertMessages[order.id]}</p>}
             </div>}
             {expanded&&order.status!=="reserved"&&order.status!=="refunded"&&<div className="admin-order-actions">
               <button className="button button-outline small" disabled={retryingOrderNotification===order.id} onClick={()=>void retryOrderNotification(order)}>
