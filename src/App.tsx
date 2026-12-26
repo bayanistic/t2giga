@@ -705,6 +705,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [ordersExportMessage,setOrdersExportMessage] = useState("");
   const [orderTargets,setOrderTargets] = useState<Record<string,string>>({});
   const [updatingOrder,setUpdatingOrder] = useState("");
+  const [retryingOrderNotification,setRetryingOrderNotification] = useState("");
+  const [orderNotificationMessages,setOrderNotificationMessages] = useState<Record<string,string>>({});
   const [orderSearch,setOrderSearch] = useState("");
   const [orderStatusFilter,setOrderStatusFilter] = useState("all");
   const [expandedOrder,setExpandedOrder] = useState("");
@@ -1066,6 +1068,30 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
     expired:"Истёк",refunded:"Возвращён"
   };
+  const retryOrderNotification = async(order:{id:string;status:string})=>{
+    if(!supabase||retryingOrderNotification)return;
+    setRetryingOrderNotification(order.id);
+    setOrderNotificationMessages(old=>({...old,[order.id]:""}));
+    try {
+      const {data,error}=await supabase.functions.invoke("send-order-notification",{
+        body:{orderId:order.id,status:order.status}
+      });
+      if(error)throw error;
+      const messages:Record<string,string>={
+        sent:"Уведомление отправлено в Telegram.",
+        already_sent:"Уведомление уже было отправлено.",
+        already_processing:"Отправка уже выполняется. Повторите проверку позже.",
+        not_linked:"Telegram покупателя не подключён. Уведомление сохранено на сайте.",
+        failed:"Telegram не доставил сообщение. Можно повторить попытку позже.",
+        no_notification:"Для текущего статуса уведомление не найдено."
+      };
+      setOrderNotificationMessages(old=>({...old,[order.id]:messages[data?.delivery]??"Результат отправки не удалось определить."}));
+    } catch {
+      setOrderNotificationMessages(old=>({...old,[order.id]:"Не удалось запустить отправку. Попробуйте ещё раз."}));
+    } finally {
+      setRetryingOrderNotification("");
+    }
+  };
   const updateOrder = async(orderId:string)=>{
     const target=orderTargets[orderId];
     if(!target||!supabase||updatingOrder)return;
@@ -1383,6 +1409,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               <div><span>Номер поставщика</span><b>{publicId("SUP",supplier?.publicNumber??0,4)}</b></div>
               <div><span>Номер пакета</span><b>{publicId("PKG",pack?.publicNumber??0,4)}</b></div>
               <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
+            </div>}
+            {expanded&&order.status!=="reserved"&&order.status!=="refunded"&&<div className="admin-order-actions">
+              <button className="button button-outline small" disabled={retryingOrderNotification===order.id} onClick={()=>void retryOrderNotification(order)}>
+                {retryingOrderNotification===order.id?"Проверяем отправку…":"Повторить уведомление Telegram"}
+              </button>
+              {orderNotificationMessages[order.id]&&<p className="hint">{orderNotificationMessages[order.id]}</p>}
             </div>}
             {next.length>0&&<div className="admin-order-actions">
               <select className="admin-input" value={orderTargets[order.id]??""} onChange={e=>setOrderTargets(old=>({...old,[order.id]:e.target.value}))}>
