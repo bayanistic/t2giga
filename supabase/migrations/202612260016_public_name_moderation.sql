@@ -356,6 +356,12 @@ begin
     update public.public_name_requests set status='rejected',rejection_reason=v_reason,reviewed_at=now(),reviewed_by=v_actor,updated_at=now()
       where id=v_request.id;
   end if;
+  insert into public.audit_log(actor_id,action,entity_type,entity_id,details)
+  values(v_actor,case when p_approve then 'public_name_approved' else 'public_name_rejected' end,
+    'public_name_request',v_request.id,
+    jsonb_build_object('customer_id',v_request.customer_id,'requested_name',v_request.requested_name,
+      'previous_approved_name',v_profile.public_display_name,'rejection_reason',case when p_approve then null else v_reason end));
+
   return jsonb_build_object('request_id',v_request.id,'customer_id',v_request.customer_id,
     'requested_name',v_request.requested_name,'status',case when p_approve then 'approved' else 'rejected' end,
     'rejection_reason',case when p_approve then null else v_reason end,
