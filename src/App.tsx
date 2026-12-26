@@ -693,6 +693,8 @@ function MorePage({open,isOwner}:{open:(p:Page)=>void;isOwner:boolean}) {
 }
 function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenticated:boolean;authName:string}) {
   const [publicName,setPublicName]=useState("");
+  const [approvedPublicName,setApprovedPublicName]=useState("");
+  const [nameRequest,setNameRequest]=useState<any>(null);
   const [loadingName,setLoadingName]=useState(false);
   const [savingName,setSavingName]=useState(false);
   const [nameMessage,setNameMessage]=useState("");
@@ -709,9 +711,13 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
       try{
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт.");
-        const {data,error}=await supabase.from("profiles").select("public_display_name").eq("id",userData.user.id).single();
+        const {data,error}=await supabase.rpc("customer_public_name_state");
         if(error)throw error;
-        if(active)setPublicName(data?.public_display_name??"");
+        if(active){
+          setApprovedPublicName(data?.approved_name??"");
+          setPublicName(data?.requested_name??data?.approved_name??"");
+          setNameRequest(data?.status?data:null);
+        }
       }catch{
         if(active)setNameMessage("Не удалось загрузить публичное имя. Попробуйте обновить страницу.");
       }finally{if(active)setLoadingName(false);}
@@ -727,17 +733,35 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
     try{
       const {data:userData,error:userError}=await supabase.auth.getUser();
       if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт.");
-      const {error}=await supabase.from("profiles").update({public_display_name:value}).eq("id",userData.user.id);
+      const {data,error}=await supabase.rpc("customer_submit_public_name",{p_requested_name:value});
       if(error)throw error;
-      setPublicName(value);
-      setNameMessage("Публичное имя сохранено.");
+      if(data?.status==="already_approved"){
+        setApprovedPublicName(data.approved_name??value);
+        setNameMessage("Это имя уже одобрено и действует.");
+      }else{
+        setNameRequest({status:"pending",requested_name:value});
+        setNameMessage("Запрос отправлен владельцу на проверку. Текущее одобренное имя продолжает действовать.");
+        if(data?.request_id){
+          let notice=await supabase.functions.invoke("notify-public-name",{body:{action:"request",requestId:data.request_id}});
+          if(notice.error||notice.data?.delivery==="failed"){
+            await new Promise(resolve=>setTimeout(resolve,1200));
+            notice=await supabase.functions.invoke("notify-public-name",{body:{action:"request",requestId:data.request_id}});
+          }
+          if(notice.error||notice.data?.delivery==="failed")setNameMessage("Запрос сохранён, но уведомление владельцу не отправилось. Владелец увидит его в панели.");
+        }
+      }
     }catch{
       setNameMessage("Не удалось сохранить имя. Проверьте подключение и повторите попытку.");
     }finally{setSavingName(false);}
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
-    {authenticated&&<section className="help-block profile-public-name"><h2>Имя для розыгрышей</h2><p>Это имя будет видно публично только в случае вашей победы в «Счастливой копилке». Список участников виден только владельцу.</p><label htmlFor="public-display-name">Публичное имя</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="Как вас показывать в результатах"/><button className="button button-primary" onClick={()=>void savePublicName()} disabled={savingName||loadingName}>{savingName?"Сохраняем…":"Сохранить имя"}</button>{nameMessage&&<p className="hint" role="status">{nameMessage}</p>}</section>}
+    {authenticated&&<section className="help-block profile-public-name"><h2>Имя для розыгрышей</h2><p>Публичное имя будет видно только в случае вашей победы. Перед использованием его проверяет владелец.</p>
+      {approvedPublicName&&<p className="hint">Действующее одобренное имя: <b>{approvedPublicName}</b></p>}
+      {nameRequest?.status==="pending"&&<p className="admin-message">Новое имя «{nameRequest.requested_name}» ожидает проверки. Прежнее одобренное имя продолжает действовать.</p>}
+      {nameRequest?.status==="rejected"&&<p className="admin-message admin-error">Последний запрос отклонён. Причина: {nameRequest.rejection_reason||"не указана"}</p>}
+      <label htmlFor="public-display-name">{approvedPublicName?"Предложить новое имя":"Предложить публичное имя"}</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="2–32 символа: буквы, цифры, пробел, - или _"/>
+      <button className="button button-primary" onClick={()=>void savePublicName()} disabled={savingName||loadingName||nameRequest?.status==="pending"}>{savingName?"Отправляем…":nameRequest?.status==="pending"?"Ожидает проверки":"Отправить на проверку"}</button>{nameMessage&&<p className="hint" role="status">{nameMessage}</p>}</section>}
     <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga/?direct" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
@@ -852,6 +876,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   });
   const [retryingRejectionEventId,setRetryingRejectionEventId] = useState("");
   const [rejectionRetryMessages,setRejectionRetryMessages] = useState<Record<string,string>>({});
+  const [publicNameRequests,setPublicNameRequests] = useState<any[]>([]);
+  const [publicNameRequestsLoading,setPublicNameRequestsLoading] = useState(false);
+  const [publicNameReviewBusy,setPublicNameReviewBusy] = useState("");
+  const [publicNameReviewMessage,setPublicNameReviewMessage] = useState("");
   useEffect(()=>{
     try {localStorage.setItem("t2giga-review-rejection-retries",JSON.stringify(rejectionRetryEvents));}
     catch {}
@@ -1110,6 +1138,43 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setOrdersError("Не удалось загрузить следующие заказы: "+("внутренняя ошибка"));
     } finally {setOrdersLoadingMore(false);}
   };
+  const loadPublicNameRequests=async()=>{
+    if(!supabase){setPublicNameReviewMessage("Нет подключения к базе данных.");return;}
+    setPublicNameRequestsLoading(true);setPublicNameReviewMessage("");
+    try{
+      const {data,error}=await supabase.rpc("owner_public_name_requests");
+      if(error)throw error;
+      setPublicNameRequests(Array.isArray(data)?data:[]);
+    }catch{setPublicNameReviewMessage("Не удалось загрузить запросы имён. Проверьте применение миграции модерации.");}
+    finally{setPublicNameRequestsLoading(false);}
+  };
+  const reviewPublicName=async(request:any,approve:boolean)=>{
+    if(!supabase||publicNameReviewBusy)return;
+    let reason="";
+    if(!approve){
+      const entered=window.prompt("Укажите причину отклонения публичного имени (от 3 до 500 символов):");
+      if(entered===null)return;
+      reason=entered.trim();
+      if(reason.length<3||reason.length>500){setPublicNameReviewMessage("Причина должна содержать от 3 до 500 символов.");return;}
+    }
+    setPublicNameReviewBusy(request.id);setPublicNameReviewMessage("");
+    try{
+      const {data,error}=await supabase.rpc("owner_review_public_name",{p_request_id:request.id,p_approve:approve,p_reason:approve?null:reason});
+      if(error)throw error;
+      setPublicNameRequests(old=>old.filter(item=>item.id!==request.id));
+      let notice=await supabase.functions.invoke("notify-public-name",{body:{action:"decision",requestId:request.id}});
+      if(notice.error||notice.data?.delivery==="failed"){
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        notice=await supabase.functions.invoke("notify-public-name",{body:{action:"decision",requestId:request.id}});
+      }
+      const delivery=notice.data?.delivery;
+      setPublicNameReviewMessage(approve?"Имя одобрено. Старое имя заменено новым.":"Имя отклонено, причина сохранена.");
+      if(notice.error||delivery==="failed"||delivery==="customer_not_linked"){
+        setPublicNameReviewMessage(approve?"Имя одобрено, но уведомление покупателю не доставлено.":"Имя отклонено, причина сохранена, но уведомление покупателю не доставлено.");
+      }
+    }catch{setPublicNameReviewMessage("Не удалось обработать запрос. Обновите список и повторите.");}
+    finally{setPublicNameReviewBusy("");}
+  };
   const loadCustomers = async()=>{
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
     setCustomersLoading(true);setCustomersError("");
@@ -1180,6 +1245,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     loadedAdminSections.current.add(section);
     if(section==="orders")void loadOrders();
     if(section==="customers")void loadCustomers();
+    if(section==="public_names")void loadPublicNameRequests();
     if(section==="promos"){void loadPromos();if(!loadedAdminSections.current.has("customers")){loadedAdminSections.current.add("customers");void loadCustomers();}}
     if(section==="reviews"){void loadReviews();void loadHistoricalReviews();}
     if(section==="telegram")void checkTelegramWebhook();
@@ -1559,7 +1625,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы"} as Record<string,string>)[activeAdminSection]}</h2>}
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
@@ -1601,6 +1668,21 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <p className="hint">{new Date(campaign.created_at).toLocaleString("ru-RU")} · Отправлено: {campaign.sent_count}/{campaign.total_recipients} · Ошибок: {campaign.failed_count}</p>
           {(campaign.status==="sending"||campaign.status==="failed")&&<button className="button button-outline small" disabled={broadcastBusy!==""} onClick={()=>void resumeBroadcast(campaign.id)}>{broadcastBusy==="send"?"Обрабатываем…":"Продолжить рассылку"}</button>}
         </article>)}</div>
+      </div>
+    </details>
+    <details open={activeAdminSection==="public_names"} style={{display:activeAdminSection==="public_names"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("public_names");}}>
+      <summary><span><b>Модерация публичных имён</b><small>Запросы покупателей для розыгрышей копилки</small></span><span className="admin-section-count">{publicNameRequests.length}</span></summary>
+      <div className="help-block admin-editor">
+        <div className="admin-orders-heading"><div><h2>Имена на проверке</h2><p className="hint">Одобрение нового имени заменяет прежнее. При отказе причина отправляется покупателю.</p></div><button className="button button-outline small" onClick={()=>void loadPublicNameRequests()} disabled={publicNameRequestsLoading}>{publicNameRequestsLoading?"Загружаем…":"Обновить"}</button></div>
+        {publicNameReviewMessage&&<p className="admin-message" role="status">{publicNameReviewMessage}</p>}
+        {publicNameRequestsLoading?<p className="hint">Загружаем запросы…</p>:publicNameRequests.length===0?<div className="empty-panel"><Users/><b>Нет запросов на проверку</b><span>Новые публичные имена появятся здесь.</span></div>:
+          <div className="admin-order-list">{publicNameRequests.map(request=><article className="admin-order" key={request.id}>
+            <div className="admin-order-top"><b>{request.requested_name}</b><span>Ожидает проверки</span></div>
+            <p>{request.display_name||"Покупатель"}{request.telegram_username?" · @"+request.telegram_username:""}</p>
+            <p className="hint">Telegram ID: {request.telegram_id??"не указан"} · Дата: {new Date(request.created_at).toLocaleString("ru-RU")}</p>
+            {request.approved_name&&<p className="hint">Сейчас действует: <b>{request.approved_name}</b></p>}
+            <div className="admin-order-actions"><button className="button button-primary small" disabled={publicNameReviewBusy===request.id} onClick={()=>void reviewPublicName(request,true)}>{publicNameReviewBusy===request.id?"Сохраняем…":"Одобрить"}</button><button className="button button-outline small" disabled={publicNameReviewBusy===request.id} onClick={()=>void reviewPublicName(request,false)}>Отклонить</button></div>
+          </article>)}</div>}
       </div>
     </details>
     <details open={activeAdminSection==="customers"} style={{display:activeAdminSection==="customers"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("customers");}}>
