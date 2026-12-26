@@ -572,7 +572,20 @@ function ActionsPage({onOpenEvent}:{onOpenEvent:()=>void}) {
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
     {section==="events" ? <button className="event-promo-card" onClick={onOpenEvent}>
-      <span className="event-promo-art"><span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · NEW YEAR</span><strong>6,50 ₽<small>/ ГБ</small></strong><span className="event-promo-art-caption">НОВОГОДНЯЯ ЦЕНА</span></span>
+      <span className="event-promo-art">
+        <span className="event-promo-spark">✦</span>
+        <span className="event-promo-art-label">T2 GIGA · NEW YEAR</span>
+        <span className="event-promo-tree" aria-hidden="true">
+          <span className="event-promo-tree-star">✦</span>
+          <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
+          <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
+          <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
+          <span className="event-promo-tree-trunk"/>
+          <i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/>
+        </span>
+        <span className="event-promo-art-caption">ПРАЗДНИЧНОЕ ПРЕДЛОЖЕНИЕ</span>
+        <span className="event-promo-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
+      </span>
       <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
     </button> : <>
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
