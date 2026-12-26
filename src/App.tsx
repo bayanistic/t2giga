@@ -1408,7 +1408,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><b>Отзывы</b><small>Модерация и публикация</small></button>
       </div>:<h2 className="admin-section-page-title">{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
-    <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
+    <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
         <p className="hint">Состояние webhook проверяется напрямую через Telegram. Покупатели отдельно запускают бота командой /start.</p>
