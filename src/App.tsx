@@ -909,10 +909,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           deliveryResult=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
         }
         const {data:delivery,error:deliveryError}=deliveryResult;
-        if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked"){
+        if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked"||delivery?.delivery==="already_processing"){
+          const retryMessage=delivery?.delivery==="already_processing"
+            ?"Отправка ещё выполняется. Если уведомление не придёт, повторите попытку позже."
+            :delivery?.message||"Уведомление не доставлено. Доступен повтор.";
           setRejectionRetryEvents(old=>({...old,[eventId]:eventId}));
-          setRejectionRetryMessages(old=>({...old,[eventId]:delivery?.message||"Уведомление не доставлено. Доступен повтор."}));
-          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление покупателю требует повторной отправки.");
+          setRejectionRetryMessages(old=>({...old,[eventId]:retryMessage}));
+          setReviewsError("Отзыв отклонён, причина сохранена. Статус уведомления требует проверки.");
         }
       } catch(error) {
         setRejectionRetryEvents(old=>({...old,[eventId]:eventId}));
