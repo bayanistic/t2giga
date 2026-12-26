@@ -721,10 +721,10 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
       if(error)throw error;
       if(data?.status==="already_approved"){
         setApprovedPublicName(data.approved_name??value);
-        setNameMessage("Это имя уже одобрено и действует.");
+        setNameMessage("");
       }else{
         setNameRequest({status:"pending",requested_name:value});
-        setNameMessage("Запрос отправлен владельцу на проверку. Текущее одобренное имя продолжает действовать.");
+        setNameMessage("");
         if(data?.request_id){
           let notice=await supabase.functions.invoke("notify-public-name",{body:{action:"request",requestId:data.request_id}});
           if(notice.error||notice.data?.delivery==="failed"){
@@ -740,12 +740,10 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
-    {authenticated&&<section className="help-block profile-public-name"><h2>Имя для розыгрышей</h2><p>Публичное имя будет видно только в случае вашей победы. Перед использованием его проверяет владелец.</p>
-      {approvedPublicName&&<p className="hint">Действующее одобренное имя: <b>{approvedPublicName}</b></p>}
-      {nameRequest?.status==="pending"&&<p className="admin-message">Новое имя «{nameRequest.requested_name}» ожидает проверки. Прежнее одобренное имя продолжает действовать.</p>}
-      {nameRequest?.status==="rejected"&&<p className="admin-message admin-error">Последний запрос отклонён. Причина: {nameRequest.rejection_reason||"не указана"}</p>}
-      <label htmlFor="public-display-name">{approvedPublicName?"Предложить новое имя":"Предложить публичное имя"}</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="2–32 символа: буквы, цифры, пробел, - или _"/>
-      <button className="button button-primary" onClick={()=>void savePublicName()} disabled={savingName||loadingName||nameRequest?.status==="pending"}>{savingName?"Отправляем…":nameRequest?.status==="pending"?"Ожидает проверки":"Отправить на проверку"}</button>{nameMessage&&<p className="hint" role="status">{nameMessage}</p>}</section>}
+    {authenticated&&<section className="profile-public-name"><h2>Имя для розыгрышей</h2><p>Публичное имя будет видно только в случае вашей победы. Перед использованием его проверяет владелец.</p>
+      {approvedPublicName&&<p className="profile-approved-name">Действующее имя: <b>{approvedPublicName}</b></p>}
+      <label htmlFor="public-display-name">{approvedPublicName?"Предложить новое имя":"Ваше публичное имя"}</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="2–32 символа: буквы, цифры, пробел, - или _"/>
+      <button className="button button-primary" onClick={()=>void savePublicName()} disabled={savingName||loadingName||nameRequest?.status==="pending"}>{savingName?"Отправляем…":nameRequest?.status==="pending"?"Запрос отправлен":"Отправить на проверку"}</button>{nameMessage&&<p className="hint" role="status">{nameMessage}</p>}</section>}
     <div className="menu-list profile-menu">{items.map(x=><button key={x.t} className="menu-row" onClick={()=>open(x.p)}><span className="menu-icon">{x.i}</span><span><b>{x.t}</b><small>{x.d}</small></span><ChevronRight/></button>)}</div><a className="button button-outline full ask-question" href="https://t.me/T2_Giga/?direct" target="_blank" rel="noreferrer"><MessageCircle size={17}/> Задать вопрос в Telegram</a>
   </>;
 }
@@ -755,13 +753,14 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
+  const [nameModeration,setNameModeration]=useState<any>(null);
   useEffect(()=>{
     let active=true;
     async function load(){
       setLoading(true);setError("");
       try {
         if(!supabase)throw new Error("Нет подключения к базе данных.");
-        if(!authenticated){if(active)setItems([]);return;}
+        if(!authenticated){if(active){setItems([]);setNameModeration(null);}return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
         const {data,error:queryError}=await supabase.from("notifications")
@@ -769,6 +768,8 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
           .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
         if(queryError)throw queryError;
         if(active)setItems(data??[]);
+        const {data:nameState,error:nameStateError}=await supabase.rpc("customer_public_name_state");
+        if(active)setNameModeration(nameStateError?null:nameState);
       } catch(error) {
         if(active){setError("Не удалось загрузить уведомления: "+("внутренняя ошибка"));setItems([]);}
       } finally {if(active)setLoading(false);}
@@ -793,7 +794,10 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
     {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы увидеть уведомления.</span></div> :
       <div className="help-block">
         <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
-        <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2_Giga?start=link" target="_blank" rel="noreferrer" className="telegram-link">@T2_Giga</a> и нажмите «Запустить» или отправьте /start.</div>
+        {nameModeration?.status==="pending"&&<div className="admin-message"><b>Имя для розыгрыша ожидает проверки.</b><br/>Запрошенное имя: «{nameModeration.requested_name}». Прежнее одобренное имя продолжает действовать.</div>}
+        {nameModeration?.status==="rejected"&&<div className="admin-message admin-error"><b>Имя для розыгрыша отклонено.</b><br/>Причина: {nameModeration.rejection_reason||"не указана"}</div>}
+        {nameModeration?.status==="approved"&&<div className="admin-message"><b>Имя для розыгрыша одобрено.</b><br/>Ваше имя: «{nameModeration.approved_name}».</div>}
+        <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2Gigabot" target="_blank" rel="noreferrer" className="telegram-link">@T2Gigabot</a> и нажмите «Запустить» или отправьте /start.</div>
         {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
         {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
           <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
