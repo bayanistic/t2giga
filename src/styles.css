@@ -700,3 +700,20 @@
 .profile-public-name label{font-size:13px;font-weight:700;color:var(--muted,#777)}
 .profile-public-name input{width:100%;min-height:46px;padding:12px 14px;border:1px solid var(--border,#333);border-radius:12px;background:var(--surface,#111);color:inherit;font:inherit;box-sizing:border-box}
 .profile-public-name .button{justify-self:start}
+
+.pot-current{background:linear-gradient(145deg,#10291c,#07130d);border:1px solid rgba(167,252,0,.24);border-radius:22px;padding:24px;margin:18px 0 28px;color:#f5f8f2;box-shadow:0 16px 38px rgba(0,0,0,.16)}
+.pot-kicker{font-size:11px;letter-spacing:.14em;color:#b6ff35;font-weight:800}
+.pot-balance{font-size:clamp(30px,7vw,46px);font-weight:850;margin:10px 0}.pot-balance span{font-size:16px;color:#b4c2b5;font-weight:500}
+.pot-track{height:10px;border-radius:20px;background:#34443a;overflow:hidden}.pot-track i{display:block;height:100%;border-radius:20px;background:#b6ff35;transition:width .25s}
+.pot-current p{color:#c3d0c4;font-size:13px;margin:12px 0 0}
+.pot-section-heading,.pot-result-top,.pot-result-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pot-section-heading h2,.pot-owner-panel h2{font-size:19px;margin:0}
+.pot-archive{display:grid;gap:12px;margin-top:14px}
+.pot-result,.pot-owner-panel{border:1px solid var(--line);border-radius:16px;padding:17px;background:var(--panel)}
+.pot-result-top span,.pot-result-meta,.pot-winner span,.pot-participants small{font-size:12px;color:var(--muted)}
+.pot-winner{display:flex;flex-direction:column;gap:3px;margin:18px 0 12px}.pot-winner strong{font-size:23px}
+.pot-result-meta{justify-content:flex-start;flex-wrap:wrap}.pot-prize{font-weight:700;color:var(--accent)}
+.pot-prize-picker{display:grid;gap:10px;margin-top:14px}.pot-owner-panel{margin-top:24px}.pot-owner-panel>p{margin:8px 0 14px}
+.pot-participants{display:grid;gap:8px;margin-top:12px}.pot-participants>div{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--surface)}.pot-participants small{text-align:right}
+.pot-private-cycle{margin-top:10px;border-top:1px solid var(--line);padding-top:12px}.pot-private-cycle summary{cursor:pointer;font-weight:700}
+@media(max-width:520px){.pot-current{padding:19px}.pot-participants>div{flex-direction:column;gap:3px}.pot-participants small{text-align:left}}
