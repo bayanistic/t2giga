@@ -720,3 +720,63 @@
 .pot-participants{display:grid;gap:8px;margin-top:12px}.pot-participants>div{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--surface)}.pot-participants small{text-align:right}
 .pot-private-cycle{margin-top:10px;border-top:1px solid var(--line);padding-top:12px}.pot-private-cycle summary{cursor:pointer;font-weight:700}
 @media(max-width:520px){.pot-current{padding:19px}.pot-participants>div{flex-direction:column;gap:3px}.pot-participants small{text-align:left}}
+
+
+/* Distinct illustrated identity for the Happy Savings Pot */
+.savings-event-card{border-color:rgba(255,190,92,.42);background:linear-gradient(145deg,#211329,#100c19 78%)}
+.savings-event-card:hover,.savings-event-card:focus-visible{border-color:#ffc66e}
+.savings-event-art{position:relative;display:block;min-height:210px;overflow:hidden;background:radial-gradient(ellipse at 48% 55%,rgba(255,181,91,.25),transparent 48%),linear-gradient(145deg,#512c57 0%,#281a3c 54%,#151023 100%)}
+.savings-event-art:before,.savings-event-art:after{position:absolute;content:"";border:1px solid rgba(255,221,157,.2);border-radius:50%}
+.savings-event-art:before{width:220px;height:220px;left:-95px;top:-145px}
+.savings-event-art:after{width:190px;height:190px;right:-75px;bottom:-130px}
+.savings-art-ribbon{position:absolute;top:15px;left:16px;color:#ffe5b6;font-size:8px;font-weight:850;letter-spacing:.18em}
+.savings-art-title{position:absolute;left:15px;bottom:15px;color:#ffe8bd;font-size:9px;font-weight:900;letter-spacing:.12em}
+.savings-art-target{position:absolute;right:13px;bottom:12px;padding:7px 10px;border:1px solid rgba(255,222,162,.7);border-radius:20px;color:#402448;background:linear-gradient(135deg,#fff0c9,#e7b85f);font-size:10px;font-weight:950;box-shadow:0 4px 14px #120c1c66}
+.savings-pig{position:absolute;left:50%;top:54%;width:112px;height:76px;transform:translate(-50%,-50%);border:2px solid #a95056;border-radius:48% 48% 43% 43%;background:linear-gradient(145deg,#ffb5a4 0%,#f28a8b 62%,#d96c7c 100%);box-shadow:inset -8px -8px 0 rgba(150,47,75,.12),0 12px 18px rgba(0,0,0,.32);z-index:2}
+.savings-pig:before{position:absolute;content:"";left:18px;top:-12px;width:25px;height:29px;background:#f69a99;border:2px solid #a95056;border-radius:4px 18px 4px 15px;transform:rotate(-18deg);z-index:-1}
+.savings-pig-ear{position:absolute;right:16px;top:-13px;width:23px;height:27px;background:#f69a99;border:2px solid #a95056;border-radius:16px 5px 16px 5px;transform:rotate(22deg)}
+.savings-pig-eye{position:absolute;right:30px;top:22px;width:6px;height:6px;border-radius:50%;background:#54263c;box-shadow:0 0 0 2px #ffe2cf}
+.savings-pig-nose{position:absolute;right:-10px;top:31px;width:24px;height:18px;border:2px solid #a95056;border-radius:50%;background:#f6a1a0;box-shadow:inset 0 0 0 4px rgba(255,220,207,.35)}
+.savings-pig-nose:after{position:absolute;content:"";left:6px;top:5px;width:3px;height:5px;border-radius:50%;background:#a95056;box-shadow:7px 0 #a95056}
+.savings-pig-slot{position:absolute;left:44px;top:8px;width:25px;height:4px;border-radius:5px;background:#783b49;box-shadow:0 1px 0 rgba(255,255,255,.4)}
+.savings-pig-leg{position:absolute;bottom:-10px;width:19px;height:16px;border:2px solid #a95056;border-radius:4px 4px 7px 7px;background:#ed858a}
+.savings-pig-leg-one{left:18px}.savings-pig-leg-two{right:18px}
+.savings-coin,.savings-hero-coin{position:absolute;z-index:1;display:grid;place-items:center;border:2px solid #a96d22;border-radius:50%;color:#9a5c18;background:radial-gradient(circle at 32% 28%,#fff0a8,#f4c45c 55%,#c98228);font-weight:950;box-shadow:0 5px 10px #130d1d66,inset 0 0 0 3px rgba(255,248,194,.5)}
+.savings-coin{width:28px;height:28px;font-size:14px}
+.savings-coin-one{left:20%;top:39%;transform:rotate(-18deg)}
+.savings-coin-two{right:18%;top:32%;width:22px;height:22px;font-size:11px;transform:rotate(16deg)}
+.savings-coin-three{left:30%;bottom:18%;width:19px;height:19px;font-size:10px;transform:rotate(12deg)}
+.savings-gift,.savings-hero-gift{position:absolute;z-index:3;width:35px;height:29px;border:1px solid #8e3d63;border-radius:3px;background:linear-gradient(135deg,#ff9b9d,#d94e79);box-shadow:0 7px 12px #100a1c66}
+.savings-gift{right:13%;top:56%}
+.savings-gift:before,.savings-hero-gift:before{position:absolute;content:"";left:13px;top:0;width:7px;height:100%;background:#ffe5a0}
+.savings-gift:after,.savings-hero-gift:after{position:absolute;content:"";left:7px;top:-9px;width:20px;height:9px;border:2px solid #ffe5a0;border-radius:12px 12px 2px 2px}
+.savings-gift i,.savings-hero-gift i{position:absolute;left:0;top:-4px;width:100%;height:7px;background:#f7d27b;border-radius:2px}
+.savings-gift-two{right:25%;top:67%;width:27px;height:23px;transform:rotate(-9deg);background:linear-gradient(135deg,#8bd4a2,#368e72);border-color:#276a59}
+.savings-event-status{border-color:rgba(255,194,111,.32);color:#ffc66e}
+.savings-event-card .event-promo-more{color:#ffc66e}
+.savings-event-card .event-promo-copy>strong{color:#fff1dc}
+.savings-event-card .event-promo-copy>span:not(.event-promo-status):not(.event-promo-more){color:#c6b6cc}
+.savings-event-hero{position:relative;isolation:isolate;display:flex;min-height:285px;align-items:center;justify-content:center;overflow:hidden;margin:12px 0 18px;border:1px solid rgba(255,190,92,.35);border-radius:22px;background:radial-gradient(ellipse at 50% 58%,rgba(255,179,93,.25),transparent 47%),linear-gradient(145deg,#48284f 0%,#261a3b 52%,#100e20 100%);box-shadow:0 18px 38px rgba(0,0,0,.2)}
+.savings-event-hero:before,.savings-event-hero:after{position:absolute;z-index:-1;content:"";border:1px solid rgba(255,223,165,.16);border-radius:50%}
+.savings-event-hero:before{width:370px;height:370px;left:-180px;top:-230px}
+.savings-event-hero:after{width:420px;height:420px;right:-190px;bottom:-300px}
+.savings-hero-kicker{position:absolute;top:22px;left:16px;right:16px;color:#ffe5b6;font-size:9px;font-weight:850;letter-spacing:.2em;text-align:center}
+.savings-hero-pig{position:absolute;left:50%;top:52%;width:174px;height:119px;transform:translate(-50%,-50%) scale(1.3);border:3px solid #a95056;border-radius:48% 48% 43% 43%;background:linear-gradient(145deg,#ffc0ae 0%,#f28a8b 62%,#d96c7c 100%);box-shadow:inset -12px -12px 0 rgba(150,47,75,.12),0 20px 30px rgba(0,0,0,.34);z-index:2}
+.savings-hero-pig .savings-pig-eye{right:45px;top:35px;width:8px;height:8px}
+.savings-hero-pig .savings-pig-nose{right:-14px;top:49px;width:34px;height:25px}
+.savings-hero-pig .savings-pig-nose:after{left:9px;top:7px;width:4px;height:7px;box-shadow:10px 0 #a95056}
+.savings-hero-pig .savings-pig-slot{left:67px;top:13px;width:38px;height:5px}
+.savings-hero-pig .savings-pig-ear{right:25px;top:-20px;width:34px;height:39px}
+.savings-hero-pig .savings-pig-leg{bottom:-15px;width:28px;height:23px}
+.savings-hero-pig .savings-pig-leg-one{left:28px}.savings-hero-pig .savings-pig-leg-two{right:28px}
+.savings-hero-coin{width:42px;height:42px;font-size:21px}
+.savings-hero-coin-one{left:19%;top:37%;transform:rotate(-18deg)}
+.savings-hero-coin-two{right:20%;top:31%;width:34px;height:34px;font-size:17px;transform:rotate(15deg)}
+.savings-hero-coin-three{left:27%;bottom:20%;width:30px;height:30px;font-size:15px}
+.savings-hero-gift{width:49px;height:42px;right:17%;top:58%}
+.savings-hero-gift:before{left:19px;width:9px}
+.savings-hero-gift:after{left:10px;width:27px;top:-12px;height:12px}
+.savings-hero-gift-two{right:29%;top:68%;width:38px;height:32px;transform:rotate(-9deg);background:linear-gradient(135deg,#8bd4a2,#368e72);border-color:#276a59}
+.savings-hero-caption{position:absolute;bottom:18px;left:0;right:0;color:#ffe2a5;font-size:23px;font-weight:950;letter-spacing:.04em;text-align:center;text-shadow:0 3px 12px #160e24}
+.savings-hero-caption small{display:block;margin-top:3px;color:#d9c6d9;font-size:8px;letter-spacing:.22em}
+@media(max-width:520px){.savings-event-art{min-height:165px}.savings-pig{transform:translate(-50%,-50%) scale(.88)}.savings-event-hero{min-height:250px}.savings-hero-pig{transform:translate(-50%,-50%) scale(1.05)}.savings-hero-gift-one{right:9%}.savings-hero-gift-two{right:24%}.savings-hero-coin-one{left:8%}.savings-hero-coin-three{left:15%}}
