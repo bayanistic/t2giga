@@ -88,7 +88,7 @@ export default function App() {
         }
       } catch (error) {
         if (active) {
-          setAuthError(error instanceof Error ? error.message : "Не удалось войти через Telegram.");
+          setAuthError(error instanceof Error ? "внутренняя ошибка" : "Не удалось войти через Telegram.");
           setAuthStatus("error");
         }
       }
@@ -123,7 +123,7 @@ export default function App() {
         ["historical_reviews", reviewRes.error]
       ].filter((entry): entry is [string, NonNullable<typeof entry[1]>] => Boolean(entry[1]));
       if (failedQueries.length) {
-        setDbError(failedQueries.map(([table, error]) => `${table}: ${typeof error === "string" ? error : `${error.code || "без кода"} — ${error.message}`}`).join(" | "));
+        setDbError("Не удалось загрузить данные каталога. Попробуйте обновить страницу.");
         setDbStatus("error");
         return;
       }
@@ -157,7 +157,7 @@ export default function App() {
       setDbStatus("connected");
       } catch (error) {
         if (active) {
-          const message = error instanceof Error ? error.message : String(error || "Неизвестная ошибка");
+          const message = error instanceof Error ? "внутренняя ошибка" : String(error || "Неизвестная ошибка");
           setDbError("Не удалось загрузить каталог: " + message);
           setDbStatus("error");
         }
@@ -231,7 +231,7 @@ export default function App() {
       }
       notify("Заказ успешно создан");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Не удалось создать заказ.";
+      const message = error instanceof Error ? "внутренняя ошибка" : "Не удалось создать заказ.";
       const uncertain = error instanceof TypeError || /failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
       setOrderNotice(uncertain
         ? orderSubmissionStarted
@@ -460,7 +460,7 @@ function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:Packa
     const enriched=(reviewResult.data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null}));
     if(active){setPublished(enriched);setOldReviews((historyResult.data??[]) as Review[]);}
    }catch(error){
-    if(active)setReviewsError("Не удалось загрузить отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+    if(active)setReviewsError("Не удалось загрузить отзывы: "+("внутренняя ошибка"));
    }finally{if(active)setLoading(false);}
   }
   void load();
@@ -515,7 +515,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   setPromoState("checking");setPromoMessage("Проверяем промокод…");
   const {data,error}=await supabase.rpc("preview_order_promo",{p_supplier_id:s.id,p_package_id:selectedItem.id,p_promo_code:requestedCode});
   if(requestId!==promoRequestRef.current)return;
-  if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage(data?.message||error?.message||"Промокод не подходит.");return;}
+  if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage(data?.message||"Промокод не подходит.");return;}
   setExpectedAmountKopecks(Number(data.amount_kopecks));setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена. Подтвердите сумму ещё раз.`);
  };
  const clearPromo=()=>{promoRequestRef.current++;setChecked(false);setPromoCode("");setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");};
@@ -550,7 +550,7 @@ function ActionsPage() {
         const {data,error}=await supabase.rpc("list_public_promos");
         if(error)throw error;
         if(active)setPromos(data??[]);
-      }catch(error){if(active)setError("Не удалось загрузить акции: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+      }catch(error){if(active)setError("Не удалось загрузить акции: "+("внутренняя ошибка"));}
       finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
@@ -584,7 +584,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
         const {data,error}=await supabase.rpc("list_my_personal_promos");
         if(error)throw error;
         if(active)setPromos(data??[]);
-      }catch(error){if(active)setError("Не удалось загрузить персональные промокоды: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+      }catch(error){if(active)setError("Не удалось загрузить персональные промокоды: "+("внутренняя ошибка"));}
       finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
@@ -638,7 +638,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
         if(queryError)throw queryError;
         if(active)setItems(data??[]);
       } catch(error) {
-        if(active){setError("Не удалось загрузить уведомления: "+(error instanceof Error?error.message:"неизвестная ошибка"));setItems([]);}
+        if(active){setError("Не удалось загрузить уведомления: "+("внутренняя ошибка"));setItems([]);}
       } finally {if(active)setLoading(false);}
     }
     void load();
@@ -653,7 +653,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
       if(error)throw error;
       setItems(old=>old.map(item=>item.id===id?{...item,read_at:readAt}:item));
     } catch(error) {
-      setError("Не удалось отметить уведомление: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setError("Не удалось отметить уведомление: "+("внутренняя ошибка"));
     } finally {setBusy("");}
   };
   const unread=items.filter(item=>!item.read_at).length;
@@ -753,7 +753,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         pendingReviews:Number(data.pendingReviews??0),averageRating:Number(data.averageRating??0)
       });
     } catch(error) {
-      setStatsError("Не удалось загрузить статистику: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setStatsError("Не удалось загрузить статистику: "+("внутренняя ошибка"));
     } finally {setStatsLoading(false);}
   };
   const loadPromos = async()=>{
@@ -764,7 +764,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setPromos(data??[]);
     } catch(error) {
-      setPromoError("Не удалось загрузить промокоды: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setPromoError("Не удалось загрузить промокоды: "+("внутренняя ошибка"));
       setPromos([]);
     } finally {setPromoLoading(false);}
   };
@@ -788,7 +788,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setPromoCodeInput("");setPromoDiscount("5");setPromoMaxUses("");setPromoStarts("");setPromoEnds("");setPromoType("public");setPromoTelegramId("");
       await loadPromos();
     } catch(error) {
-      setPromoError("Не удалось создать промокод: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setPromoError("Не удалось создать промокод: "+("внутренняя ошибка"));
     } finally {setPromoSaving(false);}
   };
   const togglePromo = async(promo:any)=>{
@@ -799,14 +799,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setPromos(old=>old.map(item=>item.id===promo.id?{...item,is_active:!promo.is_active}:item));
     } catch(error) {
-      setPromoError("Не удалось изменить промокод: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setPromoError("Не удалось изменить промокод: "+("внутренняя ошибка"));
     } finally {setPromoTogglingId("");}
   };
   const loadReviews = async()=>{
     if(!supabase){setReviewsError("Нет подключения к Supabase.");setReviewsLoading(false);return;}
     setReviewsLoading(true);setReviewsError("");
     const {data,error}=await supabase.from("reviews").select("id,supplier_id,order_id,customer_id,rating,body,author_name,is_anonymous,deal_outcome,is_published,created_at,order:orders!reviews_order_customer_supplier_fkey(gigabytes)").order("created_at",{ascending:false}).limit(100);
-    if(error){setReviewsError("Не удалось загрузить отзывы: "+error.message);setAdminReviews([]);}
+    if(error){setReviewsError("Не удалось загрузить отзывы: "+"внутренняя ошибка");setAdminReviews([]);}
     else {
       setAdminReviews((data??[]).map((review:any)=>({...review,gigabytes:review.order?.gigabytes??null})));
     }
@@ -820,7 +820,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,is_published:published}:review));
     } catch(error) {
-      setReviewsError("Не удалось изменить публикацию: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setReviewsError("Не удалось изменить публикацию: "+("внутренняя ошибка"));
     } finally {setReviewActionId("");}
   };
   const rejectReview = async(reviewId:string)=>{
@@ -840,12 +840,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       try {
         const {data:delivery,error:deliveryError}=await supabase.functions.invoke("notify-review-rejection",{body:{eventId}});
         if(deliveryError||delivery?.delivery==="failed"||delivery?.delivery==="not_linked")
-          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(deliveryError?.message||delivery?.message||delivery?.delivery));
+          setReviewsError("Отзыв отклонён, причина сохранена. Уведомление: "+(delivery?.message||delivery?.delivery||"не удалось отправить уведомление"));
       } catch(error) {
-        setReviewsError("Отзыв отклонён, причина сохранена, но не удалось проверить отправку уведомления: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+        setReviewsError("Отзыв отклонён, причина сохранена, но не удалось проверить отправку уведомления: "+("внутренняя ошибка"));
       }
     } catch(error) {
-      setReviewsError("Не удалось отклонить отзыв: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setReviewsError("Не удалось отклонить отзыв: "+("внутренняя ошибка"));
     } finally {setReviewActionId("");}
   };
   const loadHistoricalReviews = async()=>{
@@ -856,7 +856,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setHistoricalAdminReviews(data??[]);
     } catch(error) {
-      setHistoricalReviewsError("Не удалось загрузить исторические отзывы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setHistoricalReviewsError("Не удалось загрузить исторические отзывы: "+("внутренняя ошибка"));
       setHistoricalAdminReviews([]);
     } finally {setHistoricalReviewsLoading(false);}
   };
@@ -864,7 +864,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase)return;
     setReviewsError("");
     const {error}=await supabase.from("historical_reviews").update({supplier_id:supplierId||null}).eq("id",reviewId);
-    if(error)setReviewsError("Не удалось привязать продавца к отзыву: "+error.message);
+    if(error)setReviewsError("Не удалось привязать продавца к отзыву: "+"внутренняя ошибка");
     else setHistoricalAdminReviews(old=>old.map(review=>review.id===reviewId?{...review,supplier_id:supplierId||null}:review));
   };
   const loadOrders = async()=>{
@@ -880,11 +880,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       const customerIds=[...new Set(rows.map((order:any)=>order.customer_id))];
       if(customerIds.length){
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
-        if(profilesError)throw new Error("Заказы загружены, но не удалось получить короткие номера клиентов: "+profilesError.message);
+        if(profilesError)throw new Error("Заказы загружены, но не удалось получить короткие номера клиентов: "+"внутренняя ошибка");
         setCustomerNumbers(Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number])));
       } else setCustomerNumbers({});
     } catch(error) {
-      setOrdersError("Не удалось загрузить заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setOrdersError("Не удалось загрузить заказы: "+("внутренняя ошибка"));
       setOrders([]);
       setOrdersHasMore(false);
     } finally {setOrdersLoading(false);}
@@ -905,11 +905,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       const customerIds=[...new Set(rows.map((order:any)=>order.customer_id).filter((id:string)=>customerNumbers[id]===undefined))];
       if(customerIds.length){
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",customerIds);
-        if(profilesError)throw new Error("Заказы загружены, но не удалось получить номера клиентов: "+profilesError.message);
+        if(profilesError)throw new Error("Заказы загружены, но не удалось получить номера клиентов: "+"внутренняя ошибка");
         setCustomerNumbers(old=>({...old,...Object.fromEntries((profiles??[]).map((profile:any)=>[profile.id,profile.public_number]))}));
       }
     } catch(error) {
-      setOrdersError("Не удалось загрузить следующие заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setOrdersError("Не удалось загрузить следующие заказы: "+("внутренняя ошибка"));
     } finally {setOrdersLoadingMore(false);}
   };
   const loadCustomers = async()=>{
@@ -920,7 +920,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(error)throw error;
       setCustomers(data??[]);
     } catch(error) {
-      setCustomersError("Не удалось загрузить покупателей: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+      setCustomersError("Не удалось загрузить покупателей: "+("внутренняя ошибка"));
       setCustomers([]);
     } finally {setCustomersLoading(false);}
   };
@@ -947,7 +947,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"history"}});
       if(error||!data?.ok)throw new Error(error?.message||data?.error||"Не удалось загрузить историю.");
       setBroadcastHistory(data.campaigns??[]);
-    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось загрузить историю рассылок.");}
+    }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось загрузить историю рассылок.");}
     finally{setBroadcastHistoryLoading(false);}
   };
   const resumeBroadcast=async(campaignId:string)=>{
@@ -960,7 +960,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         ? `Обработана часть рассылки: отправлено ${data.sent} из ${data.total}. Осталось в очереди: ${data.pending}. Можно продолжить ещё раз.`
         : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего: ${data.total}.`);
       await loadBroadcastHistory();
-    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось продолжить рассылку.");}
+    }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось продолжить рассылку.");}
     finally{setBroadcastBusy("");}
   };
   const sendBroadcast=async()=>{
@@ -974,7 +974,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         ? `Первая часть отправлена: ${data.sent} из ${data.total}. В очереди осталось: ${data.pending}. Продолжите рассылку в истории ниже.`
         : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
       await loadBroadcastHistory();
-    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось выполнить рассылку.");}
+    }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось выполнить рассылку.");}
     finally{setBroadcastBusy("");}
   };
   const ensureSectionLoaded=(section:string)=>{
@@ -1002,12 +1002,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     void supabase.from("supplier_inventory").select("total_gb,reserved_gb").eq("supplier_id",selected.id).single()
       .then(({data,error})=>{
         if(!active)return;
-        if(error){setMessage("Не удалось загрузить остаток: "+error.message);}
+        if(error){setMessage("Не удалось загрузить остаток: "+"внутренняя ошибка");}
         else {setTotalGb(data.total_gb);setReservedGb(data.reserved_gb);}
         setLoading(false);
       },(error:unknown)=>{
         if(!active)return;
-        setMessage("Не удалось загрузить остаток: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+        setMessage("Не удалось загрузить остаток: "+("внутренняя ошибка"));
         setLoading(false);
       });
     return ()=>{active=false;};
@@ -1036,7 +1036,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       if(saveError)throw saveError;
       setMessage("Изменения сохранены. Обновляю каталог…");
       window.setTimeout(()=>window.location.reload(),700);
-    }catch(error){setMessage("Ошибка сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка"));}
+    }catch(error){setMessage("Ошибка сохранения: "+("внутренняя ошибка"));}
     finally{setSaving(false);}
   };
   const allowedNext:Record<string,string[]> = {
@@ -1071,18 +1071,18 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       statusSaved=true;
       try {
         const {data:delivery,error:deliveryError}=await supabase.functions.invoke("send-order-notification",{body:{orderId,status:target}});
-        if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+deliveryError.message);
+        if(deliveryError)setOrdersError("Статус сохранён. Не удалось запустить отправку Telegram: "+"внутренняя ошибка");
         else if(delivery?.delivery==="not_linked")setOrdersError("Статус сохранён. Покупатель ещё не подключил Telegram-бота; уведомление осталось в истории сайта.");
         else if(delivery?.delivery==="failed")setOrdersError("Статус сохранён, но Telegram не доставил сообщение. Уведомление осталось в истории сайта.");
       } catch(error) {
-        setOrdersError("Статус сохранён, но не удалось проверить отправку Telegram: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+        setOrdersError("Статус сохранён, но не удалось проверить отправку Telegram: "+("внутренняя ошибка"));
       }
       try { await loadOrders(); }
-      catch(error) { setOrdersError("Статус сохранён, но список заказов не обновился: "+(error instanceof Error?error.message:"неизвестная ошибка")); }
+      catch(error) { setOrdersError("Статус сохранён, но список заказов не обновился: "+("внутренняя ошибка")); }
     } catch(error) {
       setOrdersError(statusSaved
-        ? "Статус сохранён, но возникла ошибка после сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка")
-        : "Статус заказа не изменён: "+(error instanceof Error?error.message:"неизвестная ошибка"));
+        ? "Статус сохранён, но возникла ошибка после сохранения: "+("внутренняя ошибка")
+        : "Статус заказа не изменён: "+("внутренняя ошибка"));
       if(statusSaved)void loadOrders();
     } finally {setUpdatingOrder("");}
   };
@@ -1093,7 +1093,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     const {data,error}=await supabase.functions.invoke("telegram-webhook-setup",{body:{action:"status"}});
     if(error||!data?.ok){
       setBotWebhookStatus("error");
-      setBotSetupMessage("Не удалось проверить подключение: "+(error?.message||data?.error||"неизвестная ошибка"));
+      setBotSetupMessage("Не удалось проверить подключение: "+("Не удалось выполнить операцию. Попробуйте позже."));
       return;
     }
     setBotWebhookStatus(data.connected?"connected":"disconnected");
@@ -1104,7 +1104,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setBotSetupBusy(true);setBotSetupMessage("");
     const {data,error}=await supabase.functions.invoke("telegram-webhook-setup",{body:{}});
     if(error||!data?.ok){
-      setBotSetupMessage("Не удалось подключить бота: "+(error?.message||data?.error||"неизвестная ошибка"));
+      setBotSetupMessage("Не удалось подключить бота: "+("Не удалось выполнить операцию. Попробуйте позже."));
       setBotWebhookStatus("error");
     } else {
       setBotSetupMessage(data?.message||"Webhook Telegram подключён.");
@@ -1137,7 +1137,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       for(let offset=0;offset<customerIds.length;offset+=200){
         const ids=customerIds.slice(offset,offset+200);
         const {data:profiles,error:profilesError}=await supabase.from("profiles").select("id,public_number").in("id",ids);
-        if(profilesError)throw new Error("Не удалось получить номера клиентов для экспорта: "+profilesError.message);
+        if(profilesError)throw new Error("Не удалось получить номера клиентов для экспорта: "+"внутренняя ошибка");
         for(const profile of profiles??[])customerNumberMap[profile.id]=profile.public_number;
       }
       const queryText=orderSearch.trim().toLocaleLowerCase("ru-RU");
@@ -1202,7 +1202,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         setOrdersExportBusy(false);
       }
     }catch(error){
-      setOrdersExportMessage("Ошибка экспорта: "+(error instanceof Error?error.message:"не удалось подготовить XLSX-файл."));
+      setOrdersExportMessage("Ошибка экспорта: "+(error instanceof Error?"внутренняя ошибка":"не удалось подготовить XLSX-файл."));
       setOrdersExportBusy(false);
     }
   };
@@ -1432,7 +1432,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
         }
       } catch(error) {
-        if(active){setError("Не удалось загрузить заказы: "+(error instanceof Error?error.message:"неизвестная ошибка"));setOrders([]);}
+        if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
       } finally {if(active)setLoading(false);}
     }
     void load();
@@ -1479,7 +1479,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         }
       } catch(alertError) { console.error("Owner new-review alert could not be confirmed:",alertError); }
     } catch(error) {
-      const message=error instanceof Error?error.message:"неизвестная ошибка";
+      const message="внутренняя ошибка";
       const uncertain=error instanceof TypeError||/failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
       if(uncertain){
         setReviewMessage(old=>({...old,[order.id]:"Не удалось проверить, сохранился ли отзыв. Не отправляйте его повторно сразу: обновите «Мои заказы» и проверьте, появился ли статус «Вы уже оставили отзыв». Если нет — попробуйте снова."}));
@@ -1571,7 +1571,7 @@ function ReviewsPage({suppliers}:{suppliers:Supplier[]}) {
       } catch(error) {
         if(active){
           setPublished([]);
-          setError("Не удалось загрузить опубликованные отзывы: "+(error instanceof Error?error.message:String(error||"Неизвестная ошибка")));
+          setError("Не удалось загрузить опубликованные отзывы: "+(error instanceof Error?"внутренняя ошибка":"внутренняя ошибка"));
         }
       } finally {
         if(active)setLoading(false);
