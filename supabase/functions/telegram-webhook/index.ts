@@ -38,12 +38,14 @@ Deno.serve(async (req) => {
     updateId = Number.isSafeInteger(update?.update_id) && update.update_id >= 0 ? update.update_id : null;
     admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
-    // Telegram may redeliver the same update. Claim its ID before running the command.
+    // Atomically claim this update. A crashed claim can be retried after ten minutes.
     if (updateId !== null) {
-      const { error: dedupeError } = await admin.from("telegram_webhook_updates")
-        .insert({ update_id: updateId });
-      if (dedupeError?.code === "23505") return json({ ok: true, duplicate: true });
-      if (dedupeError) throw dedupeError;
+      const { data: claimed, error: claimError } = await admin.rpc(
+        "claim_telegram_webhook_update",
+        { p_update_id: updateId },
+      );
+      if (claimError) throw claimError;
+      if (!claimed) return json({ ok: true, duplicate: true });
       const { error: cleanupError } = await admin.from("telegram_webhook_updates")
         .delete().lt("received_at", new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
       if (cleanupError) console.error("Internal diagnostic update failed.");
