@@ -693,3 +693,10 @@
 .admin-payment-summary{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:11px;color:var(--muted)}
 .admin-payment-summary b{color:#fff;font-size:12px}
 .admin-payment-entry .button{justify-self:start}
+
+.profile-public-name{display:grid;gap:12px;margin:18px 0}
+.profile-public-name h2{margin:0}
+.profile-public-name p{margin:0}
+.profile-public-name label{font-size:13px;font-weight:700;color:var(--muted,#777)}
+.profile-public-name input{width:100%;min-height:46px;padding:12px 14px;border:1px solid var(--border,#333);border-radius:12px;background:var(--surface,#111);color:inherit;font:inherit;box-sizing:border-box}
+.profile-public-name .button{justify-self:start}
