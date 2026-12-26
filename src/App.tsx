@@ -1477,7 +1477,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
           const {error:ownerAlertError}=await supabase.functions.invoke("notify-owner-new-review",{body:{reviewId:reviewRows.id}});
           if(ownerAlertError)console.error("Owner new-review Telegram alert failed.");
         }
-      } catch(alertError) { console.error("Owner new-review alert could not be confirmed:",alertError); }
+      } catch(alertError) { console.error("Owner new-review alert could not be confirmed."); }
     } catch(error) {
       const message="внутренняя ошибка";
       const uncertain=error instanceof TypeError||/failed to fetch|network|fetch|timeout|timed out|connection|соединени|сеть/i.test(message);
