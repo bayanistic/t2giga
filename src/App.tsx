@@ -273,7 +273,7 @@ export default function App() {
     if (tab === "home") return <HomePage suppliers={suppliers} reviews={historicalReviews} loading={catalogLoading} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "actions") return <ActionsPage onOpenEvent={() => setPage("event")} />;
+    if (tab === "actions") return <ActionsPage onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
@@ -547,7 +547,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
  </>;
 }
-function ActionsPage({onOpenEvent}:{onOpenEvent:()=>void}) {
+function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void}) {
   const [section,setSection]=useState<"events"|"codes">("events");
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
@@ -572,47 +572,31 @@ function ActionsPage({onOpenEvent}:{onOpenEvent:()=>void}) {
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
-    {section==="events" ? <button className="event-promo-card" onClick={onOpenEvent}>
-      <span className="event-promo-art">
-        <span className="event-promo-spark">✦</span>
-        <span className="event-promo-art-label">T2 GIGA · NEW YEAR</span>
-        <span className="event-promo-tree" aria-hidden="true">
-          <span className="event-promo-tree-star">✦</span>
-          <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
-          <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
-          <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
-          <span className="event-promo-tree-trunk"/>
-          <i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/>
+    {section==="events" ? <>
+      <button className="event-promo-card" onClick={onOpenEvent}>
+        <span className="event-promo-art">
+          <span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · NEW YEAR</span>
+          <span className="event-promo-tree" aria-hidden="true"><span className="event-promo-tree-star">✦</span><span className="event-promo-tree-layer event-promo-tree-layer-one"/><span className="event-promo-tree-layer event-promo-tree-layer-two"/><span className="event-promo-tree-layer event-promo-tree-layer-three"/><span className="event-promo-tree-trunk"/><i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/></span>
+          <span className="event-promo-art-caption">ПРАЗДНИЧНОЕ ПРЕДЛОЖЕНИЕ</span><span className="event-promo-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
         </span>
-        <span className="event-promo-art-caption">ПРАЗДНИЧНОЕ ПРЕДЛОЖЕНИЕ</span>
-        <span className="event-promo-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
-      </span>
-      <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
-    </button> : <>
-    <button className="event-promo-card" onClick={()=>setPage("savings-pot")}>
-      <span className="event-promo-art">
-        <span className="event-promo-spark">✦</span>
-        <span className="event-promo-art-label">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
-        <span className="event-promo-tree" aria-hidden="true">
-          <span className="event-promo-tree-star">★</span>
-          <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
-          <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
-          <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
-          <span className="event-promo-tree-trunk"/>
+        <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
+      </button>
+      <button className="event-promo-card" onClick={onOpenSavingsPot}>
+        <span className="event-promo-art">
+          <span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
+          <span className="event-promo-tree" aria-hidden="true"><span className="event-promo-tree-star">★</span><span className="event-promo-tree-layer event-promo-tree-layer-one"/><span className="event-promo-tree-layer event-promo-tree-layer-two"/><span className="event-promo-tree-layer event-promo-tree-layer-three"/><span className="event-promo-tree-trunk"/></span>
+          <span className="event-promo-art-caption">РОЗЫГРЫШ ПРИЗА</span><span className="event-promo-price-tag"><strong>500 ₽</strong><small>цель</small></span>
         </span>
-        <span className="event-promo-art-caption">РОЗЫГРЫШ ПРИЗА</span>
-        <span className="event-promo-price-tag"><strong>500 ₽</strong><small>цель</small></span>
-      </span>
-      <span className="event-promo-copy"><span className="event-promo-status">АКТИВНОЕ МЕРОПРИЯТИЕ</span><strong>Счастливая копилка</strong><span>Переплаты по заказам пополняют призовой фонд. Когда он достигнет 500 ₽, владелец вручную проведёт розыгрыш.</span><span className="event-promo-more">Участвовать и посмотреть итоги <ChevronRight size={15}/></span></span>
-    </button>
-    <button className="event-promo-card" onClick={onOpenEvent}>
-    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-    {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
-      <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-        <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция</span></div>
-        <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
-        <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
-      </article>)}</div>}
+        <span className="event-promo-copy"><span className="event-promo-status">АКТИВНОЕ МЕРОПРИЯТИЕ</span><strong>Счастливая копилка</strong><span>Переплаты по заказам пополняют призовой фонд. Когда он достигнет 500 ₽, владелец вручную проведёт розыгрыш.</span><span className="event-promo-more">Участвовать и посмотреть итоги <ChevronRight size={15}/></span></span>
+      </button>
+    </> : <>
+      {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
+        <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
+          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция</span></div>
+          <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
+          <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+        </article>)}</div>}
     </>}
   </>;
 }
