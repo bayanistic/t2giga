@@ -1527,8 +1527,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
             <div className="admin-order-top"><b>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</b><span>{statusLabels[order.status]??order.status}</span></div>
             <div className="admin-order-meta"><span>{money(order.amount_kopecks/100)}</span><span>{new Date(order.created_at).toLocaleString("ru-RU")}</span></div>
             <p className="hint">Заказ: {publicId("ORD",order.public_number)} · Клиент: {publicId("USR",customerNumbers[order.customer_id]??0)} · Поставщик: {publicId("SUP",supplier?.publicNumber??0,4)} · Пакет: {publicId("PKG",pack?.publicNumber??0,4)}</p>
-            <button className="button button-outline small admin-detail-toggle" onClick={()=>setExpandedOrder(expanded? "":order.id)}>{expanded?"Скрыть подробности":"Подробности заказа"}</button>
-            {expanded&&<div className="admin-order-details">
+            <button type="button" className="button button-outline small admin-detail-toggle" aria-expanded={expanded} aria-controls={`admin-order-details-${order.id}`} onClick={()=>setExpandedOrder(expanded? "":order.id)}>{expanded?"Скрыть подробности":"Подробности заказа"}</button>
+            {expanded&&<div id={`admin-order-details-${order.id}`} className="admin-order-details">
               <div><span>Номер заказа</span><b>{publicId("ORD",order.public_number)}</b></div>
               <div><span>Номер клиента</span><b>{publicId("USR",customerNumbers[order.customer_id]??0)}</b></div>
               <div><span>Номер поставщика</span><b>{publicId("SUP",supplier?.publicNumber??0,4)}</b></div>
