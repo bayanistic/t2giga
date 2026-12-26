@@ -1366,7 +1366,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     return matchesStatus&&matchesSearch;
   });
   return <><style>{`
-    .admin-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}\n    .admin-stats-panel{margin:14px 0;padding:16px;border:1px solid var(--border,#26352d);border-radius:16px;background:var(--surface,#101813)}\n    .admin-stats-panel .admin-orders-heading{margin-bottom:12px}\n    .admin-stats-grid .metric{min-width:0}\n    @media(max-width:520px){.admin-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
+    .admin-stats-grid{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}\n    .admin-stats-panel{margin:14px 0;padding:16px;border:1px solid var(--border,#26352d);border-radius:16px;background:var(--surface,#101813)}\n    .admin-stats-panel .admin-orders-heading{margin-bottom:12px}\n    .admin-stats-grid .metric{display:flex;flex-direction:row;align-items:baseline;gap:5px;min-width:0;padding:7px 10px;border:1px solid var(--border,#26352d);border-radius:9px;background:var(--surface,#101813);font-size:12px;white-space:nowrap}.admin-stats-grid .metric span:after{content:" |";opacity:.65}.admin-stats-grid .metric b{font-size:14px;font-weight:700}\n    @media(max-width:520px){.admin-stats-grid{gap:6px}.admin-stats-grid .metric{padding:6px 8px;font-size:11px}.admin-stats-grid .metric b{font-size:13px}}\n    .admin-section{margin:14px 0;border:1px solid var(--border,#26352d);border-radius:16px;overflow:hidden;background:var(--surface,#101813)}
     .admin-section-nav{margin:14px 0}
     .admin-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .admin-section-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:84px;border:1px solid var(--border,#26352d);border-radius:14px;background:var(--surface,#101813);color:var(--text,#fff);cursor:pointer}
@@ -1395,7 +1395,6 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <Metric label="Покупатели" value={statsLoading?"…":String(stats.customers)}/>
         <Metric label="Активные продавцы" value={statsLoading?"…":String(stats.suppliers)}/>
         <Metric label="Отзывы на проверке" value={statsLoading?"…":String(stats.pendingReviews)}/>
-        <Metric label="Средний рейтинг" value={statsLoading?"…":stats.averageRating?stats.averageRating.toFixed(1)+" / 5":"—"}/>
       </div>
     </section>}
     <div className="admin-section-nav">
