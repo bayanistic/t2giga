@@ -94,8 +94,8 @@ Deno.serve(async (req) => {
       chatId = customer.telegram_chat_id ? Number(customer.telegram_chat_id) : null;
       title = request.status === "approved" ? "Публичное имя одобрено" : "Публичное имя отклонено";
       message = request.status === "approved"
-        ? ["🎉 Публичное имя одобрено", "Имя: «" + request.requested_name + "».", "Оно будет использоваться в результатах розыгрышей «Счастливой копилки».", "Спасибо за участие!"].join("\n")
-        : ["Имя не прошло модерацию.", "Имя: «" + request.requested_name + "».", "Причина: " + (request.rejection_reason || "не указана") + ".", "Исправьте имя и отправьте новый запрос в профиле T2 Giga → «Имя для розыгрышей»."].join("\n");
+        ? "🎉 Имя «" + request.requested_name + "» одобрено и будет использоваться в результатах розыгрышей «Счастливой копилки». Спасибо за участие!"
+        : "Имя «" + request.requested_name + "» не одобрено.\nПричина: " + (request.rejection_reason || "не указана") + ".\nИзмените имя в профиле T2 Giga → «Имя для розыгрышей» и отправьте повторно.";
       eventKey = "public_name_request:" + request.id + ":" + request.status;
     } else {
       return json({ error: "Неизвестное действие." }, 400);
