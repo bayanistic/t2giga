@@ -569,38 +569,11 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
     {section==="events" ? <>
       <button className="event-promo-card" onClick={onOpenEvent}>
-        <span className="event-promo-art">
-          <span className="event-promo-spark">✦</span><span className="event-promo-art-label">T2 GIGA · NEW YEAR</span>
-          <span className="event-promo-tree" aria-hidden="true"><span className="event-promo-tree-star">✦</span><span className="event-promo-tree-layer event-promo-tree-layer-one"/><span className="event-promo-tree-layer event-promo-tree-layer-two"/><span className="event-promo-tree-layer event-promo-tree-layer-three"/><span className="event-promo-tree-trunk"/><i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/></span>
-          <span className="event-promo-art-caption">ПРАЗДНИЧНОЕ ПРЕДЛОЖЕНИЕ</span><span className="event-promo-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
-        </span>
+        <span className="event-promo-art"><img src="/t2giga/events/new-year-card.webp" alt="Новогодняя акция — специальная цена 6,50 ₽ за ГБ"/></span>
         <span className="event-promo-copy"><span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span><strong>Новогодняя цена от Никиты!</strong><span>Гигабайты по специальной цене до конца года.</span><span className="event-promo-date">До 31 декабря 2026 года</span><span className="event-promo-more">Подробнее <ChevronRight size={15}/></span></span>
       </button>
       <button className="event-promo-card savings-event-card" onClick={onOpenSavingsPot}>
-        <span className="savings-event-art" aria-hidden="true">
-          <span className="savings-art-ribbon">T2 GIGA · ПРИЗОВОЙ ФОНД</span>
-          
-          <svg className="savings-bank-illustration savings-money-bag" viewBox="0 0 240 190" role="img" aria-label="Золотой мешок с деньгами">
-        <defs>
-          <linearGradient id="moneyBagGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2a8"/><stop offset=".34" stopColor="#f5c84f"/><stop offset=".72" stopColor="#d99a22"/><stop offset="1" stopColor="#986018"/></linearGradient>
-          <linearGradient id="moneyBagLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff9d6"/><stop offset="1" stopColor="#e9b63c"/></linearGradient>
-          <filter id="moneyBagShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="8" floodColor="#000" floodOpacity=".42"/></filter>
-        </defs>
-        <g filter="url(#moneyBagShadow)">
-          <path d="M88 51Q76 35 89 25Q102 15 119 27Q138 15 151 27Q165 39 151 53Q185 68 194 104Q207 153 164 169Q120 186 76 169Q33 153 46 106Q55 70 88 51Z" fill="url(#moneyBagGold)" stroke="#956019" strokeWidth="4" strokeLinejoin="round"/>
-          <path d="M88 49Q111 62 151 49L145 68Q119 81 94 67Z" fill="url(#moneyBagLight)" stroke="#a36d1d" strokeWidth="3"/>
-          <path d="M88 42Q104 51 119 45Q137 52 153 41" fill="none" stroke="#fff4bd" strokeWidth="5" strokeLinecap="round"/>
-          <path d="M105 48Q94 31 79 39Q68 48 89 59L111 65M133 48Q148 29 164 39Q176 48 151 60L130 66" fill="none" stroke="#d99a22" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M120 82V147" stroke="#fff0a8" strokeWidth="3" opacity=".34" strokeLinecap="round"/>
-          <circle cx="120" cy="116" r="32" fill="url(#moneyBagLight)" stroke="#a66c18" strokeWidth="3"/>
-          <circle cx="120" cy="116" r="25" fill="none" stroke="#fff4bf" strokeWidth="2" opacity=".9"/>
-          <text x="120" y="128" textAnchor="middle" fontSize="39" fontWeight="900" fill="#946018">₽</text>
-          <path d="M64 112Q68 88 83 77M174 82Q188 99 184 121" fill="none" stroke="#fff2b0" strokeWidth="5" opacity=".35" strokeLinecap="round"/>
-        </g>
-      </svg>
-          
-          <span className="savings-art-title">СОБИРАЕМ ПРИЗЫ!</span><span className="savings-art-target">ЦЕЛЬ 500 ₽</span>
-        </span>
+        <span className="savings-event-art"><img src="/t2giga/events/happy-pot-card.webp" alt="Счастливая копилка — розыгрыш призов"/></span>
         <span className="event-promo-copy"><span className="event-promo-status savings-event-status">РОЗЫГРЫШ ПРИЗОВ</span><strong>Счастливая копилка</strong><span>Копим монеты вместе: достигнем 500 ₽ — владелец проведёт розыгрыш подарка среди участников.</span><span className="event-promo-more">Заглянуть в копилку <ChevronRight size={15}/></span></span>
       </button>
     </> : <>
@@ -616,21 +589,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
 }
 function NewYearEventPage() {
   return <section className="new-year-event-page">
-    <div className="new-year-event-hero">
-      <span className="new-year-event-kicker">T2 GIGA · НОВОГОДНЕЕ ПРЕДЛОЖЕНИЕ</span>
-      <span className="new-year-event-spark new-year-event-spark-one">✦</span>
-      <span className="new-year-event-spark new-year-event-spark-two">✧</span>
-      <span className="event-promo-tree new-year-event-tree" aria-hidden="true">
-        <span className="event-promo-tree-star">✦</span>
-        <span className="event-promo-tree-layer event-promo-tree-layer-one"/>
-        <span className="event-promo-tree-layer event-promo-tree-layer-two"/>
-        <span className="event-promo-tree-layer event-promo-tree-layer-three"/>
-        <span className="event-promo-tree-trunk"/>
-        <i className="event-promo-bauble bauble-one"/><i className="event-promo-bauble bauble-two"/><i className="event-promo-bauble bauble-three"/><i className="event-promo-bauble bauble-four"/><i className="event-promo-bauble bauble-five"/>
-      </span>
-      <span className="new-year-event-hero-caption">СПЕЦИАЛЬНАЯ ЦЕНА ОТ НИКИТЫ</span>
-      <span className="event-promo-price-tag new-year-event-price-tag"><strong>6,50 ₽</strong><small>/ ГБ</small></span>
-    </div>
+    <div className="new-year-event-hero"><img src="/t2giga/events/new-year-header.webp" alt="Новогоднее предложение T2 Giga — 6,50 ₽ за ГБ"/></div>
     <div className="new-year-event-content">
       <span className="event-promo-status">НОВОГОДНЯЯ АКЦИЯ</span>
       <h1>Новогодняя цена от Никиты!</h1>
@@ -2095,30 +2054,7 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const prizeOptions=<><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></>;
   return <>
     <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Участвуй и получи шанс на розыгрыш приза"/>
-    <section className="savings-event-hero" aria-label="Золотой мешок с деньгами">
-      <span className="savings-hero-kicker">T2 GIGA · ОБЩИЙ ПРИЗОВОЙ ФОНД</span>
-      
-      <svg className="savings-bank-illustration savings-money-bag" viewBox="0 0 240 190" role="img" aria-label="Золотой мешок с деньгами">
-        <defs>
-          <linearGradient id="moneyBagGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff2a8"/><stop offset=".34" stopColor="#f5c84f"/><stop offset=".72" stopColor="#d99a22"/><stop offset="1" stopColor="#986018"/></linearGradient>
-          <linearGradient id="moneyBagLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff9d6"/><stop offset="1" stopColor="#e9b63c"/></linearGradient>
-          <filter id="moneyBagShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="8" floodColor="#000" floodOpacity=".42"/></filter>
-        </defs>
-        <g filter="url(#moneyBagShadow)">
-          <path d="M88 51Q76 35 89 25Q102 15 119 27Q138 15 151 27Q165 39 151 53Q185 68 194 104Q207 153 164 169Q120 186 76 169Q33 153 46 106Q55 70 88 51Z" fill="url(#moneyBagGold)" stroke="#956019" strokeWidth="4" strokeLinejoin="round"/>
-          <path d="M88 49Q111 62 151 49L145 68Q119 81 94 67Z" fill="url(#moneyBagLight)" stroke="#a36d1d" strokeWidth="3"/>
-          <path d="M88 42Q104 51 119 45Q137 52 153 41" fill="none" stroke="#fff4bd" strokeWidth="5" strokeLinecap="round"/>
-          <path d="M105 48Q94 31 79 39Q68 48 89 59L111 65M133 48Q148 29 164 39Q176 48 151 60L130 66" fill="none" stroke="#d99a22" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M120 82V147" stroke="#fff0a8" strokeWidth="3" opacity=".34" strokeLinecap="round"/>
-          <circle cx="120" cy="116" r="32" fill="url(#moneyBagLight)" stroke="#a66c18" strokeWidth="3"/>
-          <circle cx="120" cy="116" r="25" fill="none" stroke="#fff4bf" strokeWidth="2" opacity=".9"/>
-          <text x="120" y="128" textAnchor="middle" fontSize="39" fontWeight="900" fill="#946018">₽</text>
-          <path d="M64 112Q68 88 83 77M174 82Q188 99 184 121" fill="none" stroke="#fff2b0" strokeWidth="5" opacity=".35" strokeLinecap="round"/>
-        </g>
-      </svg>
-      
-      <span className="savings-hero-caption">500 ₽ <small>ЦЕЛЬ ОДНОГО РОЗЫГРЫША</small></span>
-    </section>
+    <section className="savings-event-hero" aria-label="Счастливая копилка — общий призовой фонд"><img src="/t2giga/events/happy-pot-header.webp" alt="Счастливая копилка — общий призовой фонд"/></section>
     <section className="pot-current">
       <div className="pot-kicker">ТЕКУЩИЙ ПРИЗОВОЙ ФОНД</div>
       <div className="pot-balance">{money(balance/100)} <span>из {money(target/100)}</span></div>
