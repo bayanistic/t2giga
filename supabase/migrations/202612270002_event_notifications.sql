@@ -7,8 +7,8 @@ alter table public.notifications
   add column if not exists event_type text not null default 'order_status',
   add column if not exists event_key text;
 
-create unique index if not exists notifications_event_key_unique
-  on public.notifications(event_key)
-  where event_key is not null;
+drop index if exists public.notifications_event_key_unique;
+create unique index notifications_event_key_unique
+  on public.notifications(event_key);
 
 grant select, insert, update on public.notifications to service_role;
