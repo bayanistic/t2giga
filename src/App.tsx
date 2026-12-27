@@ -736,7 +736,7 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
         const {data,error:queryError}=await supabase.from("notifications")
-          .select("id,title,body,order_status,telegram_delivery_status,created_at,read_at")
+          .select("id,title,body,event_type,order_status,telegram_delivery_status,created_at,read_at")
           .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
         if(queryError)throw queryError;
         if(active)setItems(data??[]);
@@ -745,7 +745,8 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
       } finally {if(active)setLoading(false);}
     }
     void load();
-    return ()=>{active=false;};
+    const refresh=window.setInterval(()=>{if(active&&!document.hidden)setRefreshKey(value=>value+1);},30000);
+    return ()=>{active=false;window.clearInterval(refresh);};
   },[authenticated,refreshKey]);
   const markRead=async(id:string)=>{
     if(!supabase||busy)return;
@@ -767,11 +768,22 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
         <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2Gigabot" target="_blank" rel="noreferrer" className="telegram-link">@T2Gigabot</a> и нажмите «Запустить» или отправьте /start.</div>
         {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
         {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения о заказах, публичном имени и других событиях аккаунта.</span></div>:
-          <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
-            <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
-            <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":item.telegram_delivery_status==="superseded"?"устарело — новое уведомление заменило это":"ожидает отправки"}</p>
-            {!item.read_at&&<button className="button button-outline small" disabled={busy===item.id} onClick={()=>void markRead(item.id)}>{busy===item.id?"Сохраняем…":"Отметить прочитанным"}</button>}
-          </article>)}</div>}
+          <div className="notification-feed">{items.map(item=>{
+            const isNameEvent=item.event_type==="public_name";
+            const delivery=item.telegram_delivery_status;
+            const deliveryLabel=delivery==="sent"?"Отправлено ботом":delivery==="not_linked"?"Бот не подключён":delivery==="failed"?"Не удалось отправить":delivery==="superseded"?"Заменено новым сообщением":delivery==="sending"?"Отправляется…":"Ожидает отправки";
+            return <article className={`notification-card${item.read_at?" is-read":" is-unread"}`} key={item.id}>
+              <div className="notification-card-heading">
+                <span className="notification-card-icon">{isNameEvent?"✦":"●"}</span>
+                <div className="notification-card-title"><small>{isNameEvent?"СЧАСТЛИВАЯ КОПИЛКА":"T2 GIGA"}</small><b>{item.title}</b></div>
+                <span className={`notification-read-state${item.read_at?"":" new"}`}>{item.read_at?"Прочитано":"Новое"}</span>
+              </div>
+              <p className="notification-card-body">{item.body}</p>
+              <div className="notification-card-footer"><time>{new Date(item.created_at).toLocaleString("ru-RU")}</time><span className={`notification-delivery ${delivery==="sent"?"success":delivery==="failed"||delivery==="not_linked"?"warning":""}`}>{deliveryLabel}</span></div>
+              {delivery==="not_linked"&&<p className="notification-card-hint">Откройте @T2Gigabot и нажмите «Запустить» или отправьте /start, чтобы подключить сообщения.</p>}
+              {!item.read_at&&<button className="button button-outline small notification-read-button" disabled={busy===item.id} onClick={()=>void markRead(item.id)}>{busy===item.id?"Сохраняем…":"Отметить прочитанным"}</button>}
+            </article>;
+          })}</div>}
       </div>}
   </>;
 }
@@ -1124,8 +1136,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       }
       const delivery=notice.data?.delivery;
       setPublicNameReviewMessage(approve?"Имя одобрено. Старое имя заменено новым.":"Имя отклонено, причина сохранена.");
-      if(notice.error||delivery==="failed"||delivery==="customer_not_linked"){
-        setPublicNameReviewMessage(approve?"Имя одобрено, но уведомление покупателю не доставлено.":"Имя отклонено, причина сохранена, но уведомление покупателю не доставлено.");
+      if(notice.error||delivery==="failed"||delivery==="not_linked"){
+        setPublicNameReviewMessage(delivery==="not_linked"
+          ? "Решение сохранено, но Telegram покупателя не подключён. Карточка уведомления сохранена в приложении."
+          : approve?"Имя одобрено, но Telegram не подтвердил отправку сообщения. Карточка уведомления сохранена в приложении."
+          :"Имя отклонено, причина сохранена, но Telegram не подтвердил отправку сообщения. Карточка уведомления сохранена в приложении.");
       }
     }catch{setPublicNameReviewMessage("Не удалось обработать запрос. Обновите список и повторите.");}
     finally{setPublicNameReviewBusy("");}
