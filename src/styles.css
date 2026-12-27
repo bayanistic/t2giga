@@ -890,3 +890,23 @@
 .new-year-event-hero,.savings-event-hero{display:block;min-height:0;padding:0;background:#080b06;overflow:hidden}
 .new-year-event-hero:before,.new-year-event-hero:after,.savings-event-hero:before,.savings-event-hero:after{display:none}
 .new-year-event-hero img,.savings-event-hero img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+
+/* Notification feed cards */
+.notification-feed{display:grid;gap:12px}
+.notification-card{display:grid;gap:12px;padding:15px;background:linear-gradient(145deg,#11160c,#090b07);border:1px solid #303a25;border-radius:15px;min-width:0}
+.notification-card.is-unread{border-color:rgba(167,252,0,.58);box-shadow:inset 3px 0 0 var(--green)}
+.notification-card-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.notification-card-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:11px;background:rgba(167,252,0,.12);color:var(--green);font-size:20px;font-weight:900}
+.notification-card-title{display:grid;gap:4px;min-width:0;flex:1}
+.notification-card-title small{font-size:9px;letter-spacing:.1em;color:var(--green);font-weight:800}
+.notification-card-title b{font-size:13px;line-height:1.35;color:#f5f7f1;overflow-wrap:anywhere}
+.notification-read-state{font-size:9px;color:#8f9884;white-space:nowrap}
+.notification-read-state.new{color:var(--green);font-weight:800}
+.notification-card-body{margin:0;color:#dce2d4;font-size:12px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}
+.notification-card-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #252d1e;padding-top:10px}
+.notification-card-footer time{font-size:10px;color:#929b87}
+.notification-delivery{font-size:10px;color:#c4cbb9}
+.notification-delivery.success{color:var(--green)}
+.notification-delivery.warning{color:#ffc18a}
+.notification-card-hint{margin:0;padding:9px 10px;border-radius:9px;background:rgba(255,193,138,.08);color:#ffc18a;font-size:10px;line-height:1.5}
+.notification-read-button{justify-self:start}
