@@ -767,14 +767,13 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
-  const [nameModeration,setNameModeration]=useState<any>(null);
   useEffect(()=>{
     let active=true;
     async function load(){
       setLoading(true);setError("");
       try {
         if(!supabase)throw new Error("Нет подключения к базе данных.");
-        if(!authenticated){if(active){setItems([]);setNameModeration(null);}return;}
+        if(!authenticated){if(active)setItems([]);return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить аккаунт. Повторите вход через Telegram.");
         const {data,error:queryError}=await supabase.from("notifications")
@@ -782,8 +781,6 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
           .eq("user_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
         if(queryError)throw queryError;
         if(active)setItems(data??[]);
-        const {data:nameState,error:nameStateError}=await supabase.rpc("customer_public_name_state");
-        if(active)setNameModeration(nameStateError?null:nameState);
       } catch(error) {
         if(active){setError("Не удалось загрузить уведомления: "+("внутренняя ошибка"));setItems([]);}
       } finally {if(active)setLoading(false);}
@@ -804,16 +801,13 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
     } finally {setBusy("");}
   };
   const unread=items.filter(item=>!item.read_at).length;
-  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Сообщения о статусах ваших заказов."/>
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Уведомления" description="Важные сообщения о заказах и работе аккаунта."/>
     {!authenticated ? <div className="empty-panel"><Bell/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы увидеть уведомления.</span></div> :
       <div className="help-block">
         <div className="admin-orders-heading"><div><h2>История уведомлений</h2><p className="hint">{unread?unread+" непрочитанных":"Все сообщения просмотрены"}</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
-        {nameModeration?.status==="pending"&&<div className="admin-message"><b>Имя для розыгрыша ожидает проверки.</b><br/>Запрошенное имя: «{nameModeration.requested_name}». Прежнее одобренное имя продолжает действовать.</div>}
-        {nameModeration?.status==="rejected"&&<div className="admin-message admin-error"><b>Имя для розыгрыша отклонено.</b><br/>Причина: {nameModeration.rejection_reason||"не указана"}</div>}
-        {nameModeration?.status==="approved"&&<div className="admin-message"><b>Имя для розыгрыша одобрено.</b><br/>Ваше имя: «{nameModeration.approved_name}».</div>}
         <div className="admin-message">Чтобы получать сообщения, откройте бота <a href="https://t.me/T2Gigabot" target="_blank" rel="noreferrer" className="telegram-link">@T2Gigabot</a> и нажмите «Запустить» или отправьте /start.</div>
         {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
-        {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения, когда владелец вручную изменит статус вашего заказа.</span></div>:
+        {loading?<p className="hint">Загружаем уведомления…</p>:error&&items.length===0?null:items.length===0?<div className="empty-panel"><Bell/><b>Пока нет уведомлений</b><span>Здесь появятся сообщения о заказах, публичном имени и других событиях аккаунта.</span></div>:
           <div className="admin-order-list">{items.map(item=><article className="admin-order" key={item.id}>
             <div className="admin-order-top"><b>{item.title}</b><span>{item.read_at?"Прочитано":"Новое"}</span></div>
             <p>{item.body}</p><p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")} · Telegram: {item.telegram_delivery_status==="sent"?"отправлено":item.telegram_delivery_status==="not_linked"?"не подключён":item.telegram_delivery_status==="failed"?"ошибка отправки":item.telegram_delivery_status==="superseded"?"устарело — новое уведомление заменило это":"ожидает отправки"}</p>
