@@ -1254,6 +1254,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     return ()=>window.clearInterval(timer);
   },[reviewsSectionOpen]);
   useEffect(()=>{
+    if(activeAdminSection!=="public_names")return;
+    void loadPublicNameRequests();
+    const timer=window.setInterval(()=>{void loadPublicNameRequests();},15000);
+    return ()=>window.clearInterval(timer);
+  },[activeAdminSection]);
+  useEffect(()=>{
     if(!supplierSectionOpen || !selected || !supabase) return;
     let active=true;
     setName(selected.name); setDescription(selected.role); setRestockDay(String(selected.restockDay ?? "")); setMessage("");
