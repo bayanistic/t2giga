@@ -479,7 +479,7 @@ function SupplierProfile({supplier:s,packages}:{supplier:Supplier;packages:Packa
  const ratings=[...ratedReviews.map(r=>Number(r.rating)),...oldReviews.map(()=>5)];
  const ratingCount=ratings.length;
  const average=ratingCount?ratings.reduce((sum,n)=>sum+n,0)/ratingCount:0;
- const ratingStars=Array.from({length:5},(_,i)=>{const fill=Math.max(0,Math.min(100,(average-i)*100));return <span className="rating-star" key={i} style={{background:`linear-gradient(90deg,var(--green) ${fill}%,#41483a ${fill}%)`}}>★</span>;});
+ const ratingStars=Array.from({length:5},(_,i)=>{const fill=Math.max(0,Math.min(100,(average-i)*100));return <span className="rating-star" key={i} style={{background:`linear-gradient(90deg,#f5c542 ${fill}%,#51421f ${fill}%)`}}>★</span>;});
  const ReviewCard=({r,author,avatar,date,stars,packageLabel,supplierLabel}:{r:any;author:string;avatar:string;date:string;stars:React.ReactNode;packageLabel:string;supplierLabel:string})=><article className="review"><div className="review-person"><img loading="lazy" decoding="async" className="review-page-avatar" src={avatarUrl(avatar)} alt={author}/><div className="review-person-meta"><b>{author}</b><small>{date}</small></div></div><div className="review-details"><div className="review-product-row">{stars}<span className="review-package">{packageLabel}</span></div><div className="review-supplier">Продавец: {supplierLabel}</div></div><p>{r.body}</p></article>;
  const ratedPublished=published.filter(r=>!["not_agreed","not_contacted"].includes(r.deal_outcome??"completed"));
  const unratedPublished=published.filter(r=>["not_agreed","not_contacted"].includes(r.deal_outcome));
