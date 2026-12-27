@@ -914,3 +914,6 @@
 
 /* Gold rating stars across all review surfaces */
 .review-stars,.home-review-stars{color:#f5c542!important}
+
+/* Header brand logo */
+.brand-logo{width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:9px}.brand-label{letter-spacing:.04em;text-transform:none}
