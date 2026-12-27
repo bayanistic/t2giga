@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
         "Покупатель: " + (customer.display_name || "Пользователь Telegram"),
         customer.telegram_username ? "Telegram: @" + customer.telegram_username : "Telegram username не указан",
         "Откройте панель владельца → Модерация имён.",
-      ].join("\\n");
+      ].join("\n");
       eventKey = "public_name_request:" + request.id + ":pending";
     } else if (body?.action === "decision") {
       stage = "prepare_customer_notice";
@@ -94,34 +94,53 @@ Deno.serve(async (req) => {
       chatId = customer.telegram_chat_id ? Number(customer.telegram_chat_id) : null;
       title = request.status === "approved" ? "Публичное имя одобрено" : "Публичное имя отклонено";
       message = request.status === "approved"
-        ? ["Ваше публичное имя одобрено владельцем.", "Имя: " + request.requested_name, "Теперь оно будет использоваться в результатах «Счастливой копилки»."].join("\\n")
-        : ["Ваше публичное имя отклонено владельцем.", "Имя: " + request.requested_name, "Причина: " + (request.rejection_reason || "Не указана"), "Вы можете отправить другое имя в профиле T2 Giga."].join("\\n");
+        ? ["Ваше публичное имя одобрено владельцем.", "Имя: " + request.requested_name, "Теперь оно будет использоваться в результатах «Счастливой копилки»."].join("\n")
+        : ["Ваше публичное имя отклонено владельцем.", "Имя: " + request.requested_name, "Причина: " + (request.rejection_reason || "Не указана"), "Вы можете отправить другое имя в профиле T2 Giga."].join("\n");
       eventKey = "public_name_request:" + request.id + ":" + request.status;
     } else {
       return json({ error: "Неизвестное действие." }, 400);
     }
 
     stage = "in_app_notification";
-    const { error: notificationError } = await admin.from("notifications").upsert({
-      user_id: recipientId,
-      event_type: "public_name",
-      event_key: eventKey,
-      title,
-      body: message,
-      telegram_delivery_status: chatId && botToken ? "pending" : "not_linked",
-    }, { onConflict: "event_key", ignoreDuplicates: true });
-    if (notificationError) throw notificationError;
+    let inAppSaved = false;
+    try {
+      const { error: notificationError } = await admin.from("notifications").upsert({
+        user_id: recipientId,
+        event_type: "public_name",
+        event_key: eventKey,
+        title,
+        body: message,
+        telegram_delivery_status: chatId && botToken ? "pending" : "not_linked",
+      }, { onConflict: "event_key", ignoreDuplicates: true });
+      if (notificationError) throw notificationError;
+      inAppSaved = true;
+    } catch (notificationError) {
+      console.error("notify-public-name in-app notification failed: " + JSON.stringify({
+        message: notificationError instanceof Error ? notificationError.message : String(notificationError),
+        code: (notificationError as { code?: unknown })?.code,
+        details: (notificationError as { details?: unknown })?.details,
+        hint: (notificationError as { hint?: unknown })?.hint,
+      }));
+    }
 
-    if (!chatId) return json({ ok: true, delivery: "not_linked", in_app: "saved" });
-    if (!botToken) return json({ ok: true, delivery: "failed", in_app: "saved" });
+    if (!chatId) return json({ ok: true, delivery: "not_linked", in_app: inAppSaved ? "saved" : "failed" });
+    if (!botToken) return json({ ok: true, delivery: "failed", in_app: inAppSaved ? "saved" : "failed" });
 
     stage = "telegram_delivery";
     try {
       await sendTelegram(botToken, chatId, message);
-      await admin.from("notifications").update({ telegram_delivery_status: "sent" }).eq("event_key", eventKey);
-      return json({ ok: true, delivery: "sent", in_app: "saved" });
+      if (inAppSaved) {
+        const { error: updateError } = await admin.from("notifications")
+          .update({ telegram_delivery_status: "sent" }).eq("event_key", eventKey);
+        if (updateError) console.error("notify-public-name delivery status update failed: " + updateError.message);
+      }
+      return json({ ok: true, delivery: "sent", in_app: inAppSaved ? "saved" : "failed" });
     } catch (deliveryError) {
-      await admin.from("notifications").update({ telegram_delivery_status: "failed" }).eq("event_key", eventKey);
+      if (inAppSaved) {
+        const { error: updateError } = await admin.from("notifications")
+          .update({ telegram_delivery_status: "failed" }).eq("event_key", eventKey);
+        if (updateError) console.error("notify-public-name delivery status update failed: " + updateError.message);
+      }
       throw deliveryError;
     }
   } catch (error) {
