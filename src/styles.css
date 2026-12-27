@@ -910,3 +910,8 @@
 .notification-delivery.warning{color:#ffc18a}
 .notification-card-hint{margin:0;padding:9px 10px;border-radius:9px;background:rgba(255,193,138,.08);color:#ffc18a;font-size:10px;line-height:1.5}
 .notification-read-button{justify-self:start}
+
+
+/* Gold rating stars across all review surfaces */
+.review-stars,.home-review-stars{color:#f5c542!important}
+.supplier-rating-stars .rating-star{background-image:linear-gradient(90deg,#f5c542 100%,#51421f 100%)!important}
