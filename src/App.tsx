@@ -2134,7 +2134,7 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
       </div>
       <div className="savings-rule">
         <b><span>02</span> Получай шанс на приз</b>
-        <p>Одна переплата — участие в текущем розыгрыше. Повторные переплаты увеличивают фонд, продвигая к началу розыгрыша. Для участия укажи публичное имя в профиле и дождись его одобрения.</p>
+        <p>Для участия укажи публичное имя в профиле и дождись его одобрения.</p>
       </div>
       <div className="savings-rule">
         <b><span>03</span> Выигрывай приз</b>
