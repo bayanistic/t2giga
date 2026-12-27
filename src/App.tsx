@@ -2094,7 +2094,7 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
   const prizeLabels:Record<string,string>={ozon:"Сертификат Ozon",wildberries:"Сертификат Wildberries",yandex_market:"Сертификат Яндекс Маркета",cash:"Денежный приз"};
   const prizeOptions=<><option value="ozon">Сертификат Ozon</option><option value="wildberries">Сертификат Wildberries</option><option value="yandex_market">Сертификат Яндекс Маркета</option><option value="cash">Денежный приз</option></>;
   return <>
-    <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Вноси больше стоимости заказа — разница попадает в призовой фонд. Собери 500 ₽ и участвуй в розыгрыше."/>
+    <SectionTitle eyebrow="АКЦИЯ · РОЗЫГРЫШ ПРИЗОВ" title="Счастливая копилка" description="Участвуй и получи шанс на розыгрыш приза"/>
     <section className="savings-event-hero" aria-label="Золотой мешок с деньгами">
       <span className="savings-hero-kicker">T2 GIGA · ОБЩИЙ ПРИЗОВОЙ ФОНД</span>
       
@@ -2134,11 +2134,11 @@ function SavingsPotPage({authenticated,isOwner}:{authenticated:boolean;isOwner:b
       </div>
       <div className="savings-rule">
         <b><span>02</span> Получай шанс на приз</b>
-        <p>Одна переплата — одно участие в текущем розыгрыше. Повторные переплаты увеличивают фонд, но не число шансов. Для участия укажи публичное имя в профиле и дождись его одобрения.</p>
+        <p>Одна переплата — участие в текущем розыгрыше. Повторные переплаты увеличивают фонд, продвигая к началу розыгрыша. Для участия укажи публичное имя в профиле и дождись его одобрения.</p>
       </div>
       <div className="savings-rule">
         <b><span>03</span> Выигрывай приз</b>
-        <p>Когда в копилке наберётся <strong>500 ₽</strong>, победитель будет выбран случайно. На выбор: сертификат Ozon, Wildberries, Яндекс Маркета или денежный приз.</p>
+        <p>Когда в копилке заполнится цель, победитель будет выбран случайно. Победителю вручается приз на выбор: сертификат Ozon, Wildberries, Яндекс Маркета или денежный приз.</p>
       </div>
       <div className="savings-rule savings-rule-final">
         <b><span>04</span> Следующий розыгрыш</b>
