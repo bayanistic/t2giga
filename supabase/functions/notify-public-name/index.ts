@@ -33,13 +33,14 @@ Deno.serve(async (req) => {
     const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
     const { data: userData, error: userError } = await userClient.auth.getUser();
     if (userError || !userData.user) return json({ error: "Не удалось проверить пользователя." }, 401);
+
     stage = "service_client";
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    stage = "read_request";
     const body = await req.json();
     const requestId = body?.requestId;
     if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "Некорректный запрос." }, 400);
 
+    stage = "read_request";
     const { data: request, error: requestError } = await admin.from("public_name_requests")
       .select("id,customer_id,requested_name,status,rejection_reason")
       .eq("id", requestId).maybeSingle();
@@ -51,8 +52,12 @@ Deno.serve(async (req) => {
       .select("role").eq("id", userData.user.id).single();
     if (callerError) throw callerError;
     const isOwner = caller.role === "owner";
+
+    let recipientId = "";
     let chatId: number | null = null;
+    let title = "";
     let message = "";
+    let eventKey = "";
 
     if (body?.action === "request") {
       stage = "prepare_owner_notice";
@@ -60,45 +65,65 @@ Deno.serve(async (req) => {
         return json({ error: "Доступ к запросу запрещён." }, 403);
       }
       const [{ data: owner, error: ownerError }, { data: customer, error: customerError }] = await Promise.all([
-        admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
+        admin.from("profiles").select("id,telegram_chat_id").eq("role", "owner").maybeSingle(),
         admin.from("profiles").select("display_name,telegram_username").eq("id", request.customer_id).single(),
       ]);
       if (ownerError) throw ownerError;
       if (customerError) throw customerError;
-      if (!owner?.telegram_chat_id) return json({ ok: true, delivery: "owner_not_linked" });
-      chatId = Number(owner.telegram_chat_id);
+      if (!owner?.id) return json({ error: "Владелец не найден." }, 500);
+      recipientId = owner.id;
+      chatId = owner.telegram_chat_id ? Number(owner.telegram_chat_id) : null;
+      title = "Новое имя ожидает проверки";
       message = [
-        "T2 Giga — запрос публичного имени",
-        "",
-        "Новое имя ожидает проверки в панели владельца.",
+        "Покупатель отправил публичное имя для «Счастливой копилки».",
         "Имя: " + request.requested_name,
         "Покупатель: " + (customer.display_name || "Пользователь Telegram"),
         customer.telegram_username ? "Telegram: @" + customer.telegram_username : "Telegram username не указан",
-        "ID пользователя: " + request.customer_id,
-        "",
         "Откройте панель владельца → Модерация имён.",
-      ].join("\n");
+      ].join("\\n");
+      eventKey = "public_name_request:" + request.id + ":pending";
     } else if (body?.action === "decision") {
       stage = "prepare_customer_notice";
       if (!isOwner || !["approved", "rejected"].includes(request.status)) {
         return json({ error: "Доступ к уведомлению запрещён." }, 403);
       }
       const { data: customer, error: customerError } = await admin.from("profiles")
-        .select("telegram_chat_id").eq("id", request.customer_id).single();
+        .select("id,telegram_chat_id").eq("id", request.customer_id).single();
       if (customerError) throw customerError;
-      if (!customer?.telegram_chat_id) return json({ ok: true, delivery: "customer_not_linked" });
-      chatId = Number(customer.telegram_chat_id);
+      recipientId = customer.id;
+      chatId = customer.telegram_chat_id ? Number(customer.telegram_chat_id) : null;
+      title = request.status === "approved" ? "Публичное имя одобрено" : "Публичное имя отклонено";
       message = request.status === "approved"
-        ? ["T2 Giga", "", "Ваше публичное имя одобрено владельцем.", "", "Имя: " + request.requested_name, "Теперь оно будет использоваться в результатах «Счастливой копилки»."].join("\n")
-        : ["T2 Giga", "", "Ваше публичное имя отклонено владельцем.", "", "Имя: " + request.requested_name, "Причина: " + (request.rejection_reason || "Не указана"), "", "Вы можете отправить другое имя в профиле T2 Giga."].join("\n");
+        ? ["Ваше публичное имя одобрено владельцем.", "Имя: " + request.requested_name, "Теперь оно будет использоваться в результатах «Счастливой копилки»."].join("\\n")
+        : ["Ваше публичное имя отклонено владельцем.", "Имя: " + request.requested_name, "Причина: " + (request.rejection_reason || "Не указана"), "Вы можете отправить другое имя в профиле T2 Giga."].join("\\n");
+      eventKey = "public_name_request:" + request.id + ":" + request.status;
     } else {
       return json({ error: "Неизвестное действие." }, 400);
     }
 
+    stage = "in_app_notification";
+    const { error: notificationError } = await admin.from("notifications").upsert({
+      user_id: recipientId,
+      event_type: "public_name",
+      event_key: eventKey,
+      title,
+      body: message,
+      telegram_delivery_status: chatId && botToken ? "pending" : "not_linked",
+    }, { onConflict: "event_key", ignoreDuplicates: true });
+    if (notificationError) throw notificationError;
+
+    if (!chatId) return json({ ok: true, delivery: "not_linked", in_app: "saved" });
+    if (!botToken) return json({ ok: true, delivery: "failed", in_app: "saved" });
+
     stage = "telegram_delivery";
-    if (!botToken) throw new Error("TELEGRAM_BOT_TOKEN is not configured.");
-    await sendTelegram(botToken, chatId, message);
-    return json({ ok: true, delivery: "sent" });
+    try {
+      await sendTelegram(botToken, chatId, message);
+      await admin.from("notifications").update({ telegram_delivery_status: "sent" }).eq("event_key", eventKey);
+      return json({ ok: true, delivery: "sent", in_app: "saved" });
+    } catch (deliveryError) {
+      await admin.from("notifications").update({ telegram_delivery_status: "failed" }).eq("event_key", eventKey);
+      throw deliveryError;
+    }
   } catch (error) {
     const detail = error && typeof error === "object"
       ? JSON.stringify({
