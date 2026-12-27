@@ -279,7 +279,7 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><span className="brand-mark">T2</span><span>GIGA</span></button>
+      <button className="brand" onClick={() => goTab("home")} aria-label="На главную"><img className="brand-logo" src="/logo.webp" alt="" /><span className="brand-label">T2 Giga</span></button>
       <span className="online-pill"><i /> {dbStatus === "connected" ? "База доступна" : dbStatus === "checking" ? "Проверка БД" : dbStatus === "error" ? "БД недоступна" : "Нет подключения"}</span>
       <span className="online-pill auth-pill">{authStatus === "authenticated" ? authName : authStatus === "checking" ? "Вход выполняется…" : authStatus === "unavailable" ? "Откройте через Telegram" : "Ошибка входа"}</span>
     </header>
