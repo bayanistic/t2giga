@@ -918,6 +918,8 @@
 /* Header brand logo */
 .brand-logo{width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:9px}.brand-label{letter-spacing:.04em;text-transform:none}
 
+.partner-promos-heading{margin:0 0 3px}.partner-promos-hint{margin:0 0 12px}
+
 /* Partner promo cards */
 .partner-promo-list{display:grid;gap:12px}
 .partner-promo-card{display:grid;gap:12px;padding:13px;background:#090b07;border:1px solid #46513a;border-radius:13px}
