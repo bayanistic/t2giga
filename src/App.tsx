@@ -578,12 +578,40 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
       </button>
     </> : <>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций</b><span>Когда появятся публичные промокоды и предложения, они будут размещены здесь.</span></div>:!error&&
+      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций T2 Giga</b><span>Ниже собраны специальные предложения партнёров.</span></div>:!error&&
         <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция</span></div>
+          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция T2 Giga</span></div>
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
+      <h2 className="partner-promos-heading">Промокоды партнёров</h2>
+      <p className="hint">Эти коды активируются в приложениях соответствующих сервисов, а не при заказе гигабайтов в T2 Giga.</p>
+      <div className="admin-order-list">
+        <article className="admin-order">
+          <div className="admin-order-top"><b>Вкусно — и точка</b><span>9 наггетсов · 49 ₽</span></div>
+          <p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 49 ₽ и заберите наггетсы.</p>
+          <p className="hint">Действует только 28 декабря 2026 года.</p>
+          <div className="admin-order-actions"><b>NW74DWF3WCR</b><button className="button button-primary small" onClick={()=>void copy("NW74DWF3WCR")}>Копировать</button></div>
+        </article>
+        <article className="admin-order">
+          <div className="admin-order-top"><b>Яндекс Маркет</b><span>Скидка 300 ₽</span></div>
+          <p>Скидка 300 ₽ при заказе от 500 ₽ в Яндекс Маркете.</p>
+          <p className="hint">Действует только 28 декабря 2026 года.</p>
+          <div className="admin-order-actions"><b>KETMAETA</b><button className="button button-primary small" onClick={()=>void copy("KETMAETA")}>Копировать</button></div>
+        </article>
+        <article className="admin-order">
+          <div className="admin-order-top"><b>Вкусно — и точка</b><span>9 наггетсов · 1 ₽</span></div>
+          <p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 1 ₽ и заберите наггетсы.</p>
+          <p className="hint">Действует только 28 декабря 2026 года.</p>
+          <div className="admin-order-actions"><b>NW7QS7HX85J</b><button className="button button-primary small" onClick={()=>void copy("NW7QS7HX85J")}>Копировать</button></div>
+        </article>
+        <article className="admin-order">
+          <div className="admin-order-top"><b>Яндекс Go</b><span>Скидка 500 ₽ на такси</span></div>
+          <p>Введите код в разделе «Скидки» приложения «Яндекс Go» и нажмите «Активировать».</p>
+          <p className="hint">Действует только 28 декабря 2026 года.</p>
+          <div className="admin-order-actions"><b>440t208322796</b><button className="button button-primary small" onClick={()=>void copy("440t208322796")}>Копировать</button></div>
+        </article>
+      </div>
     </>}
   </>;
 }
