@@ -4,7 +4,7 @@ import {
   Home, ShoppingBag, Users, Percent, Menu, ChevronRight, ArrowLeft,
   Zap, ShieldCheck, Clock3, Star, BookOpen, MessageCircle, Wifi,
   History, Ticket, Bell, FileText, CircleHelp, UserRound, Send, Truck,
-  ClipboardList
+  ClipboardList, Copy
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
@@ -586,30 +586,34 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         </article>)}</div>}
       <h2 className="partner-promos-heading">Промокоды партнёров</h2>
       <p className="hint">Эти коды активируются в приложениях соответствующих сервисов, а не при заказе гигабайтов в T2 Giga.</p>
-      <div className="admin-order-list">
-        <article className="admin-order">
-          <div className="admin-order-top"><b>Вкусно — и точка</b><span>9 наггетсов · 49 ₽</span></div>
-          <p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 49 ₽ и заберите наггетсы.</p>
-          <p className="hint">Действует только 28 декабря 2026 года.</p>
-          <div className="admin-order-actions"><b>NW74DWF3WCR</b><button className="button button-primary small" onClick={()=>void copy("NW74DWF3WCR")}>Копировать</button></div>
+      <div className="partner-promo-list">
+        <article className="partner-promo-card">
+          <div className="partner-promo-main">
+            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}vkusno.webp`} alt="Вкусно — и точка"/>
+            <div className="partner-promo-copy"><strong>9 наггетсов за 49 ₽</strong><p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 49 ₽ и заберите наггетсы.</p><span>Только 28 декабря 2026 года</span></div>
+          </div>
+          <button className="partner-promo-code" onClick={()=>void copy("NW74DWF3WCR")}><b>NW74DWF3WCR</b><Copy size={17} aria-hidden="true"/></button>
         </article>
-        <article className="admin-order">
-          <div className="admin-order-top"><b>Яндекс Маркет</b><span>Скидка 300 ₽</span></div>
-          <p>Скидка 300 ₽ при заказе от 500 ₽ в Яндекс Маркете.</p>
-          <p className="hint">Действует только 28 декабря 2026 года.</p>
-          <div className="admin-order-actions"><b>KETMAETA</b><button className="button button-primary small" onClick={()=>void copy("KETMAETA")}>Копировать</button></div>
+        <article className="partner-promo-card">
+          <div className="partner-promo-main">
+            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}yandex-market.webp`} alt="Яндекс Маркет"/>
+            <div className="partner-promo-copy"><strong>Скидка 300 ₽</strong><p>На заказ в Яндекс Маркете от 500 ₽.</p><span>Только 28 декабря 2026 года</span></div>
+          </div>
+          <button className="partner-promo-code" onClick={()=>void copy("KETMAETA")}><b>KETMAETA</b><Copy size={17} aria-hidden="true"/></button>
         </article>
-        <article className="admin-order">
-          <div className="admin-order-top"><b>Вкусно — и точка</b><span>9 наггетсов · 1 ₽</span></div>
-          <p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 1 ₽ и заберите наггетсы.</p>
-          <p className="hint">Действует только 28 декабря 2026 года.</p>
-          <div className="admin-order-actions"><b>NW7QS7HX85J</b><button className="button button-primary small" onClick={()=>void copy("NW7QS7HX85J")}>Копировать</button></div>
+        <article className="partner-promo-card">
+          <div className="partner-promo-main">
+            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}vkusno.webp`} alt="Вкусно — и точка"/>
+            <div className="partner-promo-copy"><strong>9 наггетсов за 1 ₽</strong><p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 1 ₽ и заберите наггетсы.</p><span>Только 28 декабря 2026 года</span></div>
+          </div>
+          <button className="partner-promo-code" onClick={()=>void copy("NW7QS7HX85J")}><b>NW7QS7HX85J</b><Copy size={17} aria-hidden="true"/></button>
         </article>
-        <article className="admin-order">
-          <div className="admin-order-top"><b>Яндекс Go</b><span>Скидка 500 ₽ на такси</span></div>
-          <p>Введите код в разделе «Скидки» приложения «Яндекс Go» и нажмите «Активировать».</p>
-          <p className="hint">Действует только 28 декабря 2026 года.</p>
-          <div className="admin-order-actions"><b>440t208322796</b><button className="button button-primary small" onClick={()=>void copy("440t208322796")}>Копировать</button></div>
+        <article className="partner-promo-card">
+          <div className="partner-promo-main">
+            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}yandex-go.webp`} alt="Яндекс Go"/>
+            <div className="partner-promo-copy"><strong>Скидка 500 ₽ на такси</strong><p>Введите код в разделе «Скидки» приложения «Яндекс Go» и нажмите «Активировать».</p><span>Только 28 декабря 2026 года</span></div>
+          </div>
+          <button className="partner-promo-code" onClick={()=>void copy("440t208322796")}><b>440t208322796</b><Copy size={17} aria-hidden="true"/></button>
         </article>
       </div>
     </>}
