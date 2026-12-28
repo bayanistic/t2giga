@@ -578,14 +578,14 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
       </button>
     </> : <>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций T2 Giga</b><span>Ниже собраны специальные предложения партнёров T2.</span></div>:!error&&
+      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций T2 Giga</b><span>Ниже собраны специальные предложения от партнёров T2.</span></div>:!error&&
         <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
           <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция T2 Giga</span></div>
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
-      <h2 className="partner-promos-heading">Промокоды партнёров T2</h2>
-      <p className="hint">Эти коды активируются в приложениях соответствующих сервисов, а не при заказе гигабайтов в T2 Giga.</p>
+      <h2 className="partner-promos-heading">Промокоды от партнёров T2</h2>
+      <p className="hint partner-promos-hint">Эти коды активируются в приложениях соответствующих сервисов, а не при заказе гигабайтов в T2 Giga.</p>
       <div className="partner-promo-list">
         <article className="partner-promo-card">
           <div className="partner-promo-main">
