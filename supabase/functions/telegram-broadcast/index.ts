@@ -78,6 +78,29 @@ Deno.serve(async (req) => {
     const validMessage = (message.length > 0 || Boolean(imagePath)) && message.length <= 8192 && plainMessageLength <= messageLimit;
     let campaignMessage = message;
     let campaignImagePath: string | null = imagePath;
+    if (action === "direct") {
+      const recipientId = typeof body?.recipientId === "string" ? body.recipientId : "";
+      if (!/^[0-9a-f-]{36}$/i.test(recipientId)) return json({ error: "Выберите корректного покупателя." }, 400);
+      if (!validMessage) return json({ error: imagePath ? "Подпись к фото должна быть не длиннее 1024 символов." : "Текст сообщения должен содержать от 1 до 4096 символов." }, 400);
+      const { data: recipient, error: recipientError } = await admin.from("profiles")
+        .select("id,role,telegram_chat_id").eq("id", recipientId).maybeSingle();
+      if (recipientError) throw recipientError;
+      if (!recipient || recipient.role !== "customer") return json({ error: "Покупатель не найден." }, 404);
+      if (!recipient.telegram_chat_id) return json({ error: "Покупатель ещё не подключил Telegram-бота командой /start." }, 409);
+      let image: Blob | null = null;
+      try {
+        if (imagePath) {
+          const { data, error } = await admin.storage.from("broadcast-media").download(imagePath);
+          if (error || !data) throw error || new Error("Image unavailable");
+          image = data;
+        }
+        await sendTelegram(botToken, Number(recipient.telegram_chat_id), message, image);
+        return json({ ok: true, delivery: "sent" });
+      } finally {
+        if (imagePath) await admin.storage.from("broadcast-media").remove([imagePath]);
+      }
+    }
+
     if (action === "test") {
       if (!validMessage) return json({ error: imagePath ? "Подпись к фото должна быть не длиннее 1024 символов." : "Текст сообщения должен содержать от 1 до 4096 символов." }, 400);
       if (!owner.telegram_chat_id) return json({ error: "Сначала подключите Telegram владельца командой /start." }, 400);
