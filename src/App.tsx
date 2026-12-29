@@ -644,8 +644,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
-      <h2 className="partner-promos-heading">Предложения от партнёров T2</h2>
-      <p className="hint partner-promos-hint">Сейчас нет действующих партнёрских промокодов. Новые предложения появятся здесь после подтверждения сроков и условий акции.</p>
+      <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов партнёров T2</b><span>Ниже собраны специальные промокоды от партнёров T2.</span></div>
     </>}
   </>;
 }
