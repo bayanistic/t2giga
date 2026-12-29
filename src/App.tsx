@@ -33,7 +33,9 @@ const sanitizeTelegramHtml = (value: string) => {
   const render = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) return escape(node.textContent || "");
     if (!(node instanceof Element)) return "";
+    if (node.tagName === "BR") return "\n";
     const children = Array.from(node.childNodes).map(render).join("");
+    if (node.tagName === "DIV" || node.tagName === "P") return children + "\n";
     if (!allowed.has(node.tagName)) return children;
     if (node.tagName === "A") {
       const href = node.getAttribute("href") || "";
