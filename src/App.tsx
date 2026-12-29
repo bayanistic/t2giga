@@ -855,6 +855,7 @@ function LinkIconForBroadcast(){return <span aria-hidden="true">↗</span>;}
 
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
   const [activeAdminSection,setActiveAdminSection] = useState("overview");
+  const [broadcastView,setBroadcastView] = useState<"mass"|"direct"|"archive">("mass");
   const [orderView,setOrderView] = useState<"active"|"archive">("active");
   const [supplierId,setSupplierId] = useState(suppliers[0]?.id ?? "");
   const selected = suppliers.find(s=>s.id===supplierId) ?? suppliers[0];
@@ -942,6 +943,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [broadcastResult,setBroadcastResult] = useState("");
   const [broadcastError,setBroadcastError] = useState("");
   const [broadcastHistory,setBroadcastHistory] = useState<any[]>([]);
+  const [broadcastDirectHistory,setBroadcastDirectHistory] = useState<any[]>([]);
   const [broadcastHistoryLoading,setBroadcastHistoryLoading] = useState(false);
   const [broadcastCustomerSearch,setBroadcastCustomerSearch] = useState("");
   const [broadcastCustomerId,setBroadcastCustomerId] = useState("");
@@ -1270,7 +1272,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     try{
       const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"history"}});
       if(error||!data?.ok)throw new Error("Не удалось загрузить историю рассылок. Попробуйте позже.");
-      setBroadcastHistory(data.campaigns??[]);
+      setBroadcastHistory(data.campaigns??[]);setBroadcastDirectHistory(data.directMessages??[]);
     }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось загрузить историю рассылок.");}
     finally{setBroadcastHistoryLoading(false);}
   };
@@ -1702,14 +1704,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {activeAdminSection!=="overview"&&<button className="button button-outline small" onClick={()=>setActiveAdminSection("overview")}>← Все разделы</button>}
       {activeAdminSection==="overview"?<div className="admin-section-grid">
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><span className="admin-section-icon"><Send size={21}/></span><b>Массовая рассылка</b><small>Сообщения покупателям</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><span className="admin-section-icon"><Send size={21}/></span><b>Рассылка</b><small>Массовые и личные сообщения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("customers")}><span className="admin-section-icon"><Users size={21}/></span><b>Покупатели</b><small>Профили и Telegram</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Массовая рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
@@ -1725,58 +1727,41 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       </div>
     </details>
     <details open={activeAdminSection==="broadcast"} style={{display:activeAdminSection==="broadcast"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("broadcast");}}>
-      <summary><span><b>Массовая рассылка</b><small>Сообщение всем покупателям в Telegram</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
+      <summary><span><b>Рассылка</b><small>Массовые и личные сообщения покупателям</small></span><span className="admin-section-count"><Send size={16}/></span></summary>
       <div className="help-block admin-editor">
-        <h2>Личное сообщение покупателю</h2>
-        <p className="hint">Выберите одного покупателя. Сообщение отправится только ему; доступны форматирование и фото.</p>
-        <label className="admin-field">Поиск покупателя<input className="admin-input" value={broadcastCustomerSearch} onChange={e=>setBroadcastCustomerSearch(e.target.value)} placeholder="Имя, @username или номер клиента"/></label>
-        <label className="admin-field">Покупатель<select className="admin-input" value={broadcastCustomerId} onChange={e=>setBroadcastCustomerId(e.target.value)}><option value="">Выберите покупателя</option>{customers.filter(customer=>{const q=broadcastCustomerSearch.trim().toLowerCase();return !q||[customer.display_name,customer.telegram_username,customer.telegram_id,customer.public_number].some(value=>String(value??"").toLowerCase().includes(q));}).map(customer=><option key={customer.id} value={customer.id}>{customer.display_name||"Пользователь Telegram"} · {customer.telegram_username?"@"+customer.telegram_username+" · ":""}{publicId("USR",customer.public_number??0)} · {customer.telegram_chat_id?"бот подключён":"бот не подключён"}</option>)}</select></label>
-        {customersLoading&&<p className="hint">Загружаем покупателей…</p>}
-        {customersError&&<p className="admin-message admin-error">{customersError}</p>}
-        {broadcastCustomerId&&!customers.find(customer=>customer.id===broadcastCustomerId)?.telegram_chat_id&&<p className="hint">У этого покупателя не подключён бот. Он должен открыть @T2Gigabot и отправить /start.</p>}
-        <button className="button button-primary full" disabled={broadcastDirectBusy||broadcastBusy!==""||!broadcastCustomerId||!customers.find(customer=>customer.id===broadcastCustomerId)?.telegram_chat_id||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>void sendBroadcastDirect()}>{broadcastDirectBusy?"Отправляем…":"Отправить выбранному покупателю"}</button>
-        <div className="admin-divider"/>
-        <h2>Рассылка покупателям</h2>
-        <p className="hint">Получат сообщение только покупатели, которые запускали бота и подключили чат командой /start. Пользователи, не подключившие бота или заблокировавшие его, не получат сообщение.</p>
-        <div className="admin-field broadcast-editor-field">
-          <span>Текст сообщения</span>
-          <div className="broadcast-format-toolbar" role="toolbar" aria-label="Форматирование текста">
-            <button type="button" title="Жирный" onClick={()=>applyBroadcastFormat("b")}><b>B</b></button>
-            <button type="button" title="Курсив" onClick={()=>applyBroadcastFormat("i")}><i>I</i></button>
-            <button type="button" title="Подчёркнутый" onClick={()=>applyBroadcastFormat("u")}><u>U</u></button>
-            <button type="button" title="Зачёркнутый" onClick={()=>applyBroadcastFormat("s")}><s>S</s></button>
-            <button type="button" title="Моноширинный" onClick={()=>applyBroadcastFormat("code")}>{"</>"}</button>
-            <button type="button" title="Добавить ссылку" onClick={addBroadcastLink}><LinkIconForBroadcast/></button>
-          </div>
-          <textarea ref={broadcastEditorRef} className="broadcast-rich-editor" rows={7} value={broadcastMessage} placeholder="Напишите сообщение. Переносы строк сохраняются." onChange={e=>{setBroadcastMessage(e.target.value);setBroadcastError("");setBroadcastResult("");}}/>
-          <div className="broadcast-image-tools">
-            <input ref={broadcastImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>chooseBroadcastImage(e.target.files?.[0]||null)}/>
-            <button type="button" className="button button-outline small" onClick={()=>broadcastImageInputRef.current?.click()}>＋ Прикрепить фото</button><span className="hint">JPG, PNG или WebP · до 10 МБ</span>
-          </div>
-          {broadcastImagePreview&&<div className="broadcast-image-preview"><img src={broadcastImagePreview} alt="Изображение для рассылки"/><button type="button" className="button button-outline small" onClick={()=>chooseBroadcastImage(null)}>Убрать фото</button></div>}
+        <div className="broadcast-subnav" role="tablist" aria-label="Разделы рассылки">
+          <button type="button" className={broadcastView==="mass"?"active":""} onClick={()=>setBroadcastView("mass")}>Массовая рассылка</button>
+          <button type="button" className={broadcastView==="direct"?"active":""} onClick={()=>setBroadcastView("direct")}>Личные сообщения</button>
+          <button type="button" className={broadcastView==="archive"?"active":""} onClick={()=>{setBroadcastView("archive");void loadBroadcastHistory();}}>Архив рассылок</button>
         </div>
-        <p className="hint">{telegramHtmlToText(broadcastMessage).length}/{broadcastImage?"1024":"4096"} символов · Выделите фрагмент и нажмите форматирование. Переносы строк сохраняются.</p>
-        {(telegramHtmlToText(broadcastMessage).trim()||broadcastImagePreview)&&<div className="broadcast-preview"><span>Предпросмотр поста</span>{broadcastImagePreview&&<img src={broadcastImagePreview} alt="Предпросмотр изображения"/>}<div dangerouslySetInnerHTML={{__html:sanitizeTelegramHtml(broadcastMessage)}}/></div>}
-        <div className="admin-order-actions">
-          <button className="button button-outline small" disabled={broadcastBusy!==""||(!broadcastMessage.trim()&&!broadcastImage)} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
-          {broadcastRecipients!==null&&<span className="hint">Получателей: {broadcastRecipients}</span>}
-        </div>
-        <button className="button button-outline full" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
-        <button className="button button-primary full" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
-        {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
-        {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
-        <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Незавершённые кампании можно продолжить из истории. При аварийном завершении незавершённые попытки становятся доступными для восстановления через 5 минут.</p>
-        <div className="admin-orders-heading">
-          <div><h3>История рассылок</h3><p className="hint">Последние 15 кампаний и их текущий статус.</p></div>
-          <button className="button button-outline small" disabled={broadcastHistoryLoading} onClick={()=>void loadBroadcastHistory()}>{broadcastHistoryLoading?"Загружаем…":"Обновить"}</button>
-        </div>
-        {broadcastHistoryLoading&&<p className="hint">Загружаем историю…</p>}
-        {!broadcastHistoryLoading&&broadcastHistory.length===0&&<p className="hint">Рассылок пока нет.</p>}
-        <div className="admin-order-list">{broadcastHistory.map((campaign:any)=><article className="admin-order" key={campaign.id}>
-          <div className="admin-order-top"><b>{telegramHtmlToText(broadcastCampaignContent(campaign.message).text).length>72?telegramHtmlToText(broadcastCampaignContent(campaign.message).text).slice(0,72)+"…":telegramHtmlToText(broadcastCampaignContent(campaign.message).text)}</b><span>{campaign.status==="sending"?"В процессе":campaign.status==="completed"?"Завершена":campaign.status==="completed_with_errors"?"Завершена с ошибками":"Требует продолжения"}</span></div>
-          <p className="hint">{new Date(campaign.created_at).toLocaleString("ru-RU")} · Отправлено: {campaign.sent_count}/{campaign.total_recipients} · Ошибок: {campaign.failed_count}</p>
-          {(campaign.status==="sending"||campaign.status==="failed")&&<button className="button button-outline small" disabled={broadcastBusy!==""} onClick={()=>void resumeBroadcast(campaign.id)}>{broadcastBusy==="send"?"Обрабатываем…":"Продолжить рассылку"}</button>}
-        </article>)}</div>
+        {broadcastView==="direct"&&<>{direct}
+          {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
+          {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
+        </>}
+        {broadcastView==="mass"&&<>{mass}
+          {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
+          {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
+        </>}
+        {broadcastView==="archive"&&<>
+          <div className="admin-orders-heading"><div><h2>Архив рассылок</h2><p className="hint">История массовых кампаний и личных сообщений.</p></div><button className="button button-outline small" disabled={broadcastHistoryLoading} onClick={()=>void loadBroadcastHistory()}>{broadcastHistoryLoading?"Загружаем…":"Обновить"}</button></div>
+          {broadcastHistoryLoading&&<p className="hint">Загружаем архив…</p>}
+          <h3>Массовые рассылки</h3>
+          {broadcastHistory.length===0&&!broadcastHistoryLoading&&<p className="hint">Массовых рассылок пока нет.</p>}
+          <div className="admin-order-list">{broadcastHistory.map((campaign:any)=><article className="admin-order" key={campaign.id}>
+            <div className="admin-order-top"><b>{telegramHtmlToText(broadcastCampaignContent(campaign.message).text).slice(0,72)||"Фото без подписи"}</b><span>{campaign.status==="sending"?"В процессе":campaign.status==="completed"?"Завершена":campaign.status==="completed_with_errors"?"Завершена с ошибками":"Требует продолжения"}</span></div>
+            <p className="hint">{new Date(campaign.created_at).toLocaleString("ru-RU")} · Отправлено: {campaign.sent_count}/{campaign.total_recipients} · Ошибок: {campaign.failed_count}{broadcastCampaignContent(campaign.message).imagePath?" · Фото":""}</p>
+            {(campaign.status==="sending"||campaign.status==="failed")&&<button className="button button-outline small" disabled={broadcastBusy!==""} onClick={()=>void resumeBroadcast(campaign.id)}>{broadcastBusy==="send"?"Обрабатываем…":"Продолжить рассылку"}</button>}
+          </article>)}</div>
+          <div className="admin-divider"/>
+          <h3>Личные сообщения</h3>
+          {broadcastDirectHistory.length===0&&!broadcastHistoryLoading&&<p className="hint">Личных сообщений пока нет.</p>}
+          <div className="admin-order-list">{broadcastDirectHistory.map((item:any)=><article className="admin-order" key={item.id}>
+            <div className="admin-order-top"><b>{item.recipient?.display_name||"Покупатель"}{item.recipient?.telegram_username?" · @"+item.recipient.telegram_username:""}</b><span>{item.status==="sent"?"Отправлено":item.status==="sending"?"В процессе":"Ошибка отправки"}</span></div>
+            <p>{telegramHtmlToText(broadcastCampaignContent(item.message).text).slice(0,180)||"Фото без подписи"}</p>
+            <p className="hint">{new Date(item.created_at).toLocaleString("ru-RU")}{item.image_attached?" · Фото":""}{item.sent_at?" · Отправлено в Telegram":""}</p>
+            {item.error&&<p className="hint">Причина: {item.error}</p>}
+          </article>)}</div>
+        </>}
       </div>
     </details>
     <details open={activeAdminSection==="public_names"} style={{display:activeAdminSection==="public_names"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("public_names");}}>
