@@ -646,7 +646,6 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         </article>)}</div>}
       <h2 className="partner-promos-heading">Предложения от партнёров T2</h2>
       <p className="hint partner-promos-hint">Сейчас нет действующих партнёрских промокодов. Новые предложения появятся здесь после подтверждения сроков и условий акции.</p>
-      </div>
     </>}
   </>;
 }
