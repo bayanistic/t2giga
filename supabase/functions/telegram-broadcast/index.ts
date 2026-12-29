@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "send") {
-      if (!message || message.length > 8192) return json({ error: "Текст сообщения пуст или превышает допустимый размер." }, 400);
+      if (!message || plainMessageLength === 0 || message.length > 8192 || plainMessageLength > 4096) return json({ error: "Текст сообщения должен содержать от 1 до 4096 символов." }, 400);
       const requestId = body?.requestId;
       if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) {
         return json({ error: "Некорректный идентификатор рассылки." }, 400);
