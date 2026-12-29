@@ -943,6 +943,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [broadcastError,setBroadcastError] = useState("");
   const [broadcastHistory,setBroadcastHistory] = useState<any[]>([]);
   const [broadcastHistoryLoading,setBroadcastHistoryLoading] = useState(false);
+  const [broadcastCustomerSearch,setBroadcastCustomerSearch] = useState("");
+  const [broadcastCustomerId,setBroadcastCustomerId] = useState("");
+  const [broadcastDirectBusy,setBroadcastDirectBusy] = useState(false);
   const [stats,setStats] = useState({totalOrders:0,todayOrders:0,completedOrders:0,cancelledOrders:0,customers:0,suppliers:0,pendingReviews:0,averageRating:0});
   const [statsLoading,setStatsLoading] = useState(true);
   const loadedAdminSections = useRef(new Set<string>());
@@ -1219,7 +1222,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase){setCustomersError("Нет подключения к Supabase.");setCustomersLoading(false);return;}
     setCustomersLoading(true);setCustomersError("");
     try {
-      const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,telegram_linked_at,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
+      const {data,error}=await supabase.from("profiles").select("id,telegram_id,telegram_username,telegram_chat_id,telegram_linked_at,display_name,public_number,created_at").eq("role","customer").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
       setCustomers(data??[]);
     } catch(error) {
@@ -1284,6 +1287,22 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось продолжить рассылку.");}
     finally{setBroadcastBusy("");}
   };
+  const sendBroadcastDirect=async()=>{
+    const recipient=customers.find(customer=>customer.id===broadcastCustomerId);
+    const plain=telegramHtmlToText(broadcastMessage).trim();
+    if(!supabase||broadcastDirectBusy||!recipient||!recipient.telegram_chat_id||(!plain&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096))return;
+    const recipientName=recipient.display_name||(recipient.telegram_username?"@"+recipient.telegram_username:publicId("USR",recipient.public_number??0));
+    if(!window.confirm(`Отправить личное сообщение покупателю ${recipientName}? Сообщение получит только этот покупатель.`))return;
+    setBroadcastDirectBusy(true);setBroadcastError("");setBroadcastResult("");
+    try{
+      const imagePath=await uploadBroadcastImage();
+      const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"direct",recipientId:recipient.id,message:sanitizeTelegramHtml(broadcastMessage),imagePath}});
+      if(error||!data?.ok)throw new Error(data?.error||"Не удалось отправить личное сообщение. Проверьте подключение Telegram покупателя.");
+      setBroadcastResult(`Сообщение отправлено покупателю ${recipientName}.`);
+      setBroadcastImage(null);setBroadcastImagePreview("");if(broadcastEditorRef.current)broadcastEditorRef.current.value="";setBroadcastMessage("");
+    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось отправить личное сообщение.");}
+    finally{setBroadcastDirectBusy(false);}
+  };
   const sendBroadcast=async()=>{
     const plainLength=telegramHtmlToText(broadcastMessage).length;if(!supabase||broadcastBusy||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||plainLength>(broadcastImage?1024:4096))return;
     if(!window.confirm(`Отправить пост${broadcastImage?" с изображением":""} всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
@@ -1303,7 +1322,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(section==="promos"){void loadPromos();if(!loadedAdminSections.current.has("customers")){loadedAdminSections.current.add("customers");void loadCustomers();}}
     if(section==="reviews"){void loadReviews();void loadHistoricalReviews();}
     if(section==="telegram")void checkTelegramWebhook();
-    if(section==="broadcast")void loadBroadcastHistory();
+    if(section==="broadcast"){void loadBroadcastHistory();void loadCustomers();}
   };
   useEffect(()=>{void loadStats();},[]);
   useEffect(()=>{
@@ -1708,6 +1727,15 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <details open={activeAdminSection==="broadcast"} style={{display:activeAdminSection==="broadcast"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("broadcast");}}>
       <summary><span><b>Массовая рассылка</b><small>Сообщение всем покупателям в Telegram</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
+        <h2>Личное сообщение покупателю</h2>
+        <p className="hint">Выберите одного покупателя. Сообщение отправится только ему; доступны форматирование и фото.</p>
+        <label className="admin-field">Поиск покупателя<input className="admin-input" value={broadcastCustomerSearch} onChange={e=>setBroadcastCustomerSearch(e.target.value)} placeholder="Имя, @username или номер клиента"/></label>
+        <label className="admin-field">Покупатель<select className="admin-input" value={broadcastCustomerId} onChange={e=>setBroadcastCustomerId(e.target.value)}><option value="">Выберите покупателя</option>{customers.filter(customer=>{const q=broadcastCustomerSearch.trim().toLowerCase();return !q||[customer.display_name,customer.telegram_username,customer.telegram_id,customer.public_number].some(value=>String(value??"").toLowerCase().includes(q));}).map(customer=><option key={customer.id} value={customer.id}>{customer.display_name||"Пользователь Telegram"} · {customer.telegram_username?"@"+customer.telegram_username+" · ":""}{publicId("USR",customer.public_number??0)} · {customer.telegram_chat_id?"бот подключён":"бот не подключён"}</option>)}</select></label>
+        {customersLoading&&<p className="hint">Загружаем покупателей…</p>}
+        {customersError&&<p className="admin-message admin-error">{customersError}</p>}
+        {broadcastCustomerId&&!customers.find(customer=>customer.id===broadcastCustomerId)?.telegram_chat_id&&<p className="hint">У этого покупателя не подключён бот. Он должен открыть @T2Gigabot и отправить /start.</p>}
+        <button className="button button-primary full" disabled={broadcastDirectBusy||broadcastBusy!==""||!broadcastCustomerId||!customers.find(customer=>customer.id===broadcastCustomerId)?.telegram_chat_id||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>void sendBroadcastDirect()}>{broadcastDirectBusy?"Отправляем…":"Отправить выбранному покупателю"}</button>
+        <div className="admin-divider"/>
         <h2>Рассылка покупателям</h2>
         <p className="hint">Получат сообщение только покупатели, которые запускали бота и подключили чат командой /start. Пользователи, не подключившие бота или заблокировавшие его, не получат сообщение.</p>
         <div className="admin-field broadcast-editor-field">
