@@ -644,37 +644,8 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
-      <h2 className="partner-promos-heading">Промокоды от партнёров T2</h2>
-      <p className="hint partner-promos-hint">Эти коды активируются в приложениях соответствующих сервисов, а не при заказе гигабайтов в T2 Giga.</p>
-      <div className="partner-promo-list">
-        <article className="partner-promo-card">
-          <div className="partner-promo-main">
-            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}vkusno.webp`} alt="Вкусно — и точка"/>
-            <div className="partner-promo-copy"><strong>9 наггетсов за 49 ₽</strong><p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 49 ₽ и заберите наггетсы.</p><span>Только 28 декабря 2026 года</span></div>
-          </div>
-          <button className="partner-promo-code" onClick={()=>void copy("NW74DWF3WCR")}><b>NW74DWF3WCR</b><Copy size={17} aria-hidden="true"/></button>
-        </article>
-        <article className="partner-promo-card">
-          <div className="partner-promo-main">
-            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}yandex-market.webp`} alt="Яндекс Маркет"/>
-            <div className="partner-promo-copy"><strong>Скидка 300 ₽</strong><p>На заказ в Яндекс Маркете от 500 ₽.</p><span>Только 28 декабря 2026 года</span></div>
-          </div>
-          <button className="partner-promo-code" onClick={()=>void copy("KETMAETA")}><b>KETMAETA</b><Copy size={17} aria-hidden="true"/></button>
-        </article>
-        <article className="partner-promo-card">
-          <div className="partner-promo-main">
-            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}vkusno.webp`} alt="Вкусно — и точка"/>
-            <div className="partner-promo-copy"><strong>9 наггетсов за 1 ₽</strong><p>Обменяйте код в приложении «Вкусно — и точка» на QR-код, оплатите 1 ₽ и заберите наггетсы.</p><span>Только 28 декабря 2026 года</span></div>
-          </div>
-          <button className="partner-promo-code" onClick={()=>void copy("NW7QS7HX85J")}><b>NW7QS7HX85J</b><Copy size={17} aria-hidden="true"/></button>
-        </article>
-        <article className="partner-promo-card">
-          <div className="partner-promo-main">
-            <img className="partner-promo-logo" src={`${import.meta.env.BASE_URL}yandex-go.webp`} alt="Яндекс Go"/>
-            <div className="partner-promo-copy"><strong>Скидка 500 ₽ на такси</strong><p>Введите код в разделе «Скидки» приложения «Яндекс Go» и нажмите «Активировать».</p><span>Только 28 декабря 2026 года</span></div>
-          </div>
-          <button className="partner-promo-code" onClick={()=>void copy("440t208322796")}><b>440t208322796</b><Copy size={17} aria-hidden="true"/></button>
-        </article>
+      <h2 className="partner-promos-heading">Предложения от партнёров T2</h2>
+      <p className="hint partner-promos-hint">Сейчас нет действующих партнёрских промокодов. Новые предложения появятся здесь после подтверждения сроков и условий акции.</p>
       </div>
     </>}
   </>;
