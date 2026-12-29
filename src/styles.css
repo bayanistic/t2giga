@@ -939,7 +939,7 @@
 /* Telegram broadcast rich-text editor */
 .broadcast-editor-field{display:grid;gap:9px}
 .broadcast-format-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;background:#090b07;border:1px solid #35402a;border-radius:10px}
-.broadcast-format-toolbar button{display:grid;place-items:center;min-width:34px;height:32px;padding:0 8px;border:1px solid #39432e;border-radius:7px;background:#151b10;color:#e9f0df;font:600 14px inherit;cursor:pointer}
+.broadcast-format-toolbar button{display:grid;place-items:center;min-width:34px;height:32px;padding:0 8px;border:1px solid #39432e;border-radius:7px;background:#151b10;color:#e9f0df;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .broadcast-format-toolbar button:active{background:rgba(167,252,0,.16);border-color:var(--green)}
 .broadcast-rich-editor{min-height:150px;max-height:360px;overflow:auto;padding:12px;border:1px solid #39432e;border-radius:10px;background:#090b07;color:#f2f5eb;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
 .broadcast-rich-editor:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(167,252,0,.1)}
