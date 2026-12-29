@@ -12,7 +12,7 @@ async function sendTelegram(token: string, chatId: number, message: string) {
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chatId, text: message, ...( /<\\/?(?:b|strong|i|em|u|ins|s|strike|del|code|pre|a)\\b|&(?:amp|lt|gt|quot|#\\d+);/i.test(message) ? { parse_mode: "HTML" } : {}), disable_web_page_preview: true }),
   });
   const result = await response.json();
   if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
