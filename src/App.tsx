@@ -1734,11 +1734,67 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <button type="button" className={broadcastView==="direct"?"active":""} onClick={()=>setBroadcastView("direct")}>Личные сообщения</button>
           <button type="button" className={broadcastView==="archive"?"active":""} onClick={()=>{setBroadcastView("archive");void loadBroadcastHistory();}}>Архив рассылок</button>
         </div>
-        {broadcastView==="direct"&&<>{direct}
+        {broadcastView==="direct"&&<>
+          <h3>Личное сообщение покупателю</h3>
+          <label className="admin-field">Найти покупателя
+            <input className="admin-input" value={broadcastCustomerSearch} onChange={e=>setBroadcastCustomerSearch(e.target.value)} placeholder="Имя, Telegram или номер покупателя"/>
+          </label>
+          <label className="admin-field">Получатель
+            <select className="admin-input" value={broadcastCustomerId} onChange={e=>setBroadcastCustomerId(e.target.value)}>
+              <option value="">Выберите покупателя</option>
+              {customers.filter(customer=>!!customer.telegram_chat_id&&[customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(broadcastCustomerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU")))).map(customer=><option key={customer.id} value={customer.id}>{customer.display_name||"Без имени"} · {customer.telegram_username?"@"+customer.telegram_username:publicId("USR",customer.public_number??0)}</option>)}
+            </select>
+          </label>
+          <div className="admin-field">
+            <label htmlFor="broadcast-message">Текст сообщения</label>
+            <div className="broadcast-format-toolbar">
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("b")}><b>Ж</b></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("i")}><i>К</i></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("u")}><u>Ч</u></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("s")}>Зач</button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("code")}>Код</button>
+              <button type="button" className="button button-outline small" onClick={addBroadcastLink}>Ссылка</button>
+            </div>
+            <textarea id="broadcast-message" ref={broadcastEditorRef} className="admin-input broadcast-rich-editor" rows={7} value={broadcastMessage} onChange={e=>setBroadcastMessage(e.target.value)} placeholder="Введите текст сообщения. Переносы строк сохраняются." />
+            <p className="hint">{telegramHtmlToText(broadcastMessage).length}/{broadcastImage?1024:4096} символов{broadcastImage?" (подпись к фото)":""}</p>
+          </div>
+          <div className="broadcast-image-tools">
+            <input ref={broadcastImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>chooseBroadcastImage(e.target.files?.[0]??null)}/>
+            <button type="button" className="button button-outline small" onClick={()=>broadcastImageInputRef.current?.click()}>Добавить фото</button>
+            {broadcastImage&&<button type="button" className="button button-outline small" onClick={()=>chooseBroadcastImage(null)}>Убрать фото</button>}
+            {broadcastImagePreview&&<img className="broadcast-image-preview" src={broadcastImagePreview} alt="Предпросмотр изображения"/>}
+          </div>
+          <button className="button button-primary" disabled={broadcastDirectBusy||!broadcastCustomerId||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>{if(window.confirm("Отправить личное сообщение выбранному покупателю?"))void sendBroadcastDirect();}}>{broadcastDirectBusy?"Отправляем…":"Отправить сообщение"}</button>
           {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
           {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
         </>}
-        {broadcastView==="mass"&&<>{mass}
+        {broadcastView==="mass"&&<>
+          <h3>Сообщение всем покупателям</h3>
+          <div className="admin-field">
+            <label htmlFor="broadcast-message">Текст сообщения</label>
+            <div className="broadcast-format-toolbar">
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("b")}><b>Ж</b></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("i")}><i>К</i></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("u")}><u>Ч</u></button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("s")}>Зач</button>
+              <button type="button" className="button button-outline small" onClick={()=>applyBroadcastFormat("code")}>Код</button>
+              <button type="button" className="button button-outline small" onClick={addBroadcastLink}>Ссылка</button>
+            </div>
+            <textarea id="broadcast-message" ref={broadcastEditorRef} className="admin-input broadcast-rich-editor" rows={7} value={broadcastMessage} onChange={e=>setBroadcastMessage(e.target.value)} placeholder="Введите текст сообщения. Переносы строк сохраняются." />
+            <p className="hint">{telegramHtmlToText(broadcastMessage).length}/{broadcastImage?1024:4096} символов{broadcastImage?" (подпись к фото)":""}</p>
+          </div>
+          <div className="broadcast-image-tools">
+            <input ref={broadcastImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>chooseBroadcastImage(e.target.files?.[0]??null)}/>
+            <button type="button" className="button button-outline small" onClick={()=>broadcastImageInputRef.current?.click()}>Добавить фото</button>
+            {broadcastImage&&<button type="button" className="button button-outline small" onClick={()=>chooseBroadcastImage(null)}>Убрать фото</button>}
+            {broadcastImagePreview&&<img className="broadcast-image-preview" src={broadcastImagePreview} alt="Предпросмотр изображения"/>}
+          </div>
+          <div className="admin-actions">
+            <button className="button button-outline" disabled={broadcastBusy!==""} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
+            <button className="button button-outline" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем…":"Тест себе"}</button>
+            <button className="button button-primary" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Отправляем…":"Начать рассылку"}</button>
+          </div>
+          {broadcastRecipients!==null&&<p className="hint">Получателей с подключённым ботом: {broadcastRecipients}</p>}
           {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
           {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
         </>}
