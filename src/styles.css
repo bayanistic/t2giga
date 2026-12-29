@@ -956,3 +956,9 @@
 .broadcast-image-preview img{display:block;width:104px;height:104px;object-fit:cover;border-radius:8px}
 .broadcast-preview>img{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:8px;background:#050605}
 .broadcast-preview>div{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Tabs inside the owner messaging workspace */
+.broadcast-subnav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px;padding:5px;border:1px solid #35402a;border-radius:12px;background:#090b07}
+.broadcast-subnav button{flex:1 1 auto;min-height:38px;padding:8px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#aab39f;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.broadcast-subnav button.active{border-color:rgba(167,252,0,.45);background:rgba(167,252,0,.12);color:var(--green)}
+.broadcast-subnav button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
