@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
     const plainMessageLength = message.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#\d+);/gi, "x").length;
     let campaignMessage = message;
     if (action === "test") {
-      if (!message || message.length > 8192 || plainMessageLength > 4096) return json({ error: "Текст сообщения должен содержать от 1 до 4096 символов." }, 400);
+      if (!message || plainMessageLength === 0 || message.length > 8192 || plainMessageLength > 4096) return json({ error: "Текст сообщения должен содержать от 1 до 4096 символов." }, 400);
       if (!owner.telegram_chat_id) return json({ error: "Сначала подключите Telegram владельца командой /start." }, 400);
       await sendTelegram(botToken, Number(owner.telegram_chat_id), "🧪 Тестовая рассылка T2 Giga\n\n" + message);
       return json({ ok: true, delivery: "sent" });
