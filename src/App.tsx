@@ -1700,13 +1700,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <div ref={broadcastEditorRef} className="broadcast-rich-editor" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" data-placeholder="🎁 Специально для вас промокод GIGA10 — скидка 10% на следующий заказ!" onInput={e=>{setBroadcastMessage(e.currentTarget.innerHTML);setBroadcastError("");setBroadcastResult("");}}/>
         </div>
         <p className="hint">{telegramHtmlToText(broadcastMessage).length}/4096 символов · Выделите текст и нажмите кнопку форматирования.</p>
-        {broadcastMessage.trim()&&<div className="broadcast-preview"><span>Предпросмотр</span><div dangerouslySetInnerHTML={{__html:sanitizeTelegramHtml(broadcastMessage)}}/></div>}
+        {telegramHtmlToText(broadcastMessage).trim()&&<div className="broadcast-preview"><span>Предпросмотр</span><div dangerouslySetInnerHTML={{__html:sanitizeTelegramHtml(broadcastMessage)}}/></div>}
         <div className="admin-order-actions">
           <button className="button button-outline small" disabled={broadcastBusy!==""||!broadcastMessage.trim()} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
           {broadcastRecipients!==null&&<span className="hint">Получателей: {broadcastRecipients}</span>}
         </div>
-        <button className="button button-outline full" disabled={broadcastBusy!==""||!broadcastMessage.trim()} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
-        <button className="button button-primary full" disabled={broadcastBusy!==""||!broadcastMessage.trim()||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
+        <button className="button button-outline full" disabled={broadcastBusy!==""||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
+        <button className="button button-primary full" disabled={broadcastBusy!==""||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
         {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
         {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
         <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Незавершённые кампании можно продолжить из истории. При аварийном завершении незавершённые попытки становятся доступными для восстановления через 5 минут.</p>
