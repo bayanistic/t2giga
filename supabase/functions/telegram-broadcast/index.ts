@@ -58,9 +58,20 @@ Deno.serve(async (req) => {
     if (action === "history") {
       const { data, error } = await admin.from("telegram_broadcasts")
         .select("id,message,status,total_recipients,sent_count,failed_count,created_at,completed_at")
-        .eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(15);
+        .eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
-      return json({ ok: true, campaigns: data ?? [] });
+      const { data: directRows, error: directError } = await admin.from("telegram_direct_messages")
+        .select("id,recipient_id,message,image_attached,status,error,created_at,sent_at")
+        .eq("owner_id", owner.id).order("created_at", { ascending: false }).limit(100);
+      if (directError) throw directError;
+      const recipientIds = [...new Set((directRows ?? []).map((row: any) => row.recipient_id))];
+      const { data: recipients, error: recipientsError } = recipientIds.length
+        ? await admin.from("profiles").select("id,display_name,telegram_username,public_number").in("id", recipientIds)
+        : { data: [], error: null };
+      if (recipientsError) throw recipientsError;
+      const recipientMap = new Map((recipients ?? []).map((row: any) => [row.id, row]));
+      const directMessages = (directRows ?? []).map((row: any) => ({ ...row, recipient: recipientMap.get(row.recipient_id) ?? null }));
+      return json({ ok: true, campaigns: data ?? [], directMessages });
     }
 
     if (action === "preview") {
@@ -87,6 +98,11 @@ Deno.serve(async (req) => {
       if (recipientError) throw recipientError;
       if (!recipient || recipient.role !== "customer") return json({ error: "Покупатель не найден." }, 404);
       if (!recipient.telegram_chat_id) return json({ error: "Покупатель ещё не подключил Telegram-бота командой /start." }, 409);
+      const { data: logEntry, error: logError } = await admin.from("telegram_direct_messages").insert({
+        owner_id: owner.id, recipient_id: recipient.id, message: JSON.stringify({ version: 2, text: message, imagePath }),
+        image_attached: Boolean(imagePath), status: "sending",
+      }).select("id").single();
+      if (logError) throw logError;
       let image: Blob | null = null;
       try {
         if (imagePath) {
@@ -95,7 +111,13 @@ Deno.serve(async (req) => {
           image = data;
         }
         await sendTelegram(botToken, Number(recipient.telegram_chat_id), message, image);
+        const { error: updateError } = await admin.from("telegram_direct_messages").update({ status: "sent", sent_at: new Date().toISOString(), error: null }).eq("id", logEntry.id);
+        if (updateError) throw updateError;
         return json({ ok: true, delivery: "sent" });
+      } catch (sendError) {
+        const safeError = sendError instanceof Error ? sendError.message.slice(0, 500) : "Telegram delivery failed";
+        await admin.from("telegram_direct_messages").update({ status: "failed", error: safeError }).eq("id", logEntry.id);
+        throw sendError;
       } finally {
         if (imagePath) await admin.storage.from("broadcast-media").remove([imagePath]);
       }
