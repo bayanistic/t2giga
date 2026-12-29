@@ -1260,7 +1260,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     finally{setBroadcastBusy("");}
   };
   const sendBroadcast=async()=>{
-    if(!supabase||broadcastBusy||!broadcastMessage.trim())return;
+    if(!supabase||broadcastBusy||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096)return;
     if(!window.confirm(`Отправить сообщение всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
     setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
     try{
