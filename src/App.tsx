@@ -24,6 +24,34 @@ declare global {
 const money = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 const publicId = (prefix: string, value: number, width = 6) => `${prefix}-${String(value).padStart(width, "0")}`;
 
+type AdminSelectOption = { value: string; label: string };
+function AdminSelect({value,onChange,options,placeholder="Выберите вариант",searchable=false}:{value:string;onChange:(value:string)=>void;options:AdminSelectOption[];placeholder?:string;searchable?:boolean}) {
+  const [open,setOpen]=useState(false);
+  const [query,setQuery]=useState("");
+  const root=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!open)return;
+    const close=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false);};
+    const key=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false);};
+    document.addEventListener("pointerdown",close);
+    document.addEventListener("keydown",key);
+    return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};
+  },[open]);
+  const selected=options.find(option=>option.value===value);
+  const filtered=searchable&&query.trim()?options.filter(option=>option.label.toLocaleLowerCase("ru-RU").includes(query.trim().toLocaleLowerCase("ru-RU"))):options;
+  return <div className="admin-select" ref={root}>
+    <button type="button" className={`admin-select-trigger${open?" is-open":""}`} role="combobox" aria-expanded={open} aria-haspopup="listbox" onClick={()=>{setOpen(old=>!old);setQuery("");}}>
+      <span className={selected?"":"is-placeholder"}>{selected?.label??placeholder}</span><ChevronRight size={16} className="admin-select-chevron"/>
+    </button>
+    {open&&<div className="admin-select-menu" role="listbox">
+      {searchable&&<input className="admin-select-search" autoFocus value={query} onChange={event=>setQuery(event.target.value)} placeholder="Найти в списке…"/>}
+      <div className="admin-select-options">
+        {filtered.length?filtered.map(option=><button type="button" role="option" aria-selected={option.value===value} key={option.value} className={`admin-select-option${option.value===value?" is-selected":""}`} onClick={()=>{onChange(option.value);setOpen(false);setQuery("");}}>{option.label}{option.value===value&&<span>✓</span>}</button>):<p className="admin-select-empty">Ничего не найдено</p>}
+      </div>
+    </div>}
+  </div>;
+}
+
 const sanitizeTelegramHtml = (value: string) => {
   const parsed = new DOMParser().parseFromString(`<div>${value}</div>`, "text/html");
   const root = parsed.body.firstElementChild;
@@ -1759,10 +1787,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
             <input className="admin-input" value={broadcastCustomerSearch} onChange={e=>setBroadcastCustomerSearch(e.target.value)} placeholder="Имя, Telegram или номер покупателя"/>
           </label>
           <label className="admin-field">Получатель
-            <select className="admin-input" value={broadcastCustomerId} onChange={e=>setBroadcastCustomerId(e.target.value)}>
-              <option value="">Выберите покупателя</option>
-              {customers.filter(customer=>!!customer.telegram_chat_id&&[customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(broadcastCustomerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU")))).map(customer=><option key={customer.id} value={customer.id}>{customer.display_name||"Без имени"} · {customer.telegram_username?"@"+customer.telegram_username:publicId("USR",customer.public_number??0)}</option>)}
-            </select>
+            <AdminSelect value={broadcastCustomerId} onChange={setBroadcastCustomerId} placeholder="Выберите покупателя" searchable options={customers.filter(customer=>!!customer.telegram_chat_id&&[customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(broadcastCustomerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU")))).map(customer=>({value:customer.id,label:(customer.display_name||"Без имени")+" · "+(customer.telegram_username?"@"+customer.telegram_username:publicId("USR",customer.public_number??0))}))}/> 
           </label>
           <div className="admin-field">
             <label htmlFor="broadcast-message">Текст сообщения</label>
@@ -1866,7 +1891,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <details open={activeAdminSection==="suppliers"} style={{display:activeAdminSection==="suppliers"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)setSupplierSectionOpen(true);}}><summary><span><b>Поставщики</b><small>Цены, описание и остатки</small></span><span className="admin-section-count">{suppliers.length}</span></summary>
     <div className="help-block admin-editor">
       <h2>Редактирование поставщика</h2>
-      <label className="admin-field">Поставщик<select className="admin-input" value={selected?.id ?? ""} onChange={e=>setSupplierId(e.target.value)}>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <label className="admin-field">Поставщик<AdminSelect value={selected?.id??""} onChange={setSupplierId} options={suppliers.map(s=>({value:s.id,label:s.name}))} placeholder="Выберите поставщика"/></label>
       <label className="admin-field">Название<input className="admin-input" value={name} onChange={e=>setName(e.target.value)} maxLength={80}/></label>
       <label className="admin-field">Описание<input className="admin-input" value={description} onChange={e=>setDescription(e.target.value)} maxLength={120}/></label>
       <label className="admin-field">День обновления ассортимента каждый месяц<input className="admin-input" type="number" min="1" max="31" step="1" value={restockDay} onChange={e=>setRestockDay(e.target.value)} placeholder="1–31"/><small className="hint">День можно менять здесь. Следующая дата обновления рассчитывается автоматически каждый месяц.</small></label>
@@ -1884,8 +1909,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       <div className="admin-form-grid">
         <label className="admin-field">Код<input className="admin-input" value={promoCodeInput} onChange={e=>setPromoCodeInput(e.target.value.toUpperCase())} maxLength={40} placeholder="T2WELCOME"/></label>
         <label className="admin-field">Скидка, %<input className="admin-input" type="number" min="0.01" max="100" step="0.01" value={promoDiscount} onChange={e=>setPromoDiscount(e.target.value)}/></label>
-        <label className="admin-field">Тип промокода<select className="admin-input" value={promoType} onChange={e=>setPromoType(e.target.value as "public"|"private"|"personal")}><option value="public">Публичный — раздел «Акции»</option><option value="private">Приватный общий — только по передаче кода</option><option value="personal">Персональный — конкретный Telegram ID</option></select></label>
-        {promoType==="personal"&&<label className="admin-field">Покупатель<select className="admin-input" value={promoTelegramId} onChange={e=>setPromoTelegramId(e.target.value)}><option value="">Выберите покупателя</option>{customers.map(customer=><option key={customer.id} value={String(customer.telegram_id)}>{customer.display_name||"Без имени"} · {publicId("USR",customer.public_number??0)} · TG {customer.telegram_id}</option>)}</select><small className="hint">Покупатели появляются автоматически после первого входа через Telegram.</small></label>}
+        <label className="admin-field">Тип промокода<AdminSelect value={promoType} onChange={value=>setPromoType(value as "public"|"private"|"personal")} options={[{value:"public",label:"Публичный — раздел «Акции»"},{value:"private",label:"Приватный общий — только по передаче кода"},{value:"personal",label:"Персональный — конкретный Telegram ID"}]}/></label>
+        {promoType==="personal"&&<label className="admin-field">Покупатель<AdminSelect value={promoTelegramId} onChange={setPromoTelegramId} placeholder="Выберите покупателя" searchable options={customers.map(customer=>({value:String(customer.telegram_id),label:(customer.display_name||"Без имени")+" · "+publicId("USR",customer.public_number??0)+" · TG "+customer.telegram_id}))}/><small className="hint">Покупатели появляются автоматически после первого входа через Telegram.</small></label>}
         <label className="admin-field">Лимит применений<input className="admin-input" type="number" min="1" step="1" value={promoMaxUses} onChange={e=>setPromoMaxUses(e.target.value)} placeholder="Без лимита"/></label>
         <label className="admin-field">Начало действия<input className="admin-input" type="datetime-local" value={promoStarts} onChange={e=>setPromoStarts(e.target.value)}/></label>
         <label className="admin-field">Окончание действия<input className="admin-input" type="datetime-local" value={promoEnds} onChange={e=>setPromoEnds(e.target.value)}/></label>
@@ -1908,10 +1933,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {!ordersLoading&&orders.length>0&&<div className="segmented-tabs admin-order-tabs" role="group" aria-label="Фильтр заказов"><button type="button" className={orderView==="active"?"active":""} aria-pressed={orderView==="active"} onClick={()=>setOrderView("active")}>В работе · {activeOrdersCount}</button><button type="button" className={orderView==="archive"?"active":""} aria-pressed={orderView==="archive"} onClick={()=>setOrderView("archive")}>Архив · {archivedOrdersCount}</button></div>}
       {!ordersLoading&&orders.length>0&&<div className="admin-order-filters">
         <label className="admin-field">Поиск<input className="admin-input" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="ID заказа, ID клиента, поставщик…"/></label>
-        <label className="admin-field">Статус<select className="admin-input" value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)}>
-          <option value="all">Все статусы</option>
-          {Object.entries(statusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <label className="admin-field">Статус<AdminSelect value={orderStatusFilter} onChange={setOrderStatusFilter} options={[{value:"all",label:"Все статусы"},...Object.entries(statusLabels).map(([value,label])=>({value,label}))]}/></label>
         <p className="hint">{orderView==="active"?"Заказы, требующие действий владельца.":"Завершённые, отменённые, истёкшие и возвращённые заказы."} Показано: {filteredOrders.length} из {orders.length} загруженных.</p>
       </div>}
       {ordersLoading?<p className="hint">Загружаем заказы…</p>:!ordersError&&orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>Здесь появятся реальные заказы клиентов.</span></div>:!ordersError&&filteredOrders.length===0?<div className="empty-panel"><ShoppingBag/><b>Ничего не найдено</b><span>Измените поисковый запрос или фильтр статуса.</span></div>:
@@ -1962,10 +1984,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               {orderNotificationMessages[order.id]&&<p className="hint" role="status" aria-live="polite">{orderNotificationMessages[order.id]}</p>}
             </div>}
             {next.length>0&&<div className="admin-order-actions">
-              <select className="admin-input" value={orderTargets[order.id]??""} onChange={e=>setOrderTargets(old=>({...old,[order.id]:e.target.value}))}>
-                <option value="">Выберите новый статус</option>
-                {next.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}
-              </select>
+              <AdminSelect value={orderTargets[order.id]??""} onChange={value=>setOrderTargets(old=>({...old,[order.id]:value}))} placeholder="Выберите новый статус" options={next.map(status=>({value:status,label:statusLabels[status]}))}/>
               <button className="button button-primary small" disabled={!orderTargets[order.id]||updatingOrder===order.id} onClick={()=>void updateOrder(order.id)}>{updatingOrder===order.id?"Сохраняем…":"Применить"}</button>
             </div>}
           </article>;
@@ -1996,7 +2015,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {historicalReviewsLoading?<p className="hint">Загружаем исторические отзывы…</p>:!historicalReviewsError&&historicalAdminReviews.length===0?<p className="hint">Исторические отзывы не загружены.</p>:!historicalReviewsError&&<div className="admin-order-list">{historicalAdminReviews.map(review=><article className="admin-order" key={review.id}>
         <div className="admin-order-top"><b>{review.author} · {review.package_label}</b><span>{review.supplier_id?suppliers.find(item=>item.id===review.supplier_id)?.name??"Продавец": "Общий отзыв"}</span></div>
         <p>{review.body}</p><p className="hint">{review.review_date}</p>
-        <label className="admin-field">Продавец<select className="admin-input" value={review.supplier_id??""} onChange={e=>void setHistoricalReviewSupplier(review.id,e.target.value)}><option value="">Не указан — общий отзыв</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
+        <label className="admin-field">Продавец<AdminSelect value={review.supplier_id??""} onChange={value=>void setHistoricalReviewSupplier(review.id,value)} options={[{value:"",label:"Не указан — общий отзыв"},...suppliers.map(supplier=>({value:supplier.id,label:supplier.name}))]}/></label>
       </article>)}</div>}
     </div>
     </details>
