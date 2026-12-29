@@ -1242,7 +1242,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   };
   const addBroadcastLink=()=>{
     const editor=broadcastEditorRef.current;if(!editor)return;const start=editor.selectionStart,end=editor.selectionEnd,selected=editor.value.slice(start,end);
-    const url=window.prompt("Введите ссылку (https://…)");if(!url||!/^https?:\\/\\//i.test(url))return;
+    const url=window.prompt("Введите ссылку (https://…)");if(!url||!/^https?:\/\//i.test(url))return;
     const label=selected||url;editor.setRangeText(`<a href="${url.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}">${label}</a>`,start,end,"select");setBroadcastMessage(editor.value);editor.focus();
   };
   const chooseBroadcastImage=(file:File|null)=>{
