@@ -914,6 +914,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [publicNameRequestsLoading,setPublicNameRequestsLoading] = useState(false);
   const [publicNameReviewBusy,setPublicNameReviewBusy] = useState("");
   const [publicNameReviewMessage,setPublicNameReviewMessage] = useState("");
+  const [reasonDialog,setReasonDialog] = useState<{title:string;description:string;placeholder:string;min:number;max:number;confirmLabel:string;onSubmit:(value:string)=>void}|null>(null);
+  const [reasonDialogValue,setReasonDialogValue] = useState("");
   useEffect(()=>{
     try {localStorage.setItem("t2giga-review-rejection-retries",JSON.stringify(rejectionRetryEvents));}
     catch {}
@@ -1078,12 +1080,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setReviewsError("Не удалось изменить публикацию: "+("внутренняя ошибка"));
     } finally {setReviewActionId("");}
   };
-  const rejectReview = async(reviewId:string)=>{
+  const rejectReview = (reviewId:string)=>{
+    if(!supabase||reviewActionId||!adminReviews.some(item=>item.id===reviewId))return;
+    setReasonDialogValue("");
+    setReasonDialog({title:"Отклонить отзыв",description:"Причина будет отправлена покупателю в Telegram. Не указывайте телефоны, адреса и другие личные данные.",placeholder:"Опишите причину отклонения…",min:1,max:1000,confirmLabel:"Отклонить отзыв",onSubmit:(value)=>void submitReviewRejection(reviewId,value)});
+  };
+  const submitReviewRejection = async(reviewId:string,entered:string)=>{
     if(!supabase||reviewActionId)return;
-    const review=adminReviews.find(item=>item.id===reviewId);
-    if(!review)return;
-    const entered=window.prompt("Укажите причину отклонения отзыва (она будет отправлена покупателю в Telegram). Не указывайте телефоны, адреса и другие личные данные:");
-    if(entered===null)return;
     const reason=entered.trim();
     if(!reason){setReviewsError("Для отклонения отзыва необходимо указать причину.");return;}
     if(reason.length>1000){setReviewsError("Причина не должна превышать 1000 символов.");return;}
@@ -1190,15 +1193,17 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     }catch{setPublicNameReviewMessage("Не удалось загрузить запросы имён. Проверьте применение миграции модерации.");}
     finally{setPublicNameRequestsLoading(false);}
   };
-  const reviewPublicName=async(request:any,approve:boolean)=>{
+  const reviewPublicName=(request:any,approve:boolean)=>{
     if(!supabase||publicNameReviewBusy)return;
-    let reason="";
     if(!approve){
-      const entered=window.prompt("Укажите причину отклонения публичного имени (от 3 до 500 символов):");
-      if(entered===null)return;
-      reason=entered.trim();
-      if(reason.length<3||reason.length>500){setPublicNameReviewMessage("Причина должна содержать от 3 до 500 символов.");return;}
+      setReasonDialogValue("");
+      setReasonDialog({title:"Отклонить публичное имя",description:"Укажите понятную покупателю причину. Она будет отправлена в Telegram.",placeholder:"Причина отклонения…",min:3,max:500,confirmLabel:"Отклонить имя",onSubmit:(value)=>void submitPublicNameReview(request,false,value)});
+      return;
     }
+    void submitPublicNameReview(request,true,"");
+  };
+  const submitPublicNameReview=async(request:any,approve:boolean,reason:string)=>{
+    if(!supabase||publicNameReviewBusy)return;
     setPublicNameReviewBusy(request.id);setPublicNameReviewMessage("");
     try{
       const {data,error}=await supabase.rpc("owner_review_public_name",{p_request_id:request.id,p_approve:approve,p_reason:approve?null:reason});
@@ -1485,17 +1490,22 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setReceivedAmountMessages(old=>({...old,[order.id]:"Не удалось сохранить полученную сумму. Проверьте соединение и повторите."}));
     }finally{setSavingReceivedAmount("");}
   };
-  const updateOrder = async(orderId:string)=>{
+  const updateOrder=(orderId:string)=>{
     const target=orderTargets[orderId];
     if(!target||!supabase||updatingOrder)return;
-    let reason="";
     if(target==="cancelled"){
-      const entered=window.prompt("Укажите причину отмены заказа (она будет отправлена покупателю в уведомлении). Не указывайте телефоны, адреса и другие личные данные:");
-      if(entered===null)return;
-      reason=entered.trim();
-      if(!reason){setOrdersError("Для отмены заказа необходимо указать причину.");return;}
-      if(reason.length>1000){setOrdersError("Причина не должна превышать 1000 символов.");return;}
+      setReasonDialogValue("");
+      setReasonDialog({title:"Отменить заказ",description:"Причина будет отправлена покупателю в уведомлении. Не указывайте телефоны, адреса и другие личные данные.",placeholder:"Укажите причину отмены…",min:1,max:1000,confirmLabel:"Отменить заказ",onSubmit:(value)=>void updateOrderWithReason(orderId,value)});
+      return;
     }
+    void updateOrderWithReason(orderId,"");
+  };
+  const updateOrderWithReason=async(orderId:string,reasonInput:string)=>{
+    const target=orderTargets[orderId];
+    if(!target||!supabase||updatingOrder)return;
+    const reason=reasonInput.trim();
+    if(target==="cancelled"&&!reason){setOrdersError("Для отмены заказа необходимо указать причину.");return;}
+    if(reason.length>1000){setOrdersError("Причина не должна превышать 1000 символов.");return;}
     setUpdatingOrder(orderId);setOrdersError("");
     let statusSaved=false;
     try {
@@ -1685,7 +1695,16 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     .admin-section>summary small{font-size:12px;opacity:.7}
     .admin-section-count{font-size:13px;opacity:.75}
     .admin-section>.admin-editor{margin:0;border:0;border-top:1px solid var(--border,#26352d);border-radius:0}
-  `}</style><SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Выберите отдельный раздел для работы с настройками и данными."/>
+  `}</style>{reasonDialog&&<div className="admin-dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setReasonDialog(null);}}>
+      <section className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title">
+        <div className="admin-dialog-heading"><span className="admin-dialog-mark"><ShieldCheck size={19}/></span><div><h2 id="admin-dialog-title">{reasonDialog.title}</h2><p>{reasonDialog.description}</p></div></div>
+        <label className="admin-field admin-dialog-field">Причина
+          <textarea className="admin-input admin-dialog-textarea" autoFocus value={reasonDialogValue} onChange={event=>setReasonDialogValue(event.target.value)} placeholder={reasonDialog.placeholder} maxLength={reasonDialog.max} rows={5}/>
+          <small className="hint">{reasonDialogValue.trim().length}/{reasonDialog.max} символов · минимум {reasonDialog.min}</small>
+        </label>
+        <div className="admin-dialog-actions"><button type="button" className="button button-outline" onClick={()=>setReasonDialog(null)}>Назад</button><button type="button" className="button button-primary" disabled={reasonDialogValue.trim().length<reasonDialog.min||reasonDialogValue.trim().length>reasonDialog.max} onClick={()=>{const value=reasonDialogValue.trim();const submit=reasonDialog.onSubmit;setReasonDialog(null);submit(value);}}>{reasonDialog.confirmLabel}</button></div>
+      </section>
+    </div>}<SectionTitle eyebrow="ЗАКРЫТЫЙ РАЗДЕЛ" title="Панель владельца" description="Выберите отдельный раздел для работы с настройками и данными."/>
     <div className="metric-grid"><Metric label="Поставщики" value={String(suppliers.length)}/><Metric label="Пакеты" value={String(packages.length)}/><Metric label="Доступ" value="OWNER"/></div>
     {activeAdminSection==="overview"&&<section className="admin-stats-panel">
       <div className="admin-orders-heading"><div><h2>Статистика T2 Giga</h2><p className="hint">Показатели загружены напрямую из базы данных.</p></div><button className="button button-outline small" disabled={statsLoading} onClick={()=>void loadStats()}>{statsLoading?"Обновляем…":"Обновить"}</button></div>
