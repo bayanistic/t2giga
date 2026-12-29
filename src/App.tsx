@@ -625,7 +625,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
     void load();return ()=>{active=false;};
   },[refreshKey,section]);
   const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
-  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды T2 Giga."/>
+  return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
     {section==="events" ? <>
       <button className="event-promo-card" onClick={onOpenEvent}>
@@ -637,14 +637,16 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
         <span className="event-promo-copy"><span className="event-promo-status savings-event-status">РОЗЫГРЫШ ПРИЗОВ</span><strong>Счастливая копилка</strong><span>Копим монеты вместе: достигнем 500 ₽ — владелец проведёт розыгрыш подарка среди участников.</span><span className="event-promo-more">Заглянуть в копилку <ChevronRight size={15}/></span></span>
       </button>
     </> : <>
+      <h2 className="section-heading">Промокоды от T2 Giga</h2>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-      {loading?<div className="empty-panel"><Percent/><b>Загружаем акции…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных акций T2 Giga</b><span>Ниже собраны специальные предложения от партнёров T2.</span></div>:!error&&
+      {loading?<div className="empty-panel"><Percent/><b>Загружаем промокоды…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных промокодов T2 Giga</b><span>Здесь собраны актуальные промокоды и специальные предложения от T2 Giga.</span></div>:!error&&
         <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Публичная акция T2 Giga</span></div>
+          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Промокод T2 Giga</span></div>
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
-      <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов партнёров T2</b><span>Ниже собраны специальные промокоды от партнёров T2.</span></div>
+      <h2 className="section-heading">Промокоды от партнёров T2</h2>
+      <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов от партнёров T2</b><span>Здесь собраны специальные промокоды от партнёров T2.</span></div>
     </>}
   </>;
 }
