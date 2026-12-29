@@ -897,6 +897,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [promoLoading,setPromoLoading] = useState(false);
   const [promoSaving,setPromoSaving] = useState(false);
   const [promoTogglingId,setPromoTogglingId] = useState("");
+  const [promoView,setPromoView] = useState<"active"|"completed">("active");
   const [reviewActionId,setReviewActionId] = useState("");
   const [retryingReviewAlertId,setRetryingReviewAlertId] = useState("");
   const [reviewAlertMessages,setReviewAlertMessages] = useState<Record<string,string>>({});
@@ -1657,6 +1658,18 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setOrdersExportBusy(false);
     }
   };
+  const partnerPromoArchive=[
+    {partner:"Вкусно — и точка",code:"NW74DWF3WCR",completedAt:"28.12.2026"},
+    {partner:"Яндекс Маркет",code:"KETMAETA",completedAt:"28.12.2026"},
+    {partner:"Вкусно — и точка",code:"NW7QS7HX85J",completedAt:"28.12.2026"},
+    {partner:"Яндекс Go",code:"440t208322796",completedAt:"28.12.2026"}
+  ];
+  const isPromoCompleted=(promo:any)=>{
+    const now=Date.now();
+    return !promo.is_active||(promo.ends_at&&new Date(promo.ends_at).getTime()<=now)||(promo.max_uses!==null&&Number(promo.uses_count)>=Number(promo.max_uses));
+  };
+  const activePromos=promos.filter(promo=>!isPromoCompleted(promo));
+  const completedPromos=promos.filter(isPromoCompleted);
   const filteredCustomers=customers.filter(customer=>{
     const q=customerSearch.trim().replace(/^@/,"").toLocaleLowerCase("ru-RU");
     return !q || [customer.display_name??"",customer.telegram_username??"",String(customer.telegram_id??""),publicId("USR",customer.public_number??0)].some(value=>String(value).toLocaleLowerCase("ru-RU").includes(q));
@@ -1888,12 +1901,27 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       </div>
       {promoError&&<div className="admin-message admin-error" role="alert">{promoError}<button className="button button-outline small" onClick={()=>void loadPromos()} disabled={promoLoading}>Повторить загрузку</button></div>}
       <button className="button button-primary full" disabled={promoSaving||!promoCodeInput.trim()} onClick={()=>void savePromo()}>{promoSaving?"Сохраняем…":"Создать промокод"}</button>
-      {promoLoading?<p className="hint">Загружаем промокоды…</p>:!promoError&&promos.length===0?<p className="hint">Промокодов пока нет.</p>:!promoError&&<div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-        <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>{promo.is_active?"Активен":"Выключен"}</span></div>
+      <div className="segmented-tabs admin-order-tabs" role="group" aria-label="Промокоды">
+        <button type="button" className={promoView==="active"?"active":""} aria-pressed={promoView==="active"} onClick={()=>setPromoView("active")}>Активные · {activePromos.length}</button>
+        <button type="button" className={promoView==="completed"?"active":""} aria-pressed={promoView==="completed"} onClick={()=>setPromoView("completed")}>Завершённые · {completedPromos.length+partnerPromoArchive.length}</button>
+      </div>
+      {promoLoading?<p className="hint">Загружаем промокоды…</p>:promoView==="active"?activePromos.length===0?<div className="empty-panel"><Ticket/><b>Активных промокодов пока нет</b><span>Новые промокоды появятся здесь после создания.</span></div>:<div className="admin-order-list">{activePromos.map(promo=><article className="admin-order" key={promo.id}>
+        <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>Активен</span></div>
         <p className="hint">{promo.promo_type==="public"?"Публичный":promo.promo_type==="personal"?"Персональный · Telegram ID "+promo.assigned_telegram_id:"Приватный общий"}</p>
         <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.starts_at?`с ${new Date(promo.starts_at).toLocaleString("ru-RU")}`:"без даты начала"} · {promo.ends_at?`до ${new Date(promo.ends_at).toLocaleString("ru-RU")}`:"без срока окончания"}</p>
-        <button className="button button-outline small" onClick={()=>void togglePromo(promo)} disabled={!!promoTogglingId}>{promoTogglingId===promo.id?"Сохраняем…":promo.is_active?"Отключить":"Включить"}</button>
-      </article>)}</div>}
+        <button className="button button-outline small" onClick={()=>void togglePromo(promo)} disabled={!!promoTogglingId}>{promoTogglingId===promo.id?"Сохраняем…":"Отключить"}</button>
+      </article>)}</div>:completedPromos.length===0&&partnerPromoArchive.length===0?<div className="empty-panel"><Ticket/><b>Завершённых промокодов пока нет</b><span>Сюда автоматически попадут просроченные, отключённые и использованные до лимита промокоды.</span></div>:<div className="admin-order-list">
+        {completedPromos.map(promo=><article className="admin-order" key={promo.id}>
+          <div className="admin-order-top"><b>{promo.code} · {Number(promo.discount_percent)}%</b><span>Завершён</span></div>
+          <p className="hint">{promo.promo_type==="public"?"Публичный":promo.promo_type==="personal"?"Персональный · Telegram ID "+promo.assigned_telegram_id:"Приватный общий"}</p>
+          <p className="hint">Использовано: {promo.uses_count}{promo.max_uses===null?" / без лимита":` / ${promo.max_uses}`} · {promo.ends_at?`Окончание: ${new Date(promo.ends_at).toLocaleDateString("ru-RU")}`:!promo.is_active?"Отключён вручную":"Лимит использований исчерпан"}</p>
+        </article>)}
+        {partnerPromoArchive.map(promo=><article className="admin-order" key={promo.code}>
+          <div className="admin-order-top"><b>{promo.partner}</b><span>Завершён</span></div>
+          <p className="hint">Промокод: <b>{promo.code}</b></p>
+          <p className="hint">Завершён: {promo.completedAt}</p>
+        </article>)}
+      </div>}
     </div>
      </details>
    <details open={activeAdminSection==="orders"} style={{display:activeAdminSection==="orders"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("orders");}}><summary><span><b>Заказы</b><small>Поиск и ручное изменение статусов</small></span></summary>
