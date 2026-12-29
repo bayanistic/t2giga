@@ -133,7 +133,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 async function sendTelegram(token: string, chatId: number, message: string, image?: Blob | null) {
-  const hasHtml = /<\\/?(?:b|strong|i|em|u|ins|s|strike|del|code|pre|a)\\b|&(?:amp|lt|gt|quot|#\\d+);/i.test(message);
+  const hasHtml = /<\/?(?:b|strong|i|em|u|ins|s|strike|del|code|pre|a)\b|&(?:amp|lt|gt|quot|#\d+);/i.test(message);
   let response: Response;
   if (image) {
     const form = new FormData(); form.append("chat_id", String(chatId)); form.append("photo", image, "broadcast-image");
@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     const imagePath = typeof body?.imagePath === "string" ? body.imagePath : null;
     if (imagePath && !new RegExp(`^${owner.id}/[0-9a-f-]{36}\\.(?:jpg|png|webp)$`, "i").test(imagePath)) return json({ error: "Некорректное изображение рассылки." }, 400);
-    const plainMessageLength = message.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#\\d+);/gi, "x").length;
+    const plainMessageLength = message.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#\d+);/gi, "x").length;
     const messageLimit = imagePath ? 1024 : 4096;
     const validMessage = (message.length > 0 || Boolean(imagePath)) && message.length <= 8192 && plainMessageLength <= messageLimit;
     let campaignMessage = message;
@@ -212,7 +212,7 @@ Deno.serve(async (req) => {
           if (error || !data) throw error || new Error("Image unavailable");
           image = data;
         }
-        await sendTelegram(botToken, Number(owner.telegram_chat_id), image ? message : "🧪 Тестовая рассылка T2 Giga\\n\\n" + message, image);
+        await sendTelegram(botToken, Number(owner.telegram_chat_id), image ? message : "🧪 Тестовая рассылка T2 Giga\n\n" + message, image);
         return json({ ok: true, delivery: "sent" });
       } finally {
         if (imagePath) await admin.storage.from("broadcast-media").remove([imagePath]);
