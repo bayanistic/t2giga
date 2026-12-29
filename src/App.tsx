@@ -51,6 +51,10 @@ const telegramHtmlToText = (value: string) => {
   const parsed = new DOMParser().parseFromString(value, "text/html");
   return parsed.body.textContent || "";
 };
+const broadcastCampaignContent = (value: string): { text: string; imagePath: string | null } => {
+  try { const parsed=JSON.parse(value); if(parsed?.version===2&&typeof parsed.text==="string") return {text:parsed.text,imagePath:typeof parsed.imagePath==="string"?parsed.imagePath:null}; } catch { /* Legacy campaign. */ }
+  return {text:value,imagePath:null};
+};
 const avatarUrl=(file:string)=>`${import.meta.env.BASE_URL}avatars/${file}.webp`;
 const supplierAvatarFile=(name:string)=>{const n=name.toLowerCase();if(n.includes("роман"))return "supplier_roman";if(n.includes("вениамин"))return "supplier_veniamin";if(n.includes("елен"))return "supplier_elena";return "owner";};
 const reviewAvatarFile=(author:string)=>{const n=author.trim().toLowerCase();if(/аноним|скрыт|без имени/.test(n))return "anonymous_user";if(/^(аринка|арина|анна|мария|елена|ольга|виктория|екатерина|дарья|наталья|юлия|ирина|светлана|ксения|полина|валерия|татьяна|настя|анастасия|алина|алиса|диана|вероника|софия|софья|милана|карина|лиза|елизавета|людмила|марина|галина|варвара|злата|кристина|таисия|вета)(\s|$)/.test(n))return "review_woman";return "review_man";};
@@ -929,7 +933,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [botSetupMessage,setBotSetupMessage] = useState("");
   const [botWebhookStatus,setBotWebhookStatus] = useState<"checking"|"connected"|"disconnected"|"error">("checking");
   const [broadcastMessage,setBroadcastMessage] = useState("");
-  const broadcastEditorRef = useRef<HTMLDivElement>(null);
+  const broadcastEditorRef = useRef<HTMLTextAreaElement>(null);
+  const [broadcastImage,setBroadcastImage] = useState<File|null>(null);
+  const [broadcastImagePreview,setBroadcastImagePreview] = useState("");
+  const broadcastImageInputRef = useRef<HTMLInputElement>(null);
   const [broadcastRecipients,setBroadcastRecipients] = useState<number|null>(null);
   const [broadcastBusy,setBroadcastBusy] = useState<"preview"|"test"|"send"| "">("");
   const [broadcastResult,setBroadcastResult] = useState("");
@@ -1228,13 +1235,31 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     else setBroadcastRecipients(Number(data.recipients??0));
     setBroadcastBusy("");
   };
+  const applyBroadcastFormat=(tag:string)=>{
+    const editor=broadcastEditorRef.current;if(!editor)return;
+    const start=editor.selectionStart,end=editor.selectionEnd,selected=editor.value.slice(start,end),open="<"+tag+">",close="</"+tag+">",inner=selected||"текст";
+    editor.setRangeText(open+inner+close,start,end,"select");setBroadcastMessage(editor.value);editor.focus();editor.setSelectionRange(start+open.length,start+open.length+inner.length);
+  };
+  const addBroadcastLink=()=>{
+    const editor=broadcastEditorRef.current;if(!editor)return;const start=editor.selectionStart,end=editor.selectionEnd,selected=editor.value.slice(start,end);
+    const url=window.prompt("Введите ссылку (https://…)");if(!url||!/^https?:\\/\\//i.test(url))return;
+    const label=selected||url;editor.setRangeText(`<a href="${url.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}">${label}</a>`,start,end,"select");setBroadcastMessage(editor.value);editor.focus();
+  };
+  const chooseBroadcastImage=(file:File|null)=>{
+    if(!file){setBroadcastImage(null);setBroadcastImagePreview("");return;}
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)){setBroadcastError("Выберите изображение JPG, PNG или WebP.");return;}
+    if(file.size>10*1024*1024){setBroadcastError("Размер изображения не должен превышать 10 МБ.");return;}
+    const reader=new FileReader();reader.onload=()=>{setBroadcastImage(file);setBroadcastImagePreview(String(reader.result||""));setBroadcastError("");};reader.onerror=()=>setBroadcastError("Не удалось прочитать изображение.");reader.readAsDataURL(file);
+  };
+  const uploadBroadcastImage=async()=>{
+    if(!supabase||!broadcastImage)return null;const {data:userData,error:userError}=await supabase.auth.getUser();if(userError||!userData.user)throw new Error("Не удалось проверить владельца.");
+    const ext=broadcastImage.type==="image/png"?"png":broadcastImage.type==="image/webp"?"webp":"jpg",path=`${userData.user.id}/${crypto.randomUUID()}.${ext}`;
+    const {error}=await supabase.storage.from("broadcast-media").upload(path,broadcastImage,{contentType:broadcastImage.type,upsert:false});if(error)throw error;return path;
+  };
   const sendBroadcastTest=async()=>{
-    if(!supabase||broadcastBusy||!telegramHtmlToText(broadcastMessage).trim())return;
-    setBroadcastBusy("test");setBroadcastError("");setBroadcastResult("");
-    const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"test",message:sanitizeTelegramHtml(broadcastMessage)}});
-    if(error||!data?.ok)setBroadcastError("Не удалось отправить тест. Попробуйте позже.");
-    else setBroadcastResult("Тестовое сообщение отправлено владельцу в Telegram.");
-    setBroadcastBusy("");
+    if(!supabase||broadcastBusy||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage))return;setBroadcastBusy("test");setBroadcastError("");setBroadcastResult("");
+    try{const imagePath=await uploadBroadcastImage();const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"test",message:sanitizeTelegramHtml(broadcastMessage),imagePath}});if(error||!data?.ok)throw new Error("Не удалось отправить тест. Проверьте настройки и попробуйте ещё раз.");setBroadcastResult("Тестовый пост отправлен владельцу в Telegram.");}
+    catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось отправить тест.");}finally{setBroadcastBusy("");}
   };
   const loadBroadcastHistory=async()=>{
     if(!supabase)return;
@@ -1260,18 +1285,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     finally{setBroadcastBusy("");}
   };
   const sendBroadcast=async()=>{
-    if(!supabase||broadcastBusy||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096)return;
-    if(!window.confirm(`Отправить сообщение всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
+    const plainLength=telegramHtmlToText(broadcastMessage).length;if(!supabase||broadcastBusy||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||plainLength>(broadcastImage?1024:4096))return;
+    if(!window.confirm(`Отправить пост${broadcastImage?" с изображением":""} всем ${broadcastRecipients??"доступным"} покупателям, подключившим бота? Отменить рассылку после запуска нельзя.`))return;
     setBroadcastBusy("send");setBroadcastError("");setBroadcastResult("");
-    try{
-      const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:sanitizeTelegramHtml(broadcastMessage),requestId:crypto.randomUUID()}});
-      if(error||!data?.ok)throw new Error("Не удалось выполнить рассылку. Попробуйте позже.");
-      setBroadcastResult(data.hasMore
-        ? `Первая часть отправлена: ${data.sent} из ${data.total}. В очереди осталось: ${data.pending}. Продолжите рассылку в истории ниже.`
-        : `Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
-      await loadBroadcastHistory();
-    }catch(error){setBroadcastError(error instanceof Error?"внутренняя ошибка":"Не удалось выполнить рассылку.");}
-    finally{setBroadcastBusy("");}
+    try{const imagePath=await uploadBroadcastImage();const {data,error}=await supabase.functions.invoke("telegram-broadcast",{body:{action:"send",message:sanitizeTelegramHtml(broadcastMessage),imagePath,requestId:crypto.randomUUID()}});
+      if(error||!data?.ok)throw new Error("Не удалось выполнить рассылку. Проверьте статус в истории и попробуйте позже.");
+      setBroadcastResult(data.hasMore?`Первая часть отправлена: ${data.sent} из ${data.total}. В очереди осталось: ${data.pending}. Продолжите рассылку в истории ниже.`:`Рассылка завершена. Отправлено: ${data.sent}. Не доставлено: ${data.failed}. Всего получателей: ${data.total}.`);
+      setBroadcastImage(null);setBroadcastImagePreview("");if(broadcastEditorRef.current)broadcastEditorRef.current.value="";setBroadcastMessage("");await loadBroadcastHistory();
+    }catch(error){setBroadcastError(error instanceof Error?error.message:"Не удалось выполнить рассылку.");}finally{setBroadcastBusy("");}
   };
   const ensureSectionLoaded=(section:string)=>{
     if(loadedAdminSections.current.has(section))return;
@@ -1692,23 +1713,28 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <div className="admin-field broadcast-editor-field">
           <span>Текст сообщения</span>
           <div className="broadcast-format-toolbar" role="toolbar" aria-label="Форматирование текста">
-            <button type="button" title="Жирный" aria-label="Жирный" onMouseDown={e=>e.preventDefault()} onClick={()=>{broadcastEditorRef.current?.focus();document.execCommand("bold");setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}>B</button>
-            <button type="button" title="Курсив" aria-label="Курсив" onMouseDown={e=>e.preventDefault()} onClick={()=>{broadcastEditorRef.current?.focus();document.execCommand("italic");setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}><i>I</i></button>
-            <button type="button" title="Подчёркнутый" aria-label="Подчёркнутый" onMouseDown={e=>e.preventDefault()} onClick={()=>{broadcastEditorRef.current?.focus();document.execCommand("underline");setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}><u>U</u></button>
-            <button type="button" title="Зачёркнутый" aria-label="Зачёркнутый" onMouseDown={e=>e.preventDefault()} onClick={()=>{broadcastEditorRef.current?.focus();document.execCommand("strikeThrough");setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}><s>S</s></button>
-            <button type="button" title="Моноширинный" aria-label="Моноширинный" onMouseDown={e=>e.preventDefault()} onClick={()=>{const selected=window.getSelection()?.toString();if(!selected)return;broadcastEditorRef.current?.focus();document.execCommand("insertHTML",false,`<code>${selected.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</code>`);setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}>{"</>"}</button>
-            <button type="button" title="Добавить ссылку" aria-label="Добавить ссылку" onMouseDown={e=>e.preventDefault()} onClick={()=>{const url=window.prompt("Введите ссылку (https://…)");if(!url||!/^https?:\/\//i.test(url))return;broadcastEditorRef.current?.focus();document.execCommand("createLink",false,url);setBroadcastMessage(broadcastEditorRef.current?.innerHTML||"");}}> <LinkIconForBroadcast/> </button>
+            <button type="button" title="Жирный" onClick={()=>applyBroadcastFormat("b")}><b>B</b></button>
+            <button type="button" title="Курсив" onClick={()=>applyBroadcastFormat("i")}><i>I</i></button>
+            <button type="button" title="Подчёркнутый" onClick={()=>applyBroadcastFormat("u")}><u>U</u></button>
+            <button type="button" title="Зачёркнутый" onClick={()=>applyBroadcastFormat("s")}><s>S</s></button>
+            <button type="button" title="Моноширинный" onClick={()=>applyBroadcastFormat("code")}>{"</>"}</button>
+            <button type="button" title="Добавить ссылку" onClick={addBroadcastLink}><LinkIconForBroadcast/></button>
           </div>
-          <div ref={broadcastEditorRef} className="broadcast-rich-editor" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" data-placeholder="🎁 Специально для вас промокод GIGA10 — скидка 10% на следующий заказ!" onInput={e=>{setBroadcastMessage(e.currentTarget.innerHTML);setBroadcastError("");setBroadcastResult("");}}/>
+          <textarea ref={broadcastEditorRef} className="broadcast-rich-editor" rows={7} value={broadcastMessage} placeholder="Напишите сообщение. Переносы строк сохраняются." onChange={e=>{setBroadcastMessage(e.target.value);setBroadcastError("");setBroadcastResult("");}}/>
+          <div className="broadcast-image-tools">
+            <input ref={broadcastImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>chooseBroadcastImage(e.target.files?.[0]||null)}/>
+            <button type="button" className="button button-outline small" onClick={()=>broadcastImageInputRef.current?.click()}>＋ Прикрепить фото</button><span className="hint">JPG, PNG или WebP · до 10 МБ</span>
+          </div>
+          {broadcastImagePreview&&<div className="broadcast-image-preview"><img src={broadcastImagePreview} alt="Изображение для рассылки"/><button type="button" className="button button-outline small" onClick={()=>chooseBroadcastImage(null)}>Убрать фото</button></div>}
         </div>
-        <p className="hint">{telegramHtmlToText(broadcastMessage).length}/4096 символов · Выделите текст и нажмите кнопку форматирования.</p>
-        {telegramHtmlToText(broadcastMessage).trim()&&<div className="broadcast-preview"><span>Предпросмотр</span><div dangerouslySetInnerHTML={{__html:sanitizeTelegramHtml(broadcastMessage)}}/></div>}
+        <p className="hint">{telegramHtmlToText(broadcastMessage).length}/{broadcastImage?"1024":"4096"} символов · Выделите фрагмент и нажмите форматирование. Переносы строк сохраняются.</p>
+        {(telegramHtmlToText(broadcastMessage).trim()||broadcastImagePreview)&&<div className="broadcast-preview"><span>Предпросмотр поста</span>{broadcastImagePreview&&<img src={broadcastImagePreview} alt="Предпросмотр изображения"/>}<div dangerouslySetInnerHTML={{__html:sanitizeTelegramHtml(broadcastMessage)}}/></div>}
         <div className="admin-order-actions">
-          <button className="button button-outline small" disabled={broadcastBusy!==""||!broadcastMessage.trim()} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
+          <button className="button button-outline small" disabled={broadcastBusy!==""||(!broadcastMessage.trim()&&!broadcastImage)} onClick={()=>void refreshBroadcastRecipients()}>{broadcastBusy==="preview"?"Считаем…":"Посчитать получателей"}</button>
           {broadcastRecipients!==null&&<span className="hint">Получателей: {broadcastRecipients}</span>}
         </div>
-        <button className="button button-outline full" disabled={broadcastBusy!==""||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
-        <button className="button button-primary full" disabled={broadcastBusy!==""||!telegramHtmlToText(broadcastMessage).trim()||telegramHtmlToText(broadcastMessage).length>4096||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
+        <button className="button button-outline full" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)} onClick={()=>void sendBroadcastTest()}>{broadcastBusy==="test"?"Отправляем тест…":"Отправить тест себе в Telegram"}</button>
+        <button className="button button-primary full" disabled={broadcastBusy!==""||(!telegramHtmlToText(broadcastMessage).trim()&&!broadcastImage)||telegramHtmlToText(broadcastMessage).length>(broadcastImage?1024:4096)||broadcastRecipients===0} onClick={()=>void sendBroadcast()}>{broadcastBusy==="send"?"Идёт рассылка…":"Отправить всем покупателям"}</button>
         {broadcastError&&<p className="admin-message admin-error" role="alert">{broadcastError}</p>}
         {broadcastResult&&<p className="admin-message" role="status">{broadcastResult}</p>}
         <p className="hint">Перед массовой отправкой проверьте текст тестовым сообщением. Незавершённые кампании можно продолжить из истории. При аварийном завершении незавершённые попытки становятся доступными для восстановления через 5 минут.</p>
@@ -1719,7 +1745,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         {broadcastHistoryLoading&&<p className="hint">Загружаем историю…</p>}
         {!broadcastHistoryLoading&&broadcastHistory.length===0&&<p className="hint">Рассылок пока нет.</p>}
         <div className="admin-order-list">{broadcastHistory.map((campaign:any)=><article className="admin-order" key={campaign.id}>
-          <div className="admin-order-top"><b>{telegramHtmlToText(campaign.message).length>72?telegramHtmlToText(campaign.message).slice(0,72)+"…":telegramHtmlToText(campaign.message)}</b><span>{campaign.status==="sending"?"В процессе":campaign.status==="completed"?"Завершена":campaign.status==="completed_with_errors"?"Завершена с ошибками":"Требует продолжения"}</span></div>
+          <div className="admin-order-top"><b>{telegramHtmlToText(broadcastCampaignContent(campaign.message).text).length>72?telegramHtmlToText(broadcastCampaignContent(campaign.message).text).slice(0,72)+"…":telegramHtmlToText(broadcastCampaignContent(campaign.message).text)}</b><span>{campaign.status==="sending"?"В процессе":campaign.status==="completed"?"Завершена":campaign.status==="completed_with_errors"?"Завершена с ошибками":"Требует продолжения"}</span></div>
           <p className="hint">{new Date(campaign.created_at).toLocaleString("ru-RU")} · Отправлено: {campaign.sent_count}/{campaign.total_recipients} · Ошибок: {campaign.failed_count}</p>
           {(campaign.status==="sending"||campaign.status==="failed")&&<button className="button button-outline small" disabled={broadcastBusy!==""} onClick={()=>void resumeBroadcast(campaign.id)}>{broadcastBusy==="send"?"Обрабатываем…":"Продолжить рассылку"}</button>}
         </article>)}</div>
