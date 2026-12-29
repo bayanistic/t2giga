@@ -1022,3 +1022,14 @@
 .admin-select-empty{margin:0;padding:14px 11px;color:#929d87;font-size:12px;text-align:center}
 .admin-order-actions .admin-select{min-width:0}
 @media(max-width:520px){.admin-select-trigger{min-height:48px}.admin-select-options{max-height: min(45dvh,280px)}.admin-select-option{min-height:42px}}
+
+/* Consistent palette for every control inside every admin section */
+.admin-section .admin-input{width:100%;min-height:44px;padding:11px 13px;border:1px solid #35432b;border-radius:11px;background:#0b1009;color:#f2f5eb;font:inherit;font-size:13px;outline:none;transition:border-color .18s,box-shadow .18s}
+.admin-section textarea.admin-input{min-height:105px;resize:vertical;line-height:1.55}
+.admin-section .admin-input::placeholder{color:#7e8974;opacity:1}
+.admin-section .admin-input:focus{border-color:#A7FC00;box-shadow:0 0 0 3px rgba(167,252,0,.12)}
+.admin-section .admin-input:disabled{opacity:.55;cursor:not-allowed}
+.admin-section .admin-field{gap:8px;color:#e8eddf;font-size:12px;font-weight:650}
+.admin-section input[type="checkbox"],.admin-section input[type="radio"]{accent-color:#A7FC00}
+.admin-section input[type="date"],.admin-section input[type="datetime-local"],.admin-section input[type="time"]{color-scheme:dark}
+.admin-section input[type="file"]{color:#cbd4c1}
