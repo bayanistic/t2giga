@@ -12,7 +12,7 @@ async function sendTelegram(token: string, chatId: number, message: string) {
   const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: message, disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true }),
   });
   const result = await response.json();
   if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
@@ -65,14 +65,14 @@ Deno.serve(async (req) => {
     const message = typeof body?.message === "string" ? body.message.trim() : "";
     let campaignMessage = message;
     if (action === "test") {
-      if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
+      if (!message || message.length > 8192) return json({ error: "Текст сообщения пуст или превышает допустимый размер." }, 400);
       if (!owner.telegram_chat_id) return json({ error: "Сначала подключите Telegram владельца командой /start." }, 400);
       await sendTelegram(botToken, Number(owner.telegram_chat_id), "🧪 Тестовая рассылка T2 Giga\n\n" + message);
       return json({ ok: true, delivery: "sent" });
     }
 
     if (action === "send") {
-      if (!message || message.length > 4096) return json({ error: "Текст должен содержать от 1 до 4096 символов." }, 400);
+      if (!message || message.length > 8192) return json({ error: "Текст сообщения пуст или превышает допустимый размер." }, 400);
       const requestId = body?.requestId;
       if (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId)) {
         return json({ error: "Некорректный идентификатор рассылки." }, 400);
