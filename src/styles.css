@@ -941,10 +941,18 @@
 .broadcast-format-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px;background:#090b07;border:1px solid #35402a;border-radius:10px}
 .broadcast-format-toolbar button{display:grid;place-items:center;min-width:34px;height:32px;padding:0 8px;border:1px solid #39432e;border-radius:7px;background:#151b10;color:#e9f0df;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .broadcast-format-toolbar button:active{background:rgba(167,252,0,.16);border-color:var(--green)}
-.broadcast-rich-editor{min-height:150px;max-height:360px;overflow:auto;padding:12px;border:1px solid #39432e;border-radius:10px;background:#090b07;color:#f2f5eb;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+.broadcast-rich-editor{display:block;width:100%;min-height:170px;max-height:420px;overflow:auto;resize:vertical;padding:13px;border:1px solid #39432e;border-radius:10px;background:#090b07;color:#f2f5eb;font:inherit;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;tab-size:2}
 .broadcast-rich-editor:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(167,252,0,.1)}
 .broadcast-rich-editor:empty:before{content:attr(data-placeholder);color:#7f8973;pointer-events:none}
 .broadcast-rich-editor a,.broadcast-preview a{color:var(--green);text-decoration:underline}
 .broadcast-preview{display:grid;gap:7px;padding:12px;border:1px solid #35402a;border-radius:10px;background:#0c1009;color:#edf2e5;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .broadcast-preview>span{color:var(--green);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
 .broadcast-preview>div{white-space:pre-wrap}
+
+
+/* Native multiline Telegram broadcast composer and attached image preview */
+.broadcast-image-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.broadcast-image-preview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px;border:1px solid #35402a;border-radius:10px;background:#0c1009}
+.broadcast-image-preview img{display:block;width:104px;height:104px;object-fit:cover;border-radius:8px}
+.broadcast-preview>img{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:8px;background:#050605}
+.broadcast-preview>div{white-space:pre-wrap;overflow-wrap:anywhere}
