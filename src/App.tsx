@@ -677,34 +677,43 @@ function NewYearEventPage() {
 }
 function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [promos,setPromos] = useState<any[]>([]);
+  const [welcome50Eligible,setWelcome50Eligible]=useState(false);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
-  const [revealed,setRevealed] = useState<Record<string,boolean>>({});
+  const [copied,setCopied] = useState<string>("");
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     let active=true;
     async function load(){
       setLoading(true);setError("");
       try{
-        if(!supabase||!authenticated){setPromos([]);return;}
-        const {data,error}=await supabase.rpc("list_my_personal_promos");
-        if(error)throw error;
-        if(active)setPromos(data??[]);
-      }catch(error){if(active)setError("Не удалось загрузить персональные промокоды: "+("внутренняя ошибка"));}
+        if(!supabase||!authenticated){setPromos([]);setWelcome50Eligible(false);return;}
+        const [personalResult,welcomeResult]=await Promise.all([
+          supabase.rpc("list_my_personal_promos"),
+          supabase.rpc("can_use_welcome50")
+        ]);
+        if(personalResult.error)throw personalResult.error;
+        if(welcomeResult.error)throw welcomeResult.error;
+        if(active){setPromos(personalResult.data??[]);setWelcome50Eligible(welcomeResult.data===true);}
+      }catch{if(active)setError("Не удалось загрузить промокоды. Попробуйте ещё раз.");}
       finally{if(active)setLoading(false);}
     }
     void load();return ()=>{active=false;};
   },[authenticated,refreshKey]);
-  const copy=async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
-  return <><SectionTitle eyebrow="ЛИЧНЫЙ РАЗДЕЛ" title="Мои промокоды" description="Персональные предложения, назначенные вашему Telegram-аккаунту."/>
-    {!authenticated?<div className="empty-panel"><Ticket/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы проверить персональные предложения.</span></div>:
+  const copy=async(code:string,id:string)=>{
+    try{await navigator.clipboard.writeText(code);setCopied(id);window.setTimeout(()=>setCopied(current=>current===id?"":current),1800);}
+    catch{setError("Не удалось скопировать код. Разрешите доступ к буферу обмена и повторите попытку.");}
+  };
+  const allPromos=[...(welcome50Eligible?[{id:"welcome50",code:"WELCOME50",discount_percent:50,ends_at:null,description:"Скидка 50% на первый заказ гигабайтов. Введите промокод при оформлении заказа. Действует один раз на аккаунт.",kind:"welcome"}]:[]),...promos.map(p=>({...p,kind:"personal"}))];
+  return <><SectionTitle eyebrow="ЛИЧНЫЙ РАЗДЕЛ" title="Мои промокоды" description="Ваши доступные персональные предложения и скидки."/>
+    {!authenticated?<div className="empty-panel"><Ticket/><b>Требуется вход через Telegram</b><span>Откройте мини-приложение через Telegram, чтобы проверить доступные промокоды.</span></div>:
     error?<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>:
     loading?<div className="empty-panel"><Ticket/><b>Загружаем промокоды…</b></div>:
-    promos.length===0?<div className="empty-panel"><Ticket/><b>Персональных промокодов пока нет</b><span>Если владелец назначит вам личное предложение, оно появится здесь.</span></div>:
-    <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-      <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Персональный</span></div>
-      <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
-      <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+    allPromos.length===0?<div className="empty-panel"><Ticket/><b>Доступных промокодов пока нет</b><span>Когда появятся персональные предложения, они будут собраны здесь.</span></div>:
+    <div className="personal-promo-list">{allPromos.map(promo=><article className="personal-promo-card" key={promo.id}>
+      <div className="personal-promo-top"><b>−{Number(promo.discount_percent)}%</b><span>{promo.kind==="welcome"?"До использования":promo.ends_at?"До "+new Date(promo.ends_at).toLocaleDateString("ru-RU"):"Без срока окончания"}</span></div>
+      <p>{promo.description||(promo.kind==="welcome"?"Скидка 50% на первый заказ гигабайтов. Один раз на аккаунт.":"Персональный промокод для вашего аккаунта.")}</p>
+      <button className="personal-promo-code" onClick={()=>void copy(promo.code,promo.id)} aria-label="Скопировать промокод">{copied===promo.id?"Скопировано ✓":"••••••••  ·  Нажмите, чтобы скопировать"}</button>
     </article>)}</div>}
   </>;
 }
@@ -719,39 +728,11 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   const [loadingName,setLoadingName]=useState(false);
   const [savingName,setSavingName]=useState(false);
   const [nameMessage,setNameMessage]=useState("");
-  const [welcome50Eligible,setWelcome50Eligible]=useState(false);
-  const [welcome50Loading,setWelcome50Loading]=useState(true);
-  const [welcome50Copied,setWelcome50Copied]=useState(false);
   const items = [
     {t:"Мои заказы",d:"История покупок и статусы заказов",i:<ShoppingBag/>,p:"orders" as Page},
     {t:"Мои промокоды",d:"Персональные предложения для вашего аккаунта",i:<Ticket/>,p:"promos" as Page},
     {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
   ];
-  useEffect(()=>{
-    let active=true;
-    async function loadWelcome50(){
-      if(!supabase||!authenticated){setWelcome50Eligible(false);setWelcome50Loading(false);return;}
-      setWelcome50Loading(true);
-      try{
-        const {data,error}=await supabase.rpc("can_use_welcome50");
-        if(error)throw error;
-        if(active)setWelcome50Eligible(data===true);
-      }catch{
-        if(active)setWelcome50Eligible(false);
-      }finally{if(active)setWelcome50Loading(false);}
-    }
-    void loadWelcome50();
-    return ()=>{active=false;};
-  },[authenticated]);
-  const copyWelcome50=async()=>{
-    try{
-      await navigator.clipboard.writeText("WELCOME50");
-      setWelcome50Copied(true);
-      window.setTimeout(()=>setWelcome50Copied(false),1800);
-    }catch{
-      setWelcome50Copied(false);
-    }
-  };
   useEffect(()=>{
     let active=true;
     async function loadPublicName(){
@@ -805,11 +786,6 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
-    {authenticated&&!welcome50Loading&&welcome50Eligible&&<section className="profile-public-name profile-welcome-promo">
-      <div className="admin-order-top"><b>WELCOME50</b><span>Скидка 50%</span></div>
-      <p>На ваш первый заказ гигабайтов. Введите промокод при оформлении заказа — скидка применится после проверки.</p>
-      <button className="button button-primary" onClick={()=>void copyWelcome50()}>{welcome50Copied?"Скопировано":"Скопировать промокод"}</button>
-    </section>}
     {authenticated&&<section className="profile-public-name"><h2>Имя для розыгрышей</h2><p>Публичное имя будет видно только в случае вашей победы. Перед использованием его проверяет владелец.</p>
       {approvedPublicName&&<p className="profile-approved-name">Действующее имя: <b>{approvedPublicName}</b></p>}
       <label htmlFor="public-display-name">{approvedPublicName?"Предложить новое имя":"Ваше публичное имя"}</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="2–32 символа: буквы, цифры, пробел, - или _"/>
