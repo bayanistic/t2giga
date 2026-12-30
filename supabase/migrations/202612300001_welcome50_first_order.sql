@@ -214,7 +214,7 @@ begin
         )
       returning pc.id, pc.discount_percent into v_promo_id, v_discount_percent;
       if not found then
-        raise exception 'WELCOME50 доступен только на первый заказ. Другие промокоды могут быть недействительны или недоступны.'
+        raise exception 'Промокод недействителен, уже использован или недоступен для этого аккаунта.'
           using errcode = 'P0001';
       end if;
       v_discount := least(v_price, round(v_price * v_discount_percent / 100)::integer);
