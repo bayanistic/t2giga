@@ -23,7 +23,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select auth.uid() is not null
     and not exists (
       select 1
@@ -41,7 +41,7 @@ as $
           )
         )
     );
-$;
+$$;
 
 revoke all on function public.can_use_welcome50() from public, anon;
 grant execute on function public.can_use_welcome50() to authenticated;
