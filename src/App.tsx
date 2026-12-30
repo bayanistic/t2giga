@@ -573,7 +573,6 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
  const [expectedAmountKopecks,setExpectedAmountKopecks]=useState<number|null>(null);
  const [checked,setChecked]=useState(false);
  const promoRequestRef=useRef(0);
- const welcomePromoAttemptedRef=useRef(false);
  const selectedItem=packages.find(p=>p.gb===selected);
  const price=selected!==null?s.prices[selected]:undefined;
  const orderCreated=notice.startsWith("Заказ создан")||notice.startsWith("Заказ принят");
@@ -588,12 +587,6 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   if(error||!data?.valid){setPromoState("invalid");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage(data?.message||"Промокод не подходит.");return;}
   setExpectedAmountKopecks(Number(data.amount_kopecks));setDiscounted(Number(data.amount_kopecks)/100);setPromoState("valid");setPromoMessage(`Скидка ${money(Number(data.discount_kopecks)/100)} применена. Подтвердите сумму ещё раз.`);
  };
- useEffect(()=>{
-  if(welcomePromoAttemptedRef.current||!selectedItem||price===undefined||!supabase)return;
-  welcomePromoAttemptedRef.current=true;
-  setPromoCode("WELCOME50");
-  void applyPromo("WELCOME50");
- },[selectedItem?.id,price,s.id]);
  const clearPromo=()=>{promoRequestRef.current++;setChecked(false);setPromoCode("");setPromoState("idle");setDiscounted(null);setExpectedAmountKopecks(null);setPromoMessage("");};
  return <><SectionTitle eyebrow="ПОДТВЕРЖДЕНИЕ ЗАКАЗА" title="Ваш заказ"/>
   <div className="checkout-card">
