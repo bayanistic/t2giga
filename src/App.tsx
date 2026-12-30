@@ -642,6 +642,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
       {loading?<div className="empty-panel"><Percent/><b>Загружаем промокоды…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных промокодов T2 Giga</b><span>Здесь собраны актуальные промокоды и специальные предложения от T2 Giga.</span></div>:!error&&
         <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
           <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Промокод T2 Giga</span></div>
+          {promo.code==="WELCOME50"&&<p className="hint">На первый заказ гигабайтов. Введите WELCOME50 при оформлении заказа. Один раз на аккаунт.</p>}
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
           <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
@@ -718,11 +719,39 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   const [loadingName,setLoadingName]=useState(false);
   const [savingName,setSavingName]=useState(false);
   const [nameMessage,setNameMessage]=useState("");
+  const [welcome50Eligible,setWelcome50Eligible]=useState(false);
+  const [welcome50Loading,setWelcome50Loading]=useState(true);
+  const [welcome50Copied,setWelcome50Copied]=useState(false);
   const items = [
     {t:"Мои заказы",d:"История покупок и статусы заказов",i:<ShoppingBag/>,p:"orders" as Page},
     {t:"Мои промокоды",d:"Персональные предложения для вашего аккаунта",i:<Ticket/>,p:"promos" as Page},
     {t:"Уведомления",d:"Важные сообщения и обновления",i:<Bell/>,p:"notifications" as Page},
   ];
+  useEffect(()=>{
+    let active=true;
+    async function loadWelcome50(){
+      if(!supabase||!authenticated){setWelcome50Eligible(false);setWelcome50Loading(false);return;}
+      setWelcome50Loading(true);
+      try{
+        const {data,error}=await supabase.rpc("can_use_welcome50");
+        if(error)throw error;
+        if(active)setWelcome50Eligible(data===true);
+      }catch{
+        if(active)setWelcome50Eligible(false);
+      }finally{if(active)setWelcome50Loading(false);}
+    }
+    void loadWelcome50();
+    return ()=>{active=false;};
+  },[authenticated]);
+  const copyWelcome50=async()=>{
+    try{
+      await navigator.clipboard.writeText("WELCOME50");
+      setWelcome50Copied(true);
+      window.setTimeout(()=>setWelcome50Copied(false),1800);
+    }catch{
+      setWelcome50Copied(false);
+    }
+  };
   useEffect(()=>{
     let active=true;
     async function loadPublicName(){
@@ -776,6 +805,11 @@ function ProfilePage({open,authenticated,authName}:{open:(p:Page)=>void;authenti
   };
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Профиль" description={authenticated ? (authName || "Ваш аккаунт Telegram") : "Откройте мини-приложение через Telegram, чтобы войти в аккаунт."}/>
     <div className="profile-hero"><img loading="lazy" decoding="async" className="avatar big owner-profile-avatar" src={avatarUrl("owner")} alt="Аватар владельца"/><div><h2>{authenticated ? authName || "Пользователь Telegram" : "Гость"}</h2><p>{authenticated ? "Аккаунт Telegram подключён" : "Вход не выполнен"}</p><span className="muted">{authenticated ? "Ваши заказы и персональные предложения доступны ниже." : "После входа здесь появятся ваши личные данные."}</span></div></div>
+    {authenticated&&!welcome50Loading&&welcome50Eligible&&<section className="profile-public-name profile-welcome-promo">
+      <div className="admin-order-top"><b>WELCOME50</b><span>Скидка 50%</span></div>
+      <p>На ваш первый заказ гигабайтов. Введите промокод при оформлении заказа — скидка применится после проверки.</p>
+      <button className="button button-primary" onClick={()=>void copyWelcome50()}>{welcome50Copied?"Скопировано":"Скопировать промокод"}</button>
+    </section>}
     {authenticated&&<section className="profile-public-name"><h2>Имя для розыгрышей</h2><p>Публичное имя будет видно только в случае вашей победы. Перед использованием его проверяет владелец.</p>
       {approvedPublicName&&<p className="profile-approved-name">Действующее имя: <b>{approvedPublicName}</b></p>}
       <label htmlFor="public-display-name">{approvedPublicName?"Предложить новое имя":"Ваше публичное имя"}</label><input id="public-display-name" className="field" value={publicName} onChange={event=>setPublicName(event.target.value)} maxLength={32} placeholder="2–32 символа: буквы, цифры, пробел, - или _"/>
