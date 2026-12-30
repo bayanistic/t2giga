@@ -16,6 +16,36 @@ set discount_percent = 50,
     promo_type = 'public',
     assigned_telegram_id = null;
 
+-- Profile visibility: expose the first-order eligibility without exposing order history.
+create or replace function public.can_use_welcome50()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select auth.uid() is not null
+    and not exists (
+      select 1
+      from public.orders o
+      where o.customer_id = auth.uid()
+        and (
+          o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status)
+          or exists (
+            select 1
+            from public.audit_log al
+            where al.entity_type = 'order'
+              and al.entity_id = o.id
+              and al.action = 'order_status_changed'
+              and al.details ->> 'to' in ('paid', 'transferring', 'completed')
+          )
+        )
+    );
+$;
+
+revoke all on function public.can_use_welcome50() from public, anon;
+grant execute on function public.can_use_welcome50() to authenticated;
+
 -- Preview a promo without consuming its usage or creating/reserving an order.
 create or replace function public.preview_order_promo(
   p_supplier_id uuid,
