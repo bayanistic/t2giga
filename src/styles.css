@@ -1036,6 +1036,8 @@
 
 
 /* T2 Giga promo cards */
+.action-promo-code span{margin:0;color:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit}
+
 .personal-promo-list,.action-promo-list{display:grid;gap:12px}
 .personal-promo-card{display:grid;gap:13px;padding:16px;border:1px solid rgba(167,252,0,.25);border-radius:16px;background:linear-gradient(145deg,#141a0e 0%,#090c07 78%);box-shadow:0 10px 28px rgba(0,0,0,.18)}
 .personal-promo-top,.action-promo-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
