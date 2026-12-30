@@ -1,21 +1,22 @@
--- WELCOME50: one 50% discount on the first non-cancelled/non-expired GB order per customer.
-alter table public.promo_codes
-  add column if not exists first_order_only boolean not null default false;
+-- WELCOME50: 50% off the first gigabyte order only.
+-- Cancelled/expired orders do not consume first-order eligibility.
+-- Refunded and all other non-cancelled/non-expired orders do consume it.
 
 insert into public.promo_codes (
-  code, discount_percent, max_uses, uses_count, starts_at, ends_at,
-  is_active, promo_type, assigned_telegram_id, first_order_only
+  code, discount_percent, max_uses, uses_count, starts_at, ends_at, is_active, promo_type, assigned_telegram_id
 ) values (
-  'WELCOME50', 50, null, 0, null, null, true, 'public', null, true
+  'WELCOME50', 50, null, 0, null, null, true, 'public', null
 )
-on conflict (code) do update set
-  discount_percent = excluded.discount_percent,
-  max_uses = null,
-  is_active = true,
-  promo_type = 'public',
-  assigned_telegram_id = null,
-  first_order_only = true;
+on conflict (code) do update
+set discount_percent = 50,
+    max_uses = null,
+    starts_at = null,
+    ends_at = null,
+    is_active = true,
+    promo_type = 'public',
+    assigned_telegram_id = null;
 
+-- Preview a promo without consuming its usage or creating/reserving an order.
 create or replace function public.preview_order_promo(
   p_supplier_id uuid,
   p_package_id uuid,
@@ -31,9 +32,9 @@ declare
   v_user_id uuid := auth.uid();
   v_price integer;
   v_discount_percent numeric(5,2);
-  v_first_order_only boolean := false;
   v_code text := nullif(upper(trim(coalesce(p_promo_code, ''))), '');
   v_discount integer;
+  v_prior_order_count integer := 0;
 begin
   if v_user_id is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -54,8 +55,17 @@ begin
     return jsonb_build_object('valid', false, 'message', 'Предложение больше недоступно.');
   end if;
 
-  select pc.discount_percent, pc.first_order_only
-    into v_discount_percent, v_first_order_only
+  if v_code = 'WELCOME50' then
+    select count(*)::integer into v_prior_order_count
+    from public.orders o
+    where o.customer_id = v_user_id
+      and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status);
+    if v_prior_order_count > 0 then
+      return jsonb_build_object('valid', false, 'message', 'WELCOME50 доступен только для первого заказа.');
+    end if;
+  end if;
+
+  select pc.discount_percent into v_discount_percent
   from public.promo_codes pc
   where upper(pc.code) = v_code
     and pc.is_active
@@ -74,14 +84,6 @@ begin
     return jsonb_build_object('valid', false, 'message', 'Промокод недействителен или недоступен для вашего аккаунта.');
   end if;
 
-  if v_first_order_only and exists (
-    select 1 from public.orders o
-    where o.customer_id = v_user_id
-      and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status)
-  ) then
-    return jsonb_build_object('valid', false, 'message', 'WELCOME50 действует только на первый заказ.');
-  end if;
-
   v_discount := least(v_price, round(v_price * v_discount_percent / 100)::integer);
   return jsonb_build_object(
     'valid', true,
@@ -93,6 +95,10 @@ $$;
 
 revoke all on function public.preview_order_promo(uuid, uuid, text) from public, anon;
 grant execute on function public.preview_order_promo(uuid, uuid, text) to authenticated;
+
+-- Serialize checkout attempts by customer and idempotency key.
+-- This ensures a concurrent retry sees the committed order before checking stock,
+-- so it returns the existing order instead of failing with an insufficient-stock error.
 
 create or replace function public.create_order_with_promo(
   p_supplier_id uuid,
@@ -114,7 +120,7 @@ declare
   v_existing_amount integer;
   v_existing_promo_id uuid;
   v_requested_promo_id uuid;
-  v_first_order_only boolean := false;
+  v_prior_order_count integer := 0;
   v_gb integer;
   v_price integer;
   v_available integer;
@@ -133,13 +139,20 @@ begin
     raise exception 'A valid confirmed checkout amount is required' using errcode = '22023';
   end if;
 
+  -- Serialize all checkouts for this customer so WELCOME50 cannot race with another first order.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_user_id::text, 1)
+  );
+
+  -- Serialize retries for this customer/key before reading existing orders or stock.
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(v_user_id::text || ':' || p_idempotency_key::text, 0)
   );
 
+  -- Resolve promo identity without revalidating its current active/expiry state:
+  -- an exact retry of a committed request must remain idempotent.
   if v_code is not null then
-    select pc.id, pc.first_order_only
-      into v_requested_promo_id, v_first_order_only
+    select pc.id into v_requested_promo_id
     from public.promo_codes pc
     where upper(pc.code) = v_code;
   end if;
@@ -159,12 +172,6 @@ begin
         using errcode = 'P0001';
     end if;
     return v_order_id;
-  end if;
-
-  if v_first_order_only then
-    perform pg_catalog.pg_advisory_xact_lock(
-      pg_catalog.hashtextextended(v_user_id::text || ':welcome50-first-order', 0)
-    );
   end if;
 
   begin
@@ -191,30 +198,35 @@ begin
     end if;
 
     if v_code is not null then
-      update public.promo_codes pc
-      set uses_count = pc.uses_count + 1
-      where upper(pc.code) = v_code
-        and pc.is_active
-        and (pc.starts_at is null or pc.starts_at <= now())
-        and (pc.ends_at is null or pc.ends_at > now())
-        and (pc.max_uses is null or pc.uses_count < pc.max_uses)
+      if v_code = 'WELCOME50' then
+        select count(*)::integer into v_prior_order_count
+        from public.orders o
+        where o.customer_id = v_user_id
+          and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status);
+        if v_prior_order_count > 0 then
+          raise exception 'WELCOME50 доступен только для первого заказа.'
+            using errcode = 'P0001';
+        end if;
+      end if;
+
+      update public.promo_codes
+      set uses_count = uses_count + 1
+      where upper(code) = v_code
+        and is_active
+        and (starts_at is null or starts_at <= now())
+        and (ends_at is null or ends_at > now())
+        and (max_uses is null or uses_count < max_uses)
         and (
-          pc.promo_type <> 'personal'
-          or pc.assigned_telegram_id = (
-            select p.telegram_id from public.profiles p where p.id = v_user_id
+          promo_type <> 'personal'
+          or assigned_telegram_id = (
+            select p.telegram_id
+            from public.profiles p
+            where p.id = v_user_id
           )
         )
-        and (
-          not pc.first_order_only
-          or not exists (
-            select 1 from public.orders o
-            where o.customer_id = v_user_id
-              and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status)
-          )
-        )
-      returning pc.id, pc.discount_percent into v_promo_id, v_discount_percent;
+      returning id, discount_percent into v_promo_id, v_discount_percent;
       if not found then
-        raise exception 'Промокод недействителен, уже использован или недоступен для этого аккаунта.'
+        raise exception 'Promo code is invalid, inactive, expired, or its usage limit has been reached'
           using errcode = 'P0001';
       end if;
       v_discount := least(v_price, round(v_price * v_discount_percent / 100)::integer);
