@@ -644,7 +644,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
           <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Промокод T2 Giga</span></div>
           {promo.code==="WELCOME50"&&<p className="hint">На первый заказ гигабайтов. Введите WELCOME50 при оформлении заказа. Один раз на аккаунт.</p>}
           <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
-          <div className="admin-order-actions"><b>{revealed[promo.id]?promo.code:"••••••••"}</b><button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>{revealed[promo.id]&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+          <div className="admin-order-actions"><b>{promo.code==="WELCOME50"||revealed[promo.id]?promo.code:"••••••••"}</b>{promo.code!=="WELCOME50"&&<button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>}{(promo.code==="WELCOME50"||revealed[promo.id])&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
         </article>)}</div>}
       <h2 className="section-heading">Промокоды от партнёров T2</h2>
       <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов от партнёров T2</b><span>Здесь собраны специальные промокоды от партнёров T2.</span></div>
