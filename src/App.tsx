@@ -645,8 +645,8 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
           <div className="action-promo-brand"><img src={`${import.meta.env.BASE_URL}promo-logo.webp`} alt="T2 Giga"/></div>
           <div className="action-promo-content">
             <div className="action-promo-top"><b>−{Number(promo.discount_percent)}%</b><span>{promo.code==="WELCOME50"?"До использования":promo.ends_at?"До "+new Date(promo.ends_at).toLocaleDateString("ru-RU"):"Без срока окончания"}</span></div>
-            <strong>{promo.code==="WELCOME50"?"WELCOME50 — скидка на первый заказ":"Промокод T2 Giga"}</strong>
-            <p>{promo.code==="WELCOME50"?"Скидка 50% на первый заказ гигабайтов. Один раз на аккаунт.":"Специальное предложение от T2 Giga."}</p>
+            <strong>{promo.code==="WELCOME50"?"Скидка на первый заказ":"Промокод T2 Giga"}</strong>
+            <p>{promo.code==="WELCOME50"?"Скидка 50% на первый заказ гигабайтов.":"Специальное предложение от T2 Giga."}</p>
             <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
