@@ -59,7 +59,17 @@ begin
     select count(*)::integer into v_prior_order_count
     from public.orders o
     where o.customer_id = v_user_id
-      and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status);
+      and (
+        o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status)
+        or exists (
+          select 1
+          from public.audit_log al
+          where al.entity_type = 'order'
+            and al.entity_id = o.id
+            and al.action = 'order_status_changed'
+            and al.details ->> 'to' in ('paid', 'transferring', 'completed')
+        )
+      );
     if v_prior_order_count > 0 then
       return jsonb_build_object('valid', false, 'message', 'WELCOME50 доступен только для первого заказа.');
     end if;
@@ -202,7 +212,17 @@ begin
         select count(*)::integer into v_prior_order_count
         from public.orders o
         where o.customer_id = v_user_id
-          and o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status);
+          and (
+            o.status not in ('cancelled'::public.order_status, 'expired'::public.order_status)
+            or exists (
+              select 1
+              from public.audit_log al
+              where al.entity_type = 'order'
+                and al.entity_id = o.id
+                and al.action = 'order_status_changed'
+                and al.details ->> 'to' in ('paid', 'transferring', 'completed')
+            )
+          );
         if v_prior_order_count > 0 then
           raise exception 'WELCOME50 доступен только для первого заказа.'
             using errcode = 'P0001';
