@@ -1042,14 +1042,16 @@
 .personal-promo-top b,.action-promo-top b{font-size:21px;line-height:1;color:#A7FC00;font-weight:900}
 .personal-promo-top span,.action-promo-top span{font-size:11px;color:#b9c3ad;text-align:right}
 .personal-promo-card p{margin:0;color:#e3e9dc;font-size:12px;line-height:1.55}
-.personal-promo-code,.action-promo-code{width:100%;min-height:44px;padding:11px 13px;border:1px dashed rgba(167,252,0,.5);border-radius:10px;background:rgba(167,252,0,.07);color:#B6FF35;font:inherit;font-size:13px;font-weight:850;letter-spacing:.08em;text-align:center;cursor:pointer}
+.personal-promo-code,.action-promo-code{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:10px 42px 10px 12px;border:1px solid rgba(167,252,0,.5);border-radius:10px;background:rgba(167,252,0,.07);color:#B6FF35;font:inherit;font-size:13px;font-weight:850;letter-spacing:.045em;text-align:center;cursor:pointer}
+.personal-promo-code span,.action-promo-code span{display:block;width:100%;text-align:center;overflow-wrap:anywhere}
+.personal-promo-code svg,.action-promo-code svg{position:absolute;right:13px;top:50%;transform:translateY(-50%);flex:0 0 auto}
 .personal-promo-code:active,.action-promo-code:active{background:rgba(167,252,0,.16)}
 .action-promo-card{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;padding:13px;border:1px solid #293321;border-radius:15px;background:linear-gradient(145deg,#13190e,#090c07)}
-.action-promo-brand{display:grid;place-items:center;align-self:stretch;min-height:112px;padding:9px;border-radius:11px;background:#fff}
-.action-promo-brand img{display:block;width:100%;height:auto;max-height:70px;object-fit:contain}
+.action-promo-brand{display:grid;place-items:center;align-self:start;width:76px;height:76px;aspect-ratio:1;padding:0;border-radius:12px;background:transparent;overflow:hidden}
+.action-promo-brand img{display:block;width:100%;height:100%;object-fit:contain}
 .action-promo-content{display:grid;gap:8px;min-width:0}
 .action-promo-content>strong{font-size:13px;line-height:1.35;color:#f4f7ef}
 .action-promo-content p{margin:0;color:#aeb8a2;font-size:11px;line-height:1.5}
 .action-promo-code{min-height:38px;padding:8px;font-size:12px;letter-spacing:.06em}
 .action-promo-code span{margin-left:5px;color:#aeb8a2;font-size:9px;font-weight:500;letter-spacing:0}
-@media(max-width:380px){.action-promo-card{grid-template-columns:62px minmax(0,1fr);gap:10px}.action-promo-brand{min-height:100px}}
+@media(max-width:380px){.action-promo-card{grid-template-columns:62px minmax(0,1fr);gap:10px}.action-promo-brand{width:62px;height:62px}}
