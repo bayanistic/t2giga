@@ -607,7 +607,6 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
-  const [revealed,setRevealed] = useState<Record<string,boolean>>({});
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     if(section!=="codes")return;
