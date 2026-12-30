@@ -608,6 +608,8 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey]=useState(0);
+  const [revealedCodes,setRevealedCodes]=useState<Record<string,boolean>>({});
+  const [copiedCode,setCopiedCode]=useState<string>("");
   useEffect(()=>{
     if(section!=="codes")return;
     let active=true;
@@ -623,7 +625,7 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
     }
     void load();return ()=>{active=false;};
   },[refreshKey,section]);
-  const copy = async(code:string)=>{try{await navigator.clipboard.writeText(code);}catch{setError("Не удалось скопировать код. Выделите его вручную.");}};
+  const copy = async(code:string,id:string)=>{try{await navigator.clipboard.writeText(code);setCopiedCode(id);window.setTimeout(()=>setCopiedCode(current=>current===id?"":current),1800);}catch{setError("Не удалось скопировать код. Разрешите доступ к буферу обмена и повторите попытку.");}};
   return <><SectionTitle eyebrow="СПЕЦИАЛЬНЫЕ ПРЕДЛОЖЕНИЯ" title="Акции" description="Публичные предложения и промокоды."/>
     <div className="segmented-tabs"><button className={section==="events"?"active":""} onClick={()=>setSection("events")}>Мероприятия</button><button className={section==="codes"?"active":""} onClick={()=>setSection("codes")}>Промокоды</button></div>
     {section==="events" ? <>
@@ -640,12 +642,12 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
       {loading?<div className="empty-panel"><Percent/><b>Загружаем промокоды…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных промокодов T2 Giga</b><span>Здесь собраны актуальные промокоды и специальные предложения от T2 Giga.</span></div>:!error&&
         <div className="action-promo-list">{promos.map(promo=><article className="action-promo-card" key={promo.id}>
-          <div className="action-promo-brand"><img src="/t2giga/logo.webp" alt="T2 Giga"/></div>
+          <div className="action-promo-brand"><img src={`${import.meta.env.BASE_URL}promo-logo.webp`} alt="T2 Giga"/></div>
           <div className="action-promo-content">
             <div className="action-promo-top"><b>−{Number(promo.discount_percent)}%</b><span>{promo.code==="WELCOME50"?"До использования":promo.ends_at?"До "+new Date(promo.ends_at).toLocaleDateString("ru-RU"):"Без срока окончания"}</span></div>
             <strong>{promo.code==="WELCOME50"?"WELCOME50 — скидка на первый заказ":"Промокод T2 Giga"}</strong>
             <p>{promo.code==="WELCOME50"?"Скидка 50% на первый заказ гигабайтов. Один раз на аккаунт.":"Специальное предложение от T2 Giga."}</p>
-            <button className="action-promo-code" onClick={()=>void copy(promo.code)}>•••••••• <span>Нажмите, чтобы скопировать</span></button>
+            <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
       <h2 className="section-heading">Промокоды от партнёров T2</h2>
@@ -683,6 +685,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [copied,setCopied] = useState<string>("");
+  const [revealed,setRevealed] = useState<Record<string,boolean>>({});
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     let active=true;
@@ -715,7 +718,7 @@ function PersonalPromosPage({authenticated}:{authenticated:boolean}) {
     <div className="personal-promo-list">{allPromos.map(promo=><article className="personal-promo-card" key={promo.id}>
       <div className="personal-promo-top"><b>−{Number(promo.discount_percent)}%</b><span>{promo.kind==="welcome"?"До использования":promo.ends_at?"До "+new Date(promo.ends_at).toLocaleDateString("ru-RU"):"Без срока окончания"}</span></div>
       <p>{promo.description||(promo.kind==="welcome"?"Скидка 50% на первый заказ гигабайтов. Один раз на аккаунт.":"Персональный промокод для вашего аккаунта.")}</p>
-      <button className="personal-promo-code" onClick={()=>void copy(promo.code,promo.id)} aria-label="Скопировать промокод">{copied===promo.id?"Скопировано ✓":"••••••••  ·  Нажмите, чтобы скопировать"}</button>
+      <button className="personal-promo-code" onClick={()=>{if(!revealed[promo.id])setRevealed(current=>({...current,[promo.id]:true}));else void copy(promo.code,promo.id);}} aria-label={revealed[promo.id]?"Скопировать промокод":"Показать промокод"}><span>{!revealed[promo.id]?"Нажмите, чтобы открыть":copied===promo.id?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
     </article>)}</div>}
   </>;
 }
