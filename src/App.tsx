@@ -640,11 +640,14 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
       <h2 className="section-heading">Промокоды от T2 Giga</h2>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
       {loading?<div className="empty-panel"><Percent/><b>Загружаем промокоды…</b></div>:!error&&promos.length===0?<div className="empty-panel"><Percent/><b>Пока нет опубликованных промокодов T2 Giga</b><span>Здесь собраны актуальные промокоды и специальные предложения от T2 Giga.</span></div>:!error&&
-        <div className="admin-order-list">{promos.map(promo=><article className="admin-order" key={promo.id}>
-          <div className="admin-order-top"><b>Скидка {Number(promo.discount_percent)}%</b><span>Промокод T2 Giga</span></div>
-          {promo.code==="WELCOME50"&&<p className="hint">На первый заказ гигабайтов. Введите WELCOME50 при оформлении заказа. Один раз на аккаунт.</p>}
-          <p className="hint">{promo.ends_at?"Действует до "+new Date(promo.ends_at).toLocaleString("ru-RU"):"Без указанной даты окончания"}</p>
-          <div className="admin-order-actions"><b>{promo.code==="WELCOME50"||revealed[promo.id]?promo.code:"••••••••"}</b>{promo.code!=="WELCOME50"&&<button className="button button-outline small" onClick={()=>setRevealed(old=>({...old,[promo.id]:!old[promo.id]}))}>{revealed[promo.id]?"Скрыть":"Показать код"}</button>}{(promo.code==="WELCOME50"||revealed[promo.id])&&<button className="button button-primary small" onClick={()=>void copy(promo.code)}>Копировать</button>}</div>
+        <div className="action-promo-list">{promos.map(promo=><article className="action-promo-card" key={promo.id}>
+          <div className="action-promo-brand"><img src="/t2giga/logo.webp" alt="T2 Giga"/></div>
+          <div className="action-promo-content">
+            <div className="action-promo-top"><b>−{Number(promo.discount_percent)}%</b><span>{promo.code==="WELCOME50"?"До использования":promo.ends_at?"До "+new Date(promo.ends_at).toLocaleDateString("ru-RU"):"Без срока окончания"}</span></div>
+            <strong>{promo.code==="WELCOME50"?"WELCOME50 — скидка на первый заказ":"Промокод T2 Giga"}</strong>
+            <p>{promo.code==="WELCOME50"?"Скидка 50% на первый заказ гигабайтов. Один раз на аккаунт.":"Специальное предложение от T2 Giga."}</p>
+            <button className="action-promo-code" onClick={()=>void copy(promo.code)}>•••••••• <span>Нажмите, чтобы скопировать</span></button>
+          </div>
         </article>)}</div>}
       <h2 className="section-heading">Промокоды от партнёров T2</h2>
       <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов от партнёров T2</b><span>Здесь собраны специальные промокоды от партнёров T2.</span></div>
