@@ -676,7 +676,7 @@ function PartnerOffersPanel({onOpenOffer}:{onOpenOffer:(offer:any)=>void}) {
     }
     void load();return ()=>{active=false;};
   },[refreshKey]);
-  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
   return <>
     <h2 className="partner-offers-heading">От партнёров T2</h2>
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
@@ -695,7 +695,7 @@ function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenti
   const [message,setMessage]=useState("");
   const [orderSubmitted,setOrderSubmitted]=useState(false);
   const [showOfferConditions,setShowOfferConditions]=useState(false);
-  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
   const buy=async()=>{
     if(!supabase||busy)return;
     if(!authenticated){setMessage("Откройте мини-приложение через Telegram и дождитесь входа.");setOrderSubmitted(false);return;}
