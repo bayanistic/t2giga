@@ -650,11 +650,11 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot,authenticated}:{onOpenEvent:(
             <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
-      <PartnerOffersPanel authenticated={authenticated} onBack={()=>setSection("events")}/>
+      <PartnerOffersPanel authenticated={authenticated}/>
     </>}
   </>;
 }
-function PartnerOffersPanel({authenticated,onBack}:{authenticated:boolean;onBack:()=>void}) {
+function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
   const [offers,setOffers]=useState<any[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -708,7 +708,7 @@ function PartnerOffersPanel({authenticated,onBack}:{authenticated:boolean;onBack
   return <>
     {message&&<div className={orderSubmitted?"partner-order-notice":"admin-message"} role="status">{orderSubmitted&&<span className="partner-order-notice-check">✓</span>}{message}</div>}
     {selectedOffer ? <section className="partner-offer-detail">
-      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={18}/> Назад</button>
+      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={18}/> Назад к предложениям</button>
       <div className="partner-offer-detail-hero">
         {selectedOffer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(selectedOffer.cover_path)} alt=""/>}
         <div className="partner-offer-detail-brand">
