@@ -650,7 +650,6 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot,authenticated}:{onOpenEvent:(
             <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
-      <h2 className="section-heading">Промокоды от партнёров T2</h2>
       <PartnerOffersPanel authenticated={authenticated}/>
     </>}
   </>;
@@ -662,6 +661,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
+  const [selectedOffer,setSelectedOffer]=useState<any|null>(null);
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -698,22 +698,36 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       setMessage("Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
     }finally{setBusy("");}
   };
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
+  const shortDescription=(value:string)=>{const text=(value||"Партнёрское предложение T2 Giga.").replace(/\\s+/g," ").trim();return text.length>105?text.slice(0,102).trimEnd()+"…":text;};
   return <>
     {message&&<div className="admin-message" role="status">{message}</div>}
-    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-    {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
-      !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
-      !error&&<div className="action-promo-list">{offers.map(offer=><article className="action-promo-card partner-offer-card" key={offer.id}>
-        {offer.cover_path&&<img className="partner-offer-cover" src={`${import.meta.env.BASE_URL}${offer.cover_path.replace(/^\//,"")}`} alt=""/>}
-        <div className="action-promo-brand">{offer.logo_path?<img src={`${import.meta.env.BASE_URL}${offer.logo_path.replace(/^\//,"")}`} alt={offer.partner_name}/>:<span>{offer.partner_name.slice(0,1)}</span>}</div>
-        <div className="action-promo-content">
-          <div className="action-promo-top"><b>{offer.partner_name}</b><span>{money(Number(offer.price_kopecks)/100)}</span></div>
-          <strong>{offer.title}</strong>
-          <p>{offer.description||"Партнёрское предложение T2 Giga."}</p>
-          {offer.valid_until&&<p className="hint">Акция действует до {String(offer.valid_until).split("-").reverse().join(".")}</p>}
-          <button className="button button-primary small" disabled={!!busy} onClick={()=>void buy(offer)}>{busy===offer.id?"Оформляем…":"Купить промокод"}</button>
+    {selectedOffer ? <section className="partner-offer-detail">
+      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");}}><ArrowLeft size={17}/> Все предложения</button>
+      <div className="partner-offer-detail-hero">
+        {selectedOffer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(selectedOffer.cover_path)} alt=""/>}
+        <div className="partner-offer-detail-brand">
+          {selectedOffer.logo_path?<img src={imagePath(selectedOffer.logo_path)} alt={selectedOffer.partner_name}/>:<span>{String(selectedOffer.partner_name||"T").slice(0,1)}</span>}
+          <div><small>{selectedOffer.partner_name}</small><h2>{selectedOffer.title}</h2></div>
         </div>
-      </article>)}</div>}
+      </div>
+      <div className="partner-offer-detail-body">
+        <div className="partner-offer-detail-price"><span>Стоимость промокода</span><strong>{money(Number(selectedOffer.price_kopecks)/100)}</strong></div>
+        <div className="partner-offer-detail-description"><h3>Об акции</h3><p>{selectedOffer.description||"Специальное предложение от партнёра T2 Giga."}</p></div>
+        {selectedOffer.valid_until&&<div className="partner-offer-detail-row"><Clock3 size={19}/><span>Акция действует до {String(selectedOffer.valid_until).split("-").reverse().join(".")}</span></div>}
+        <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления владелец свяжется с вами для согласования оплаты и отправит промокод в личные сообщения Telegram.</span></div>
+        <button className="button button-primary partner-offer-buy" disabled={!!busy} onClick={()=>void buy(selectedOffer)}>{busy===selectedOffer.id?"Оформляем…":"Оформить предложение"}</button>
+      </div>
+    </section> : <>
+      {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+      {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
+        !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
+        !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>{setSelectedOffer(offer);setMessage("");}}>
+          <span className="partner-offer-compact-logo">{offer.logo_path?<img src={imagePath(offer.logo_path)} alt=""/>:<b>{String(offer.partner_name||"T").slice(0,1)}</b>}</span>
+          <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small><span>{shortDescription(offer.description)}</span></span>
+          <ChevronRight size={19} className="partner-offer-compact-arrow"/>
+        </button>)}</div>}
+    </>}
   </>;
 }
 
