@@ -1122,3 +1122,16 @@
 .partner-offer-detail-row svg{flex:0 0 auto;color:#a7fc00}
 .partner-offer-buy{width:100%;min-height:48px}
 @media(max-width:380px){.partner-offer-compact{grid-template-columns:48px minmax(0,1fr) 18px;gap:10px}.partner-offer-compact-logo{width:46px;height:46px}.partner-offer-detail-brand h2{font-size:17px}}
+
+
+/* Partner offers: clean catalogue rows and expandable conditions. */
+.partner-offers-heading{margin:18px 0 12px;color:#f3f5ef;font-size:16px;font-weight:850}
+.partner-offer-compact-copy{gap:5px}
+.partner-offer-conditions-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 14px;border:1px solid #303b27;border-radius:11px;background:#151a12;color:#f1f5eb;font:inherit;font-size:13px;font-weight:750;text-align:left;cursor:pointer}
+.partner-offer-conditions-link svg{flex:0 0 auto;color:#a7fc00}
+.partner-offer-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.76);backdrop-filter:blur(5px)}
+.partner-offer-conditions-modal{width:min(100%,480px);max-height:min(75vh,640px);overflow:auto;padding:20px;border:1px solid #39452f;border-radius:17px;background:#11150f;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+.partner-offer-conditions-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.partner-offer-conditions-modal-head h3{margin:0;color:#f5f7f1;font-size:17px}
+.partner-offer-conditions-modal-head button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #39452f;border-radius:9px;background:#1a2115;color:#e8eee1;font-size:25px;line-height:1;cursor:pointer}
+.partner-offer-conditions-modal p{margin:0;color:#d1d8c9;font-size:13px;line-height:1.7;white-space:pre-line}
