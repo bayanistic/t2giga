@@ -698,8 +698,8 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       setMessage("Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
     }finally{setBusy("");}
   };
-  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
-  const shortDescription=(value:string)=>{const text=(value||"Партнёрское предложение T2 Giga.").replace(/\\s+/g," ").trim();return text.length>105?text.slice(0,102).trimEnd()+"…":text;};
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
+  const shortDescription=(value:string)=>{const text=(value||"Партнёрское предложение T2 Giga.").replace(/\s+/g," ").trim();return text.length>105?text.slice(0,102).trimEnd()+"…":text;};
   return <>
     {message&&<div className="admin-message" role="status">{message}</div>}
     {selectedOffer ? <section className="partner-offer-detail">
