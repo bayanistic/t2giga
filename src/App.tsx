@@ -995,7 +995,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     if(!Number.isFinite(parsed)||parsed<0||parsed>10000000){setError("Укажите корректную цену в рублях.");return;}
     let validUntilIso:string|null=null;
     if(validUntil.trim()){
-      const match=validUntil.trim().match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
+      const match=validUntil.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
       if(!match){setError("Введите дату в формате ДД.ММ.ГГГГ.");return;}
       const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);
       const check=new Date(Date.UTC(year,month-1,day));
