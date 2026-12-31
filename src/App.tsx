@@ -668,7 +668,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
       setLoading(true);setError("");
       const {data,error}=await supabase.from("partner_offers")
-        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path")
+        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path,valid_until")
         .eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
       if(!active)return;
       if(error){setError("Не удалось загрузить предложения партнёров. Проверьте применение миграции партнёрских заказов.");setOffers([]);}
@@ -712,6 +712,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
           <div className="action-promo-top"><b>{offer.partner_name}</b><span>{money(Number(offer.price_kopecks)/100)}</span></div>
           <strong>{offer.title}</strong>
           <p>{offer.description||"Партнёрское предложение T2 Giga."}</p>
+          {offer.valid_until&&<p className="hint">Акция действует до {String(offer.valid_until).split("-").reverse().join(".")}</p>}
           <button className="button button-primary small" disabled={!!busy} onClick={()=>void buy(offer)}>{busy===offer.id?"Оформляем…":"Купить промокод"}</button>
         </div>
       </article>)}</div>}
@@ -954,6 +955,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const [title,setTitle]=useState("");
   const [description,setDescription]=useState("");
   const [price,setPrice]=useState("");
+  const [validUntil,setValidUntil]=useState("");
   const [logoPath,setLogoPath]=useState("");
   const [coverPath,setCoverPath]=useState("");
   const [sortOrder,setSortOrder]=useState("10");
@@ -962,7 +964,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const reset=()=>{
-    setEditingId("");setPartnerName("");setTitle("");setDescription("");setPrice("");
+    setEditingId("");setPartnerName("");setTitle("");setDescription("");setPrice("");setValidUntil("");
     setLogoPath("");setCoverPath("");setSortOrder("10");setIsActive(true);
   };
   const load=async()=>{
@@ -970,7 +972,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     setLoading(true);setError("");
     try{
       const {data,error}=await supabase.from("partner_offers")
-        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path,is_active,sort_order")
+        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path,valid_until,is_active,sort_order")
         .order("sort_order").order("created_at",{ascending:false});
       if(error)throw error;
       setOffers(data??[]);
@@ -981,6 +983,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const edit=(offer:any)=>{
     setEditingId(offer.id);setPartnerName(offer.partner_name);setTitle(offer.title);
     setDescription(offer.description??"");setPrice((Number(offer.price_kopecks)/100).toFixed(2));
+    setValidUntil(offer.valid_until??"");
     setLogoPath(offer.logo_path??"");setCoverPath(offer.cover_path??"");
     setSortOrder(String(offer.sort_order??10));setIsActive(Boolean(offer.is_active));
     setNotice("");setError("");
@@ -992,7 +995,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     if(!Number.isFinite(parsed)||parsed<0||parsed>10000000){setError("Укажите корректную цену в рублях.");return;}
     const nextSortOrder=editingId?Number(sortOrder):Math.max(0,...offers.map(offer=>Number(offer.sort_order)||0))+10;
     const payload={partner_name:partnerName.trim(),title:title.trim(),description:description.trim(),
-      price_kopecks:Math.round(parsed*100),logo_path:logoPath||null,cover_path:coverPath||null,
+      price_kopecks:Math.round(parsed*100),valid_until:validUntil||null,logo_path:logoPath||null,cover_path:coverPath||null,
       sort_order:nextSortOrder,is_active:isActive,updated_at:new Date().toISOString()};
     setSaving(true);setError("");setNotice("");
     try{
@@ -1028,6 +1031,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
       <label className="admin-field">Название предложения<input className="field admin-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, Скидка 20% на покупку"/></label>
       <label className="admin-field">Описание<textarea className="field admin-input" rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Условия и подробности предложения"/></label>
       <label className="admin-field">Цена для покупателя, ₽<input className="field admin-input" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="199"/></label>
+      <label className="admin-field">Акция действует до<input className="field admin-input" type="date" value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label>
       <div className="partner-image-picker">
         <div className="partner-image-picker-heading"><b>Логотип партнёра</b><span>Выбери готовое изображение</span></div>
         <div className="partner-image-picker-control">
@@ -1068,7 +1072,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
     if(!supabase)return;
     setLoading(true);setError("");
     try{
-      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
+      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
       const rows=data??[];const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
       const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
@@ -1110,6 +1114,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
         <div className="admin-order-list">{orders.map(order=><article className="admin-order" key={order.id}>
           <div className="admin-order-top"><b>{publicId("PRM",order.public_number)} · {order.partner_name}</b><span>{labels[order.status]??order.status}</span></div>
           <div className="admin-order-meta"><span>{order.offer_title}</span><span>{money(Number(order.amount_kopecks)/100)}</span></div>
+          {order.valid_until&&<p className="hint">Акция действует до {String(order.valid_until).split("-").reverse().join(".")}</p>}
           <p className="hint">Покупатель: {order.customer?.display_name||"Без имени"} · {order.customer?.telegram_username?"@"+order.customer.telegram_username:"Telegram не указан"} · {publicId("USR",order.customer?.public_number??0)}</p>
           <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
@@ -2298,7 +2303,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
           supabase.from("partner_orders")
-            .select("id,public_number,partner_name,offer_title,amount_kopecks,status,created_at")
+            .select("id,public_number,partner_name,offer_title,amount_kopecks,valid_until,status,created_at")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100)
         ]);
         if(ordersResult.error)throw ordersResult.error;
@@ -2373,6 +2378,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
       {partnerOrders.length>0&&<><h3 className="section-heading">Промокоды от партнёров</h3><div className="admin-order-list">{partnerOrders.map(order=><article className="admin-order" key={order.id}>
         <div className="admin-order-top"><b>{publicId("PRM",order.public_number)}</b><span>{labels[order.status]??order.status}</span></div>
         <div className="admin-order-meta"><span>{order.partner_name} · {order.offer_title}</span><span>{money(order.amount_kopecks/100)}</span></div>
+        {order.valid_until&&<p className="hint">Акция действует до {String(order.valid_until).split("-").reverse().join(".")}</p>}
         <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
         {order.status==="reserved"&&<p className="hint">Заказ создан. Ожидайте подтверждения владельцем.</p>}
         {order.status==="awaiting_payment"&&<div className="admin-message">Владелец подтвердил заказ. Согласуйте оплату через Telegram; не переводите деньги до получения актуальных реквизитов.</div>}
