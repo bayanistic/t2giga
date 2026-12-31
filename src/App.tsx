@@ -927,6 +927,72 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
 }
 function LinkIconForBroadcast(){return <span aria-hidden="true">↗</span>;}
 
+function PartnerOrdersAdmin({active}:{active:boolean}) {
+  const [orders,setOrders]=useState<any[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [busy,setBusy]=useState("");
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [refreshKey,setRefreshKey]=useState(0);
+  const labels:Record<string,string>={reserved:"Создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",transferring:"Готовится отправка",completed:"Завершён",cancelled:"Отменён",expired:"Истёк",refunded:"Возвращён"};
+  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled","expired"],awaiting_payment:["paid","cancelled","expired"],paid:["transferring","cancelled"],transferring:["completed","cancelled"]};
+  const load=async()=>{
+    if(!supabase)return;
+    setLoading(true);setError("");
+    try{
+      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,status,created_at,owner_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
+      if(error)throw error;
+      const rows=data??[];const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
+      const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
+      if(profiles.error)throw profiles.error;
+      const map=Object.fromEntries((profiles.data??[]).map((profile:any)=>[profile.id,profile]));
+      setOrders(rows.map((item:any)=>({...item,customer:map[item.customer_id]})));
+    }catch{setError("Не удалось загрузить партнёрские заказы. Проверьте применение миграций.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{if(active)void load();},[active,refreshKey]);
+  const changeStatus=async(order:any,target:string)=>{
+    if(!supabase||busy)return;
+    let reason="";
+    if(target==="cancelled"){reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();if(!reason)return;if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("owner_update_partner_order_status",{p_order_id:order.id,p_new_status:target,p_reason:reason||null});
+      if(error)throw error;
+      let delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});
+      if(delivery.error||delivery.data?.delivery==="failed"){await new Promise(resolve=>setTimeout(resolve,1000));delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});}
+      const result=delivery.data?.delivery;
+      setNotice(result==="not_linked"?"Статус сохранён. Покупатель не подключил бота; уведомление доступно в приложении.":delivery.error||result==="failed"?"Статус сохранён, но Telegram не доставил уведомление. Можно повторить позже.":"Статус заказа обновлён. Покупатель уведомлён.");
+      await load();
+    }catch{setError("Не удалось изменить статус заказа. Проверьте соединение и повторите.");}
+    finally{setBusy("");}
+  };
+  const retryOwnerAlert=async(order:any)=>{
+    if(!supabase||busy)return;setBusy(order.id);setNotice("");setError("");
+    try{const {data,error}=await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId:order.id}});if(error)throw error;
+      setNotice(data?.owner_delivery==="sent"||data?.owner_delivery==="already_sent"?"Уведомление владельцу отправлено.":data?.owner_delivery==="not_linked"?"Сначала подключите бота владельца командой /start.":"Не удалось отправить уведомление. Попробуйте ещё раз.");await load();
+    }catch{setError("Не удалось повторить уведомление владельцу.");}finally{setBusy("");}
+  };
+  return <details open={active} style={{display:active?"":"none"}} className="admin-section">
+    <summary><span><b>Заказы партнёрских промокодов</b><small>Покупки, оплата и отправка кодов вручную</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>Партнёрские заказы</h2><p className="hint">После оплаты отправьте промокод покупателю в личные сообщения и отметьте заказ завершённым.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
+      {error&&<div className="admin-message admin-error" role="alert">{error}</div>}{notice&&<div className="admin-message" role="status">{notice}</div>}
+      {loading?<p className="hint">Загружаем партнёрские заказы…</p>:orders.length===0?<div className="empty-panel"><Ticket/><b>Партнёрских заказов пока нет</b><span>Новые покупки появятся здесь.</span></div>:
+        <div className="admin-order-list">{orders.map(order=><article className="admin-order" key={order.id}>
+          <div className="admin-order-top"><b>{publicId("PRM",order.public_number)} · {order.partner_name}</b><span>{labels[order.status]??order.status}</span></div>
+          <div className="admin-order-meta"><span>{order.offer_title}</span><span>{money(Number(order.amount_kopecks)/100)}</span></div>
+          <p className="hint">Покупатель: {order.customer?.display_name||"Без имени"} · {order.customer?.telegram_username?"@"+order.customer.telegram_username:"Telegram не указан"} · {publicId("USR",order.customer?.public_number??0)}</p>
+          <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
+          {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
+          {order.status==="transferring"&&<div className="admin-message">Отправьте код покупателю в Telegram. После отправки отметьте заказ завершённым.</div>}
+          {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||order.owner_telegram_delivery_status==="sent"} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"?"Уведомление отправлено":"Повторить уведомление себе"}</button>}
+          {next[order.status]?.length>0&&<div className="admin-actions-row">{next[order.status].map(target=><button key={target} className={target==="cancelled"?"button button-outline small":"button button-primary small"} disabled={!!busy} onClick={()=>void changeStatus(order,target)}>{busy===order.id?"Сохраняем…":({awaiting_payment:"Подтвердить заказ",paid:"Подтвердить оплату",transferring:"Начать отправку",completed:"Код отправлен",cancelled:"Отменить",expired:"Закрыть"} as Record<string,string>)[target]}</button>)}</div>}
+        </article>)}</div>}
+    </div>
+  </details>;
+}
+
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
   const [activeAdminSection,setActiveAdminSection] = useState("overview");
   const [broadcastView,setBroadcastView] = useState<"mass"|"direct"|"archive">("mass");
@@ -1807,9 +1873,10 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды партнёров</b><small>Покупки и отправка кодов</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_orders:<Ticket size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_orders:"Промокоды партнёров",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
@@ -2044,6 +2111,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {!ordersHasMore&&orders.length>0&&<p className="hint">Показана вся история заказов: {orders.length} записей.</p>}
     </div>
      </details>
+    <PartnerOrdersAdmin active={activeAdminSection==="partner_orders"}/>
    <details open={activeAdminSection==="reviews"} style={{display:activeAdminSection==="reviews"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open){ensureSectionLoaded("reviews");setReviewsSectionOpen(true);}else setReviewsSectionOpen(false);}}><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>Модерация отзывов</h2><p className="hint">Новые отзывы ждут ручного одобрения. Отклонённые отзывы удаляются безвозвратно.</p></div><button className="button button-outline small" onClick={()=>void loadReviews()} disabled={reviewsLoading}>Обновить</button></div>
