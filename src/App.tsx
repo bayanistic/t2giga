@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 type Tab = "home" | "shop" | "suppliers" | "actions" | "profile" | "more";
-type Page = "root" | "supplier" | "package" | "buy" | "event" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin" | "savings-pot";
+type Page = "root" | "supplier" | "package" | "buy" | "partner-offer" | "event" | "help" | "privacy" | "terms" | "reviews" | "log" | "orders" | "promos" | "notifications" | "admin" | "savings-pot";
 type PackageItem = { id: string; gb: number; publicNumber: number };
 type Supplier = {
   id: string; publicNumber: number; name: string; role: string; stock: number;
@@ -94,6 +94,7 @@ export default function App() {
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [historicalReviews, setHistoricalReviews] = useState<Review[]>([]);
   const [chosen, setChosen] = useState<Supplier | null>(null);
+  const [selectedPartnerOffer, setSelectedPartnerOffer] = useState<any | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<number | null>(null);
   const [toast, setToast] = useState("");
   const [dbStatus, setDbStatus] = useState<"checking" | "connected" | "error" | "missing">("checking");
@@ -235,7 +236,7 @@ export default function App() {
     setToast(message);
     window.setTimeout(() => setToast(""), 2200);
   };
-  const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); };
+  const goTab = (next: Tab) => { setTab(next); setPage("root"); setSelectedPackage(null); setSelectedPartnerOffer(null); };
   const buySupplier = (supplier: Supplier, gb?: number) => { setChosen(supplier); setSelectedPackage(gb ?? null); setOrderNotice(""); orderKeyRef.current = null; setPage("buy"); setTab("shop"); };
   const selectPackage = (gb: number) => { setSelectedPackage(gb); setOrderNotice(""); };
   const createOrder = async (promoCode: string, expectedAmountKopecks: number) => {
@@ -316,6 +317,7 @@ export default function App() {
     if (page === "supplier" && chosen) return <SupplierProfile supplier={chosen} packages={packages} />;
     if (page === "package" && selectedPackage !== null) return <PackageSuppliersPage gb={selectedPackage} suppliers={suppliers} onBuy={(supplier) => buySupplier(supplier, selectedPackage)} />;
     if (page === "buy" && chosen) return <BuyPage supplier={chosen} packages={packages} selected={selectedPackage} setSelected={selectPackage} onOrder={createOrder} busy={orderBusy} notice={orderNotice} />;
+    if (page === "partner-offer" && selectedPartnerOffer) return <PartnerOfferDetailPage offer={selectedPartnerOffer} authenticated={authStatus === "authenticated"} onBack={() => { setPage("root"); setTab("actions"); setSelectedPartnerOffer(null); }} />;
     if (page === "event") return <NewYearEventPage />;
     if (page === "help") return <HelpPage />;
     if (page === "privacy") return <LegalPage kind="privacy" />;
@@ -333,7 +335,7 @@ export default function App() {
     if (tab === "home") return <HomePage suppliers={suppliers} reviews={historicalReviews} loading={catalogLoading} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "actions") return <ActionsPage authenticated={authStatus === "authenticated"} onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} />;
+    if (tab === "actions") return <ActionsPage authenticated={authStatus === "authenticated"} onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} onOpenPartnerOffer={(offer) => { setSelectedPartnerOffer(offer); setPage("partner-offer"); }} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
@@ -346,7 +348,7 @@ export default function App() {
     {dbStatus === "error" || dbStatus === "missing" ? <div className="db-error" role="alert"><b>Диагностика подключения к БД</b><span>{dbError || "Неизвестная ошибка подключения."}</span>{dbStatus === "error" && <button className="button button-outline small" onClick={() => setCatalogRefreshKey(value => value + 1)}>Повторить загрузку</button>}</div> : null}
     {authStatus === "error" ? <div className="db-error" role="alert"><b>Ошибка авторизации Telegram</b><span>{/устарела|заново|войдите/i.test(authError) ? "Сессия Telegram устарела. Закройте мини-приложение и откройте его снова через бота @T2_Giga." : authError}</span><button className="button button-outline small" onClick={() => setAuthRetryKey(value => value + 1)}>Повторить вход</button></div> : null}
     <main className="main-content">
-      {page !== "root" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
+      {page !== "root" && page !== "partner-offer" && <button className="back-button" onClick={() => setPage("root")}><ArrowLeft size={16}/> Назад</button>}
       {content}
       <footer className="footer"><a className="footer-telegram" href="https://t.me/T2_Giga" target="_blank" rel="noreferrer" aria-label="Телеграм"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.8 4.2 18.5 20c-.25 1.12-.92 1.4-1.86.87l-5.15-3.8-2.49 2.4c-.28.28-.52.52-1.07.52l.37-5.24 9.53-8.61c.41-.37-.09-.57-.63-.2L5.42 13.4.35 11.81c-1.1-.34-1.12-1.1.23-1.62L20.4 2.6c.91-.34 1.7.22 1.4 1.6Z"/></svg><span>Телеграм</span></a><small className="footer-copyright">"T2 Giga" © 2025</small></footer>
     </main>
@@ -602,7 +604,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
  </>;
 }
-function ActionsPage({onOpenEvent,onOpenSavingsPot,authenticated}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void;authenticated:boolean}) {
+function ActionsPage({onOpenEvent,onOpenSavingsPot,onOpenPartnerOffer,authenticated}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void;onOpenPartnerOffer:(offer:any)=>void;authenticated:boolean}) {
   const [section,setSection]=useState<"events"|"codes">("events");
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
@@ -650,20 +652,15 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot,authenticated}:{onOpenEvent:(
             <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
-      <PartnerOffersPanel authenticated={authenticated}/>
+      <PartnerOffersPanel authenticated={authenticated} onOpenOffer={onOpenPartnerOffer}/>
     </>}
   </>;
 }
-function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
+function PartnerOffersPanel({authenticated,onOpenOffer}:{authenticated:boolean;onOpenOffer:(offer:any)=>void}) {
   const [offers,setOffers]=useState<any[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
-  const [busy,setBusy]=useState("");
-  const [message,setMessage]=useState("");
-  const [orderSubmitted,setOrderSubmitted]=useState(false);
   const [refreshKey,setRefreshKey]=useState(0);
-  const [selectedOffer,setSelectedOffer]=useState<any|null>(null);
-  const [showOfferConditions,setShowOfferConditions]=useState(false);
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -679,11 +676,31 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
     }
     void load();return ()=>{active=false;};
   },[refreshKey]);
-  const buy=async(offer:any)=>{
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
+  return <>
+    <h2 className="partner-offers-heading">От партнёров T2</h2>
+    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+    {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
+      !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
+      !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>onOpenOffer(offer)}>
+        <span className="partner-offer-compact-logo">{offer.logo_path?<img src={imagePath(offer.logo_path)} alt=""/>:<b>{String(offer.partner_name||"T").slice(0,1)}</b>}</span>
+        <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small></span>
+        <ChevronRight size={19} className="partner-offer-compact-arrow"/>
+      </button>)}</div>}
+  </>;
+}
+
+function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenticated:boolean;onBack:()=>void}) {
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [orderSubmitted,setOrderSubmitted]=useState(false);
+  const [showOfferConditions,setShowOfferConditions]=useState(false);
+  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\\//,"")}`;
+  const buy=async()=>{
     if(!supabase||busy)return;
     if(!authenticated){setMessage("Откройте мини-приложение через Telegram и дождитесь входа.");setOrderSubmitted(false);return;}
     if(!window.confirm(`Оформить заказ «${offer.partner_name} — ${offer.title}» за ${money(Number(offer.price_kopecks)/100)}?`))return;
-    setBusy(offer.id);setMessage("");setOrderSubmitted(false);
+    setBusy(true);setMessage("");setOrderSubmitted(false);
     let orderCreated=false;
     try{
       const key=crypto.randomUUID();
@@ -692,50 +709,33 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       orderCreated=true;
       setOrderSubmitted(true);
       setMessage("Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot.");
-      try{
-        await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});
-      }catch{
-        // The order is already saved; notification delivery can be retried by the owner.
-      }
+      try{await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});}catch{/* Заказ уже сохранён; уведомление можно повторить из панели владельца. */}
     }catch{
       setOrderSubmitted(orderCreated);
       setMessage(orderCreated
         ?"Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot."
-        :"Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
-    }finally{setBusy("");}
+        :"Не удалось оформить заказ. Обновите страницу и попробуйте ещё раз.");
+    }finally{setBusy(false);}
   };
-  const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
-  return <>
-    {message&&<div className={orderSubmitted?"partner-order-notice":"admin-message"} role="status">{orderSubmitted&&<span className="partner-order-notice-check">✓</span>}{message}</div>}
-    {selectedOffer ? <section className="partner-offer-detail">
-      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={18}/> Назад к предложениям</button>
-      <div className="partner-offer-detail-hero">
-        {selectedOffer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(selectedOffer.cover_path)} alt=""/>}
-        <div className="partner-offer-detail-brand">
-          {selectedOffer.logo_path?<img src={imagePath(selectedOffer.logo_path)} alt={selectedOffer.partner_name}/>:<span>{String(selectedOffer.partner_name||"T").slice(0,1)}</span>}
-          <div><small>{selectedOffer.partner_name}</small><h2>{selectedOffer.title}</h2></div>
-        </div>
+  return <section className="partner-offer-detail partner-offer-standalone">
+    <button type="button" className="partner-offer-detail-back" onClick={onBack}><ArrowLeft size={18}/> Назад к предложениям</button>
+    <div className="partner-offer-detail-hero">
+      {offer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(offer.cover_path)} alt=""/>}
+      <div className="partner-offer-detail-brand">
+        {offer.logo_path?<img src={imagePath(offer.logo_path)} alt={offer.partner_name}/>:<span>{String(offer.partner_name||"T").slice(0,1)}</span>}
+        <div><small>{offer.partner_name}</small><h1>{offer.title}</h1></div>
       </div>
-      <div className="partner-offer-detail-body">
-        <div className="partner-offer-detail-price"><span>Стоимость промокода</span><strong>{money(Number(selectedOffer.price_kopecks)/100)}</strong></div>
-        <button type="button" className="partner-offer-conditions-link" onClick={()=>setShowOfferConditions(true)}><span>Подробные условия</span><ChevronRight size={19}/></button>
-        {selectedOffer.valid_until&&<div className="partner-offer-detail-row"><Clock3 size={19}/><span>Акция действует до {String(selectedOffer.valid_until).split("-").reverse().join(".")}</span></div>}
-        <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления заказа напишите владельцу в <a className="partner-offer-contact-link" href="http://t.me/T2_Giga?direct" target="_blank" rel="noopener noreferrer">личные сообщения Telegram-канала T2 Giga</a>, чтобы согласовать оплату и получить промокод.</span></div>
-        <button className="button button-primary partner-offer-buy" disabled={!!busy} onClick={()=>void buy(selectedOffer)}>{busy===selectedOffer.id?"Оформляем…":"Оформить предложение"}</button>
-      </div>
-    </section> : <>
-      <h2 className="partner-offers-heading">От партнёров T2</h2>
-      {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
-      {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
-        !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
-        !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>{setSelectedOffer(offer);setMessage("");setOrderSubmitted(false);}}>
-          <span className="partner-offer-compact-logo">{offer.logo_path?<img src={imagePath(offer.logo_path)} alt=""/>:<b>{String(offer.partner_name||"T").slice(0,1)}</b>}</span>
-          <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small></span>
-          <ChevronRight size={19} className="partner-offer-compact-arrow"/>
-        </button>)}</div>}
-    </>}
-    {showOfferConditions&&selectedOffer&&<div className="partner-offer-modal-backdrop" role="presentation" onClick={()=>setShowOfferConditions(false)}><section className="partner-offer-conditions-modal" role="dialog" aria-modal="true" aria-labelledby="partner-offer-conditions-title" onClick={e=>e.stopPropagation()}><div className="partner-offer-conditions-modal-head"><h3 id="partner-offer-conditions-title">Подробные условия</h3><button type="button" aria-label="Закрыть" onClick={()=>setShowOfferConditions(false)}>×</button></div><p>{selectedOffer.description||"Специальное предложение от партнёра T2 Giga."}</p></section></div>}
-  </>;
+    </div>
+    <div className="partner-offer-detail-body">
+      {message&&<div className={orderSubmitted?"partner-order-notice":"admin-message"} role="status">{orderSubmitted&&<span className="partner-order-notice-check">✓</span>}{message}</div>}
+      <div className="partner-offer-detail-price"><span>Стоимость промокода</span><strong>{money(Number(offer.price_kopecks)/100)}</strong></div>
+      <button type="button" className="partner-offer-conditions-link" onClick={()=>setShowOfferConditions(true)}><span>Подробные условия</span><ChevronRight size={19}/></button>
+      {offer.valid_until&&<div className="partner-offer-detail-row"><Clock3 size={19}/><span>Акция действует до {String(offer.valid_until).split("-").reverse().join(".")}</span></div>}
+      <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления заказа напишите владельцу в <a className="partner-offer-contact-link" href="http://t.me/T2_Giga?direct" target="_blank" rel="noopener noreferrer">личные сообщения Telegram-канала T2 Giga</a>, чтобы согласовать оплату и получить промокод.</span></div>
+      <button className="button button-primary partner-offer-buy" disabled={busy} onClick={()=>void buy()}>{busy?"Оформляем…":"Оформить предложение"}</button>
+    </div>
+    {showOfferConditions&&<div className="partner-offer-modal-backdrop" role="presentation" onClick={()=>setShowOfferConditions(false)}><section className="partner-offer-conditions-modal" role="dialog" aria-modal="true" aria-labelledby="partner-offer-conditions-title" onClick={e=>e.stopPropagation()}><div className="partner-offer-conditions-modal-head"><h3 id="partner-offer-conditions-title">Подробные условия</h3><button type="button" aria-label="Закрыть" onClick={()=>setShowOfferConditions(false)}>×</button></div><p>{offer.description||"Специальное предложение от партнёра T2 Giga."}</p></section></div>}
+  </section>;
 }
 
 function NewYearEventPage() {
