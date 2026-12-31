@@ -930,6 +930,21 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
 }
 function LinkIconForBroadcast(){return <span aria-hidden="true">↗</span>;}
 
+const partnerLogoFiles = [
+  "dodo-pizza.webp","gorbilet.webp","kari-kids.webp","kari.webp","lenta.webp","litres.webp",
+  "magnit-cosmetic.webp","magnit-delivery.webp","magnit-pharmacy.webp","magnit.webp","ozon-travel.webp",
+  "rostics.webp","schastlivy-vzglyad.webp","sportmaster.webp","t2-mixx.webp","tvoe.webp","uchi-ru.webp",
+  "vkusno.webp","yandex-360.webp","yandex-afisha.webp","yandex-go.webp","yandex-market.webp","yandex-travel.webp"
+];
+const partnerCoverFiles = [
+  "dodo-pizza-cover.webp","gorbilet-cover.webp","kari-cover.webp","kari-kids-cover.webp","lenta-cover.webp",
+  "litres-cover.webp","magnit-cosmetic-cover.webp","magnit-cover.webp","magnit-delivery-cover.webp",
+  "magnit-pharmacy-cover.webp","ozon-travel-cover.webp","rostics-cover.webp","schastlivy-vzglyad-cover.webp",
+  "sportmaster-cover.webp","t2-mixx-cover.webp","tvoe-cover.webp","uchi-ru-cover.webp","vkusno-cover.webp",
+  "yandex-360-cover.webp","yandex-afisha-cover.webp","yandex-go-cover.webp","yandex-market-cover.webp","yandex-travel-cover.webp"
+];
+const partnerImageLabel=(file:string)=>file.replace(/-cover\\.webp$|\\.webp$/,"").replace(/-/g," ").replace(/\\b\\w/g,char=>char.toUpperCase());
+
 function PartnerOffersAdmin({active}:{active:boolean}) {
   const [offers,setOffers]=useState<any[]>([]);
   const [loading,setLoading]=useState(false);
@@ -941,14 +956,14 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const [price,setPrice]=useState("");
   const [logoPath,setLogoPath]=useState("");
   const [coverPath,setCoverPath]=useState("");
-  const [sortOrder,setSortOrder]=useState("100");
+  const [sortOrder,setSortOrder]=useState("10");
   const [isActive,setIsActive]=useState(true);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const reset=()=>{
     setEditingId("");setPartnerName("");setTitle("");setDescription("");setPrice("");
-    setLogoPath("");setCoverPath("");setSortOrder("100");setIsActive(true);
+    setLogoPath("");setCoverPath("");setSortOrder("10");setIsActive(true);
   };
   const load=async()=>{
     if(!supabase)return;
@@ -967,7 +982,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     setEditingId(offer.id);setPartnerName(offer.partner_name);setTitle(offer.title);
     setDescription(offer.description??"");setPrice((Number(offer.price_kopecks)/100).toFixed(2));
     setLogoPath(offer.logo_path??"");setCoverPath(offer.cover_path??"");
-    setSortOrder(String(offer.sort_order??100));setIsActive(Boolean(offer.is_active));
+    setSortOrder(String(offer.sort_order??10));setIsActive(Boolean(offer.is_active));
     setNotice("");setError("");
   };
   const save=async()=>{
@@ -975,17 +990,17 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     const parsed=Number(price.replace(",","."));
     if(!partnerName.trim()||!title.trim()){setError("Укажите партнёра и название предложения.");return;}
     if(!Number.isFinite(parsed)||parsed<0||parsed>10000000){setError("Укажите корректную цену в рублях.");return;}
-    if(!Number.isInteger(Number(sortOrder))){setError("Порядок сортировки должен быть целым числом.");return;}
+    const nextSortOrder=editingId?Number(sortOrder):Math.max(0,...offers.map(offer=>Number(offer.sort_order)||0))+10;
     const payload={partner_name:partnerName.trim(),title:title.trim(),description:description.trim(),
-      price_kopecks:Math.round(parsed*100),logo_path:logoPath.trim()||null,cover_path:coverPath.trim()||null,
-      sort_order:Number(sortOrder),is_active:isActive,updated_at:new Date().toISOString()};
+      price_kopecks:Math.round(parsed*100),logo_path:logoPath||null,cover_path:coverPath||null,
+      sort_order:nextSortOrder,is_active:isActive,updated_at:new Date().toISOString()};
     setSaving(true);setError("");setNotice("");
     try{
       const result=editingId
         ?await supabase.from("partner_offers").update(payload).eq("id",editingId)
         :await supabase.from("partner_offers").insert(payload);
       if(result.error)throw result.error;
-      setNotice(editingId?"Предложение обновлено.":"Предложение добавлено в каталог.");
+      setNotice(editingId?"Предложение обновлено.": "Предложение добавлено в каталог.");
       reset();await load();
     }catch{setError("Не удалось сохранить предложение. Проверьте поля и права владельца.");}
     finally{setSaving(false);}
@@ -1001,34 +1016,45 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     }catch{setError("Не удалось изменить публикацию предложения.");}
     finally{setSaving(false);}
   };
+  const logoOptions=[{value:"",label:"Без логотипа"},...partnerLogoFiles.map(file=>({value:"partners/logo/"+file,label:partnerImageLabel(file)}))];
+  const coverOptions=[{value:"",label:"Без обложки"},...partnerCoverFiles.map(file=>({value:"partners/cover/"+file,label:partnerImageLabel(file)}))];
   return <details open={active} style={{display:active?"":"none"}} className="admin-section">
-    <summary><span><b>Каталог партнёрских предложений</b><small>Создание карточек, цены, изображения и публикация</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
-    <div className="help-block admin-editor">
-      <div className="admin-orders-heading"><div><h2>{editingId?"Редактирование предложения":"Новое предложение"}</h2><p className="hint">Пути к изображениям указываются относительно папки public, например partners/logo/lenta.webp.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
+    <summary><span><b>Каталог партнёрских предложений</b><small>Карточки партнёров, цены и публикация</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
+    <div className="help-block admin-editor partner-admin-editor">
+      <div className="admin-orders-heading"><div><h2>{editingId?"Редактирование предложения":"Новое предложение"}</h2><p className="hint">Заполни карточку партнёра и выбери изображения из готовой библиотеки.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
       {error&&<div className="admin-message admin-error" role="alert">{error}</div>}
       {notice&&<div className="admin-message" role="status">{notice}</div>}
-      <label className="admin-field">Партнёр<input className="field" value={partnerName} onChange={e=>setPartnerName(e.target.value)} maxLength={120} placeholder="Например, Лента"/></label>
-      <label className="admin-field">Название предложения<input className="field" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, Скидка 20% на покупку"/></label>
-      <label className="admin-field">Описание<textarea className="field" rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Условия и подробности предложения"/></label>
-      <div className="admin-form-grid">
-        <label className="admin-field">Цена, ₽<input className="field" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="199"/></label>
-        <label className="admin-field">Порядок сортировки<input className="field" inputMode="numeric" value={sortOrder} onChange={e=>setSortOrder(e.target.value)} placeholder="100"/></label>
+      <label className="admin-field">Партнёр<input className="field admin-input" value={partnerName} onChange={e=>setPartnerName(e.target.value)} maxLength={120} placeholder="Например, Лента"/></label>
+      <label className="admin-field">Название предложения<input className="field admin-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, Скидка 20% на покупку"/></label>
+      <label className="admin-field">Описание<textarea className="field admin-input" rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Условия и подробности предложения"/></label>
+      <label className="admin-field">Цена для покупателя, ₽<input className="field admin-input" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="199"/></label>
+      <div className="partner-image-picker">
+        <div className="partner-image-picker-heading"><b>Логотип партнёра</b><span>Выбери готовое изображение</span></div>
+        <div className="partner-image-picker-control">
+          <AdminSelect value={logoPath} onChange={setLogoPath} options={logoOptions} placeholder="Выбрать логотип" searchable/>
+          {logoPath&&<img className="partner-image-preview partner-logo-preview" src={import.meta.env.BASE_URL+logoPath} alt="Предпросмотр логотипа"/>}
+        </div>
       </div>
-      <label className="admin-field">Путь к логотипу<input className="field" value={logoPath} onChange={e=>setLogoPath(e.target.value)} placeholder="partners/logo/lenta.webp"/></label>
-      <label className="admin-field">Путь к обложке<input className="field" value={coverPath} onChange={e=>setCoverPath(e.target.value)} placeholder="partners/cover/lenta-cover.webp"/></label>
+      <div className="partner-image-picker">
+        <div className="partner-image-picker-heading"><b>Обложка карточки</b><span>Широкое изображение для каталога</span></div>
+        <div className="partner-image-picker-control">
+          <AdminSelect value={coverPath} onChange={setCoverPath} options={coverOptions} placeholder="Выбрать обложку" searchable/>
+          {coverPath&&<img className="partner-image-preview partner-cover-preview" src={import.meta.env.BASE_URL+coverPath} alt="Предпросмотр обложки"/>}
+        </div>
+      </div>
+      <div className="partner-sort-hint"><span>Порядок в каталоге</span><b>{editingId?sortOrder:"Автоматически"}</b><small>{editingId?"Текущая позиция предложения.":"Новое предложение будет добавлено в конец списка. Порядок можно будет изменить позже."}</small></div>
       <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
       <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
       <h3 className="section-heading">Все предложения</h3>
       {loading?<p className="hint">Загружаем каталог…</p>:offers.length===0?<div className="empty-panel"><Ticket/><b>Предложений пока нет</b><span>Добавьте первое предложение выше.</span></div>:
         <div className="admin-order-list">{offers.map(offer=><article className="admin-order" key={offer.id}>
           <div className="admin-order-top"><b>{offer.partner_name} · {offer.title}</b><span>{offer.is_active?"Опубликовано":"Скрыто"}</span></div>
-          <div className="admin-order-meta"><span>{offer.logo_path||"Без логотипа"}{offer.cover_path?" · "+offer.cover_path:""}</span><span>{money(Number(offer.price_kopecks)/100)}</span></div>
+          <div className="admin-order-meta"><span>{offer.logo_path?"Логотип выбран":"Без логотипа"}{offer.cover_path?" · Обложка выбрана":""}</span><span>{money(Number(offer.price_kopecks)/100)}</span></div>
           <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Изменить</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button></div>
         </article>)}</div>}
     </div>
   </details>;
 }
-
 function PartnerOrdersAdmin({active}:{active:boolean}) {
   const [orders,setOrders]=useState<any[]>([]);
   const [loading,setLoading]=useState(false);
