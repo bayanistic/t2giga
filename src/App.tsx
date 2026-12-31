@@ -1042,7 +1042,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
           {coverPath&&<img className="partner-image-preview partner-cover-preview" src={import.meta.env.BASE_URL+coverPath} alt="Предпросмотр обложки"/>}
         </div>
       </div>
-      <div className="partner-sort-hint"><span>Порядок в каталоге</span><b>{editingId?sortOrder:"Автоматически"}</b><small>{editingId?"Текущая позиция предложения.":"Новое предложение будет добавлено в конец списка. Порядок можно будет изменить позже."}</small></div>
+      
       <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
       <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
       <h3 className="section-heading">Все предложения</h3>
