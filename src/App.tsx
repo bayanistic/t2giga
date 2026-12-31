@@ -703,7 +703,8 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
     {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
       !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
-      !error&&<div className="action-promo-list">{offers.map(offer=><article className="action-promo-card" key={offer.id}>
+      !error&&<div className="action-promo-list">{offers.map(offer=><article className="action-promo-card partner-offer-card" key={offer.id}>
+        {offer.cover_path&&<img className="partner-offer-cover" src={`${import.meta.env.BASE_URL}${offer.cover_path.replace(/^\//,"")}`} alt=""/>}
         <div className="action-promo-brand">{offer.logo_path?<img src={`${import.meta.env.BASE_URL}${offer.logo_path.replace(/^\//,"")}`} alt={offer.partner_name}/>:<span>{offer.partner_name.slice(0,1)}</span>}</div>
         <div className="action-promo-content">
           <div className="action-promo-top"><b>{offer.partner_name}</b><span>{money(Number(offer.price_kopecks)/100)}</span></div>
@@ -926,6 +927,105 @@ function NotificationsPage({authenticated}:{authenticated:boolean}) {
   </>;
 }
 function LinkIconForBroadcast(){return <span aria-hidden="true">↗</span>;}
+
+function PartnerOffersAdmin({active}:{active:boolean}) {
+  const [offers,setOffers]=useState<any[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [editingId,setEditingId]=useState("");
+  const [partnerName,setPartnerName]=useState("");
+  const [title,setTitle]=useState("");
+  const [description,setDescription]=useState("");
+  const [price,setPrice]=useState("");
+  const [logoPath,setLogoPath]=useState("");
+  const [coverPath,setCoverPath]=useState("");
+  const [sortOrder,setSortOrder]=useState("100");
+  const [isActive,setIsActive]=useState(true);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [refreshKey,setRefreshKey]=useState(0);
+  const reset=()=>{
+    setEditingId("");setPartnerName("");setTitle("");setDescription("");setPrice("");
+    setLogoPath("");setCoverPath("");setSortOrder("100");setIsActive(true);
+  };
+  const load=async()=>{
+    if(!supabase)return;
+    setLoading(true);setError("");
+    try{
+      const {data,error}=await supabase.from("partner_offers")
+        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path,is_active,sort_order")
+        .order("sort_order").order("created_at",{ascending:false});
+      if(error)throw error;
+      setOffers(data??[]);
+    }catch{setError("Не удалось загрузить каталог партнёров. Проверьте применение миграции партнёрских заказов.");}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{if(active)void load();},[active,refreshKey]);
+  const edit=(offer:any)=>{
+    setEditingId(offer.id);setPartnerName(offer.partner_name);setTitle(offer.title);
+    setDescription(offer.description??"");setPrice((Number(offer.price_kopecks)/100).toFixed(2));
+    setLogoPath(offer.logo_path??"");setCoverPath(offer.cover_path??"");
+    setSortOrder(String(offer.sort_order??100));setIsActive(Boolean(offer.is_active));
+    setNotice("");setError("");
+  };
+  const save=async()=>{
+    if(!supabase||saving)return;
+    const parsed=Number(price.replace(",","."));
+    if(!partnerName.trim()||!title.trim()){setError("Укажите партнёра и название предложения.");return;}
+    if(!Number.isFinite(parsed)||parsed<0||parsed>10000000){setError("Укажите корректную цену в рублях.");return;}
+    if(!Number.isInteger(Number(sortOrder))){setError("Порядок сортировки должен быть целым числом.");return;}
+    const payload={partner_name:partnerName.trim(),title:title.trim(),description:description.trim(),
+      price_kopecks:Math.round(parsed*100),logo_path:logoPath.trim()||null,cover_path:coverPath.trim()||null,
+      sort_order:Number(sortOrder),is_active:isActive,updated_at:new Date().toISOString()};
+    setSaving(true);setError("");setNotice("");
+    try{
+      const result=editingId
+        ?await supabase.from("partner_offers").update(payload).eq("id",editingId)
+        :await supabase.from("partner_offers").insert(payload);
+      if(result.error)throw result.error;
+      setNotice(editingId?"Предложение обновлено.":"Предложение добавлено в каталог.");
+      reset();await load();
+    }catch{setError("Не удалось сохранить предложение. Проверьте поля и права владельца.");}
+    finally{setSaving(false);}
+  };
+  const toggle=async(offer:any)=>{
+    if(!supabase||saving)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {error}=await supabase.from("partner_offers").update({is_active:!offer.is_active,updated_at:new Date().toISOString()}).eq("id",offer.id);
+      if(error)throw error;
+      setNotice(!offer.is_active?"Предложение опубликовано.":"Предложение снято с публикации.");
+      await load();
+    }catch{setError("Не удалось изменить публикацию предложения.");}
+    finally{setSaving(false);}
+  };
+  return <details open={active} style={{display:active?"":"none"}} className="admin-section">
+    <summary><span><b>Каталог партнёрских предложений</b><small>Создание карточек, цены, изображения и публикация</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
+    <div className="help-block admin-editor">
+      <div className="admin-orders-heading"><div><h2>{editingId?"Редактирование предложения":"Новое предложение"}</h2><p className="hint">Пути к изображениям указываются относительно папки public, например partners/logo/lenta.webp.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
+      {error&&<div className="admin-message admin-error" role="alert">{error}</div>}
+      {notice&&<div className="admin-message" role="status">{notice}</div>}
+      <label className="admin-field">Партнёр<input className="field" value={partnerName} onChange={e=>setPartnerName(e.target.value)} maxLength={120} placeholder="Например, Лента"/></label>
+      <label className="admin-field">Название предложения<input className="field" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, Скидка 20% на покупку"/></label>
+      <label className="admin-field">Описание<textarea className="field" rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Условия и подробности предложения"/></label>
+      <div className="admin-form-grid">
+        <label className="admin-field">Цена, ₽<input className="field" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="199"/></label>
+        <label className="admin-field">Порядок сортировки<input className="field" inputMode="numeric" value={sortOrder} onChange={e=>setSortOrder(e.target.value)} placeholder="100"/></label>
+      </div>
+      <label className="admin-field">Путь к логотипу<input className="field" value={logoPath} onChange={e=>setLogoPath(e.target.value)} placeholder="partners/logo/lenta.webp"/></label>
+      <label className="admin-field">Путь к обложке<input className="field" value={coverPath} onChange={e=>setCoverPath(e.target.value)} placeholder="partners/cover/lenta-cover.webp"/></label>
+      <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
+      <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
+      <h3 className="section-heading">Все предложения</h3>
+      {loading?<p className="hint">Загружаем каталог…</p>:offers.length===0?<div className="empty-panel"><Ticket/><b>Предложений пока нет</b><span>Добавьте первое предложение выше.</span></div>:
+        <div className="admin-order-list">{offers.map(offer=><article className="admin-order" key={offer.id}>
+          <div className="admin-order-top"><b>{offer.partner_name} · {offer.title}</b><span>{offer.is_active?"Опубликовано":"Скрыто"}</span></div>
+          <div className="admin-order-meta"><span>{offer.logo_path||"Без логотипа"}{offer.cover_path?" · "+offer.cover_path:""}</span><span>{money(Number(offer.price_kopecks)/100)}</span></div>
+          <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Изменить</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button></div>
+        </article>)}</div>}
+    </div>
+  </details>;
+}
 
 function PartnerOrdersAdmin({active}:{active:boolean}) {
   const [orders,setOrders]=useState<any[]>([]);
@@ -1873,10 +1973,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды партнёров</b><small>Покупки и отправка кодов</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_offers")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Каталог партнёров</b><small>Предложения, цены и обложки</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы промокодов</b><small>Покупки и отправка кодов</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_orders:<Ticket size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_orders:"Промокоды партнёров",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_offers:<Ticket size={19}/>,partner_orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_offers:"Каталог партнёров",partner_orders:"Заказы промокодов",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
@@ -2111,6 +2212,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       {!ordersHasMore&&orders.length>0&&<p className="hint">Показана вся история заказов: {orders.length} записей.</p>}
     </div>
      </details>
+    <PartnerOffersAdmin active={activeAdminSection==="partner_offers"}/>
     <PartnerOrdersAdmin active={activeAdminSection==="partner_orders"}/>
    <details open={activeAdminSection==="reviews"} style={{display:activeAdminSection==="reviews"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open){ensureSectionLoaded("reviews");setReviewsSectionOpen(true);}else setReviewsSectionOpen(false);}}><summary><span><b>Отзывы</b><small>Публикация и скрытие отзывов</small></span><span className="admin-section-count">{adminReviews.filter(review=>!review.is_published).length>0?`На модерации: ${adminReviews.filter(review=>!review.is_published).length}`:"Все проверены"}</span></summary>
     <div className="help-block admin-editor">
