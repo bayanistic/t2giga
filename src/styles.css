@@ -1063,3 +1063,29 @@
 .partner-offer-cover{grid-column:1/-1;display:block;width:100%;height:132px;object-fit:cover;border-radius:10px;border:1px solid #293321}
 .admin-checkbox{display:flex;align-items:center;gap:9px;color:#c5cbbb;font-size:12px}
 .admin-checkbox input{accent-color:var(--green);width:16px;height:16px}
+
+
+/* Partner catalogue editor: branded image pickers and clear hierarchy. */
+.partner-admin-editor{display:grid;gap:16px;padding:18px;border:1px solid #303b27;border-radius:18px;background:linear-gradient(155deg,rgba(22,29,15,.98),rgba(8,11,7,.98))}
+.partner-admin-editor .admin-orders-heading{align-items:center;gap:12px;margin-bottom:2px}
+.partner-admin-editor .admin-orders-heading h2{margin:0 0 6px;color:#f4f7ef;font-size:19px}
+.partner-admin-editor .admin-orders-heading .hint{max-width:420px;margin:0;color:#aeb9a1;font-size:12px;line-height:1.55}
+.partner-admin-editor .admin-field{display:grid;gap:8px;color:#e8eddf;font-size:12px;font-weight:700}
+.partner-admin-editor .admin-input{width:100%;min-height:46px;padding:12px 14px;border:1px solid #35432b;border-radius:11px;background:#090d08;color:#f2f5eb;font:inherit;font-size:14px;outline:none;transition:border-color .18s,box-shadow .18s}
+.partner-admin-editor .admin-input:focus{border-color:#A7FC00;box-shadow:0 0 0 3px rgba(167,252,0,.12)}
+.partner-admin-editor .admin-input::placeholder{color:#78836f}
+.partner-admin-editor textarea.admin-input{min-height:105px;resize:vertical;line-height:1.55}
+.partner-image-picker{display:grid;gap:10px;padding:13px;border:1px solid #2d3824;border-radius:13px;background:rgba(4,7,4,.55)}
+.partner-image-picker-heading{display:grid;gap:4px}
+.partner-image-picker-heading b{color:#eef3e7;font-size:12px}
+.partner-image-picker-heading span{color:#899582;font-size:10px}
+.partner-image-picker-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.partner-image-preview{display:block;object-fit:contain;border:1px solid #39452e;border-radius:10px;background:#050705}
+.partner-logo-preview{width:66px;height:66px;padding:5px}
+.partner-cover-preview{width:112px;height:66px;object-fit:cover}
+.partner-sort-hint{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 13px;border:1px solid rgba(167,252,0,.18);border-radius:11px;background:rgba(167,252,0,.045)}
+.partner-sort-hint>span{color:#e5ebdc;font-size:11px;font-weight:700}
+.partner-sort-hint>b{color:#B6FF35;font-size:11px}
+.partner-sort-hint>small{grid-column:1/-1;color:#899582;font-size:10px;line-height:1.45}
+.partner-admin-editor .admin-checkbox{padding:4px 0;color:#d5ddca;font-size:12px}
+@media(max-width:420px){.partner-admin-editor{padding:13px}.partner-image-picker-control{grid-template-columns:minmax(0,1fr) 58px;gap:8px}.partner-cover-preview{width:58px;height:58px}.partner-logo-preview{width:58px;height:58px}}
