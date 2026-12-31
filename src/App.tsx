@@ -333,7 +333,7 @@ export default function App() {
     if (tab === "home") return <HomePage suppliers={suppliers} reviews={historicalReviews} loading={catalogLoading} />;
     if (tab === "shop") return <ShopPage suppliers={suppliers} packages={packages} loading={catalogLoading} onSelectPackage={(gb) => { setSelectedPackage(gb); setPage("package"); }} />;
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
-    if (tab === "actions") return <ActionsPage onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} />;
+    if (tab === "actions") return <ActionsPage authenticated={authStatus === "authenticated"} onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
   }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
@@ -602,7 +602,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
   {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
  </>;
 }
-function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void}) {
+function ActionsPage({onOpenEvent,onOpenSavingsPot,authenticated}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void;authenticated:boolean}) {
   const [section,setSection]=useState<"events"|"codes">("events");
   const [promos,setPromos] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
@@ -651,10 +651,70 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot}:{onOpenEvent:()=>void;onOpen
           </div>
         </article>)}</div>}
       <h2 className="section-heading">Промокоды от партнёров T2</h2>
-      <div className="empty-panel"><Ticket/><b>Пока нет опубликованных промокодов от партнёров T2</b><span>Здесь собраны специальные промокоды от партнёров T2.</span></div>
+      <PartnerOffersPanel authenticated={authenticated}/>
     </>}
   </>;
 }
+function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
+  const [offers,setOffers]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState("");
+  const [message,setMessage]=useState("");
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      if(!supabase){setError("Нет подключения к базе данных.");setLoading(false);return;}
+      setLoading(true);setError("");
+      const {data,error}=await supabase.from("partner_offers")
+        .select("id,partner_name,title,description,price_kopecks,logo_path,cover_path")
+        .eq("is_active",true).order("sort_order").order("created_at",{ascending:false});
+      if(!active)return;
+      if(error){setError("Не удалось загрузить предложения партнёров. Проверьте применение миграции партнёрских заказов.");setOffers([]);}
+      else setOffers(data??[]);
+      setLoading(false);
+    }
+    void load();return ()=>{active=false;};
+  },[refreshKey]);
+  const buy=async(offer:any)=>{
+    if(!supabase||busy)return;
+    if(!authenticated){setMessage("Откройте мини-приложение через Telegram и дождитесь входа.");return;}
+    if(!window.confirm(`Оформить заказ «${offer.partner_name} — ${offer.title}» за ${money(Number(offer.price_kopecks)/100)}?`))return;
+    setBusy(offer.id);setMessage("");
+    try{
+      const key=crypto.randomUUID();
+      const {data:orderId,error:orderError}=await supabase.rpc("create_partner_order",{p_offer_id:offer.id,p_idempotency_key:key});
+      if(orderError)throw orderError;
+      const {data:alert,error:alertError}=await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});
+      if(alertError||alert?.owner_delivery==="failed"){
+        setMessage("Заказ создан. Уведомление владельцу не доставлено автоматически — заказ сохранён, повторите уведомление через поддержку.");
+      }else{
+        setMessage("Заказ создан. Владелец получил уведомление и свяжется с вами для согласования оплаты. Номер: "+String(orderId).slice(0,8).toUpperCase()+".");
+      }
+    }catch{
+      setMessage("Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
+    }finally{setBusy("");}
+  };
+  return <>
+    <h2 className="section-heading">Промокоды от партнёров T2</h2>
+    <p className="hint">Выберите предложение. После согласования и подтверждения оплаты владелец отправит промокод вам в личные сообщения Telegram.</p>
+    {message&&<div className="admin-message" role="status">{message}</div>}
+    {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
+    {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
+      !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
+      !error&&<div className="action-promo-list">{offers.map(offer=><article className="action-promo-card" key={offer.id}>
+        <div className="action-promo-brand">{offer.logo_path?<img src={`${import.meta.env.BASE_URL}${offer.logo_path.replace(/^\//,"")}`} alt={offer.partner_name}/>:<span>{offer.partner_name.slice(0,1)}</span>}</div>
+        <div className="action-promo-content">
+          <div className="action-promo-top"><b>{offer.partner_name}</b><span>{money(Number(offer.price_kopecks)/100)}</span></div>
+          <strong>{offer.title}</strong>
+          <p>{offer.description||"Партнёрское предложение T2 Giga."}</p>
+          <button className="button button-primary small" disabled={!!busy} onClick={()=>void buy(offer)}>{busy===offer.id?"Оформляем…":"Купить промокод"}</button>
+        </div>
+      </article>)}</div>}
+  </>;
+}
+
 function NewYearEventPage() {
   return <section className="new-year-event-page">
     <div className="new-year-event-hero"><img src="/t2giga/events/new-year-header.webp" alt="Новогоднее предложение T2 Giga — 6,50 ₽ за ГБ"/></div>
