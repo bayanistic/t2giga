@@ -2074,6 +2074,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
 }
 function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticated:boolean}) {
   const [orders,setOrders] = useState<any[]>([]);
+  const [partnerOrders,setPartnerOrders] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey] = useState(0);
@@ -2091,16 +2092,23 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
       setLoading(true);setError("");
       try {
         if(!supabase)throw new Error("Нет подключения к базе данных.");
-        if(!authenticated){if(active)setOrders([]);return;}
+        if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);}return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
-        const {data,error:ordersError}=await supabase.from("orders")
-          .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
-          .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100);
-        if(ordersError)throw ordersError;
-        const rows=data??[];
+        const [ordersResult,partnerResult]=await Promise.all([
+          supabase.from("orders")
+            .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
+            .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
+          supabase.from("partner_orders")
+            .select("id,public_number,partner_name,offer_title,amount_kopecks,status,created_at")
+            .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100)
+        ]);
+        if(ordersResult.error)throw ordersResult.error;
+        if(partnerResult.error)throw partnerResult.error;
+        const rows=ordersResult.data??[];
         if(active){
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
+          setPartnerOrders(partnerResult.data??[]);
         }
       } catch(error) {
         if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
@@ -2164,6 +2172,18 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   return <><SectionTitle eyebrow="ЛИЧНЫЙ КАБИНЕТ" title="Мои заказы" description="История заказов, текущие статусы и информация о резерве."/>
     <div className="help-block admin-editor">
       <div className="admin-orders-heading"><div><h2>История покупок</h2><p className="hint">Здесь отображаются только заказы вашего Telegram-аккаунта.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
+      {partnerOrders.length>0&&<><h3 className="section-heading">Промокоды от партнёров</h3><div className="admin-order-list">{partnerOrders.map(order=><article className="admin-order" key={order.id}>
+        <div className="admin-order-top"><b>{publicId("PRM",order.public_number)}</b><span>{labels[order.status]??order.status}</span></div>
+        <div className="admin-order-meta"><span>{order.partner_name} · {order.offer_title}</span><span>{money(order.amount_kopecks/100)}</span></div>
+        <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
+        {order.status==="reserved"&&<p className="hint">Заказ создан. Ожидайте подтверждения владельцем.</p>}
+        {order.status==="awaiting_payment"&&<div className="admin-message">Владелец подтвердил заказ. Согласуйте оплату через Telegram; не переводите деньги до получения актуальных реквизитов.</div>}
+        {order.status==="paid"&&<p className="hint">Оплата подтверждена. Владелец подготовит и отправит промокод вам в личные сообщения Telegram.</p>}
+        {order.status==="transferring"&&<p className="hint">Владелец готовит отправку промокода.</p>}
+        {order.status==="completed"&&<p className="hint">Промокод отправлен владельцем. Если сообщение не пришло, обратитесь в поддержку и укажите номер заказа.</p>}
+        {order.status==="cancelled"&&<p className="hint">Заказ отменён. Обратитесь в поддержку, если нужна дополнительная информация.</p>}
+        {order.status==="expired"&&<p className="hint">Заказ закрыт владельцем.</p>}
+      </article>)}</div></>}
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
       {loading?<p className="hint">Загружаем ваши заказы…</p>:error&&orders.length===0?null:orders.length===0?<div className="empty-panel"><ShoppingBag/><b>Заказов пока нет</b><span>После оформления заказа он появится в этом разделе.</span></div>:
         <div className="admin-order-list">{orders.map(order=>{
