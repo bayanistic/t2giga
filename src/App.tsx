@@ -1042,7 +1042,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
     if(!supabase)return;
     setLoading(true);setError("");
     try{
-      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,status,created_at,owner_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
+      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
       const rows=data??[];const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
       const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
@@ -1088,7 +1088,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
           <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
           {order.status==="transferring"&&<div className="admin-message">Отправьте код покупателю в Telegram. После отправки отметьте заказ завершённым.</div>}
-          {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||order.owner_telegram_delivery_status==="sent"} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"?"Уведомление отправлено":"Повторить уведомление себе"}</button>}
+          {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||(order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent")} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent"?"Уведомления отправлены":order.owner_telegram_delivery_status==="sent"?"Повторить уведомление покупателю":"Повторить уведомления"}</button>}
           {next[order.status]?.length>0&&<div className="admin-actions-row">{next[order.status].map(target=><button key={target} className={target==="cancelled"?"button button-outline small":"button button-primary small"} disabled={!!busy} onClick={()=>void changeStatus(order,target)}>{busy===order.id?"Сохраняем…":({awaiting_payment:"Подтвердить заказ",paid:"Подтвердить оплату",transferring:"Начать отправку",completed:"Код отправлен",cancelled:"Отменить",expired:"Закрыть"} as Record<string,string>)[target]}</button>)}</div>}
         </article>)}</div>}
     </div>
