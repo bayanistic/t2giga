@@ -1057,3 +1057,9 @@
 .action-promo-code{min-height:38px;padding:8px;font-size:12px;letter-spacing:.06em}
 .action-promo-code span{margin-left:5px;color:#aeb8a2;font-size:9px;font-weight:500;letter-spacing:0}
 @media(max-width:380px){.action-promo-card{grid-template-columns:62px minmax(0,1fr);gap:10px}.action-promo-brand{width:62px;height:62px}}
+
+/* Partner offer catalogue cards and admin publishing controls. */
+.partner-offer-card{grid-template-columns:76px minmax(0,1fr)}
+.partner-offer-cover{grid-column:1/-1;display:block;width:100%;height:132px;object-fit:cover;border-radius:10px;border:1px solid #293321}
+.admin-checkbox{display:flex;align-items:center;gap:9px;color:#c5cbbb;font-size:12px}
+.admin-checkbox input{accent-color:var(--green);width:16px;height:16px}
