@@ -699,8 +699,6 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
     }finally{setBusy("");}
   };
   return <>
-    <h2 className="section-heading">Промокоды от партнёров T2</h2>
-    <p className="hint">Выберите предложение. После согласования и подтверждения оплаты владелец отправит промокод вам в личные сообщения Telegram.</p>
     {message&&<div className="admin-message" role="status">{message}</div>}
     {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
     {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
