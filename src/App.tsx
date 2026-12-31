@@ -708,7 +708,7 @@ function PartnerOffersPanel({authenticated,onBack}:{authenticated:boolean;onBack
   return <>
     {message&&<div className={orderSubmitted?"partner-order-notice":"admin-message"} role="status">{orderSubmitted&&<span className="partner-order-notice-check">✓</span>}{message}</div>}
     {selectedOffer ? <section className="partner-offer-detail">
-      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={17}/> Все предложения</button>
+      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={18}/> Назад</button>
       <div className="partner-offer-detail-hero">
         {selectedOffer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(selectedOffer.cover_path)} alt=""/>}
         <div className="partner-offer-detail-brand">
@@ -724,7 +724,7 @@ function PartnerOffersPanel({authenticated,onBack}:{authenticated:boolean;onBack
         <button className="button button-primary partner-offer-buy" disabled={!!busy} onClick={()=>void buy(selectedOffer)}>{busy===selectedOffer.id?"Оформляем…":"Оформить предложение"}</button>
       </div>
     </section> : <>
-      <button type="button" className="partner-offers-back" onClick={onBack}><ArrowLeft size={17}/> Назад к акциям</button><h2 className="partner-offers-heading">От партнёров T2</h2>
+      <h2 className="partner-offers-heading">От партнёров T2</h2>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
       {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
         !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
