@@ -337,7 +337,7 @@ export default function App() {
     if (tab === "suppliers") return <SuppliersPage suppliers={suppliers} loading={catalogLoading} onOpen={(s) => { setChosen(s); setPage("supplier"); }} />;
     if (tab === "actions") return <ActionsPage authenticated={authStatus === "authenticated"} onOpenEvent={() => setPage("event")} onOpenSavingsPot={() => setPage("savings-pot")} onOpenPartnerOffer={(offer) => { setSelectedPartnerOffer(offer); setPage("partner-offer"); }} />;
     return <MorePage open={setPage} isOwner={authRole === "owner"} />;
-  }, [page, tab, chosen, selectedPackage, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
+  }, [page, tab, chosen, selectedPackage, selectedPartnerOffer, suppliers, packages, historicalReviews, catalogLoading, authRole, authStatus, orderBusy, orderNotice]);
 
   return <div className="app-shell">
     <header className="topbar">
@@ -652,11 +652,11 @@ function ActionsPage({onOpenEvent,onOpenSavingsPot,onOpenPartnerOffer,authentica
             <button className="action-promo-code" onClick={()=>{const id=String(promo.id);if(!revealedCodes[id])setRevealedCodes(current=>({...current,[id]:true}));else void copy(promo.code,id);}} aria-label={revealedCodes[String(promo.id)]?"Скопировать промокод":"Показать промокод"}><span>{!revealedCodes[String(promo.id)]?"Нажмите, чтобы открыть":copiedCode===String(promo.id)?"Скопировано":promo.code}</span><Copy size={17} aria-hidden="true"/></button>
           </div>
         </article>)}</div>}
-      <PartnerOffersPanel authenticated={authenticated} onOpenOffer={onOpenPartnerOffer}/>
+      <PartnerOffersPanel onOpenOffer={onOpenPartnerOffer}/>
     </>}
   </>;
 }
-function PartnerOffersPanel({authenticated,onOpenOffer}:{authenticated:boolean;onOpenOffer:(offer:any)=>void}) {
+function PartnerOffersPanel({onOpenOffer}:{onOpenOffer:(offer:any)=>void}) {
   const [offers,setOffers]=useState<any[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
