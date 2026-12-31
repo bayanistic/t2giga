@@ -662,6 +662,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
   const [message,setMessage]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const [selectedOffer,setSelectedOffer]=useState<any|null>(null);
+  const [showOfferConditions,setShowOfferConditions]=useState(false);
   useEffect(()=>{
     let active=true;
     async function load(){
@@ -699,7 +700,6 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
     }finally{setBusy("");}
   };
   const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
-  const shortDescription=(value:string)=>{const text=(value||"Партнёрское предложение T2 Giga.").replace(/\s+/g," ").trim();return text.length>105?text.slice(0,102).trimEnd()+"…":text;};
   return <>
     {message&&<div className="admin-message" role="status">{message}</div>}
     {selectedOffer ? <section className="partner-offer-detail">
@@ -713,21 +713,23 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       </div>
       <div className="partner-offer-detail-body">
         <div className="partner-offer-detail-price"><span>Стоимость промокода</span><strong>{money(Number(selectedOffer.price_kopecks)/100)}</strong></div>
-        <div className="partner-offer-detail-description"><h3>Об акции</h3><p>{selectedOffer.description||"Специальное предложение от партнёра T2 Giga."}</p></div>
+        <button type="button" className="partner-offer-conditions-link" onClick={()=>setShowOfferConditions(true)}><span>Подробные условия</span><ChevronRight size={19}/></button>
         {selectedOffer.valid_until&&<div className="partner-offer-detail-row"><Clock3 size={19}/><span>Акция действует до {String(selectedOffer.valid_until).split("-").reverse().join(".")}</span></div>}
         <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления владелец свяжется с вами для согласования оплаты и отправит промокод в личные сообщения Telegram.</span></div>
         <button className="button button-primary partner-offer-buy" disabled={!!busy} onClick={()=>void buy(selectedOffer)}>{busy===selectedOffer.id?"Оформляем…":"Оформить предложение"}</button>
       </div>
     </section> : <>
+      <h2 className="partner-offers-heading">От партнёров T2</h2>
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
       {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
         !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
         !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>{setSelectedOffer(offer);setMessage("");}}>
           <span className="partner-offer-compact-logo">{offer.logo_path?<img src={imagePath(offer.logo_path)} alt=""/>:<b>{String(offer.partner_name||"T").slice(0,1)}</b>}</span>
-          <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small><span>{shortDescription(offer.description)}</span></span>
+          <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small></span>
           <ChevronRight size={19} className="partner-offer-compact-arrow"/>
         </button>)}</div>}
     </>}
+    {showOfferConditions&&selectedOffer&&<div className="partner-offer-modal-backdrop" role="presentation" onClick={()=>setShowOfferConditions(false)}><section className="partner-offer-conditions-modal" role="dialog" aria-modal="true" aria-labelledby="partner-offer-conditions-title" onClick={e=>e.stopPropagation()}><div className="partner-offer-conditions-modal-head"><h3 id="partner-offer-conditions-title">Подробные условия</h3><button type="button" aria-label="Закрыть" onClick={()=>setShowOfferConditions(false)}>×</button></div><p>{selectedOffer.description||"Специальное предложение от партнёра T2 Giga."}</p></section></div>}
   </>;
 }
 
