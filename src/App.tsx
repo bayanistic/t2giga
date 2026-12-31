@@ -1135,6 +1135,16 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       setNotice(data?.owner_delivery==="sent"||data?.owner_delivery==="already_sent"?"Уведомление владельцу отправлено.":data?.owner_delivery==="not_linked"?"Сначала подключите бота владельца командой /start.":"Не удалось отправить уведомление. Попробуйте ещё раз.");await load();
     }catch{setError("Не удалось повторить уведомление владельцу.");}finally{setBusy("");}
   };
+  const retryStatusAlert=async(order:any)=>{
+    if(!supabase||busy)return;setBusy(order.id);setNotice("");setError("");
+    try{
+      const {data,error}=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:order.status}});
+      if(error)throw error;
+      const result=data?.delivery;
+      setNotice(result==="sent"||result==="already_sent"?"Уведомление о статусе доставлено.":result==="not_linked"?"Покупатель не подключил Telegram-бота. Уведомление сохранено в приложении.":result==="already_processing"?"Уведомление уже отправляется.":result==="superseded"?"Статус заказа уже изменился; обновите список.":"Не удалось отправить уведомление. Попробуйте ещё раз.");
+      await load();
+    }catch{setError("Не удалось повторить уведомление о статусе заказа.");}finally{setBusy("");}
+  };
   return <details open={active} style={{display:active?"":"none"}} className="admin-section">
     <summary><span><b>Заказы партнёрских промокодов</b><small>Покупки, оплата и отправка кодов вручную</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
     <div className="help-block admin-editor">
@@ -1150,6 +1160,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
           {order.status==="transferring"&&<div className="admin-message">Отправьте код покупателю в Telegram. После отправки отметьте заказ завершённым.</div>}
           {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||(order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent")} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent"?"Уведомления отправлены":order.owner_telegram_delivery_status==="sent"?"Повторить уведомление покупателю":"Повторить уведомления"}</button>}
+          {order.status!=="reserved"&&<button className="button button-outline small" disabled={!!busy} onClick={()=>void retryStatusAlert(order)}>{busy===order.id?"Отправляем…":"Повторить уведомление о статусе"}</button>}
           {next[order.status]?.length>0&&<div className="admin-actions-row">{next[order.status].map(target=><button key={target} className={target==="cancelled"?"button button-outline small":"button button-primary small"} disabled={!!busy} onClick={()=>void changeStatus(order,target)}>{busy===order.id?"Сохраняем…":({awaiting_payment:"Подтвердить заказ",paid:"Подтвердить оплату",transferring:"Начать отправку",completed:"Код отправлен",cancelled:"Отменить",expired:"Закрыть"} as Record<string,string>)[target]}</button>)}</div>}
         </article>)}</div>}
     </div>
