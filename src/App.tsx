@@ -720,7 +720,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
         <div className="partner-offer-detail-price"><span>Стоимость промокода</span><strong>{money(Number(selectedOffer.price_kopecks)/100)}</strong></div>
         <button type="button" className="partner-offer-conditions-link" onClick={()=>setShowOfferConditions(true)}><span>Подробные условия</span><ChevronRight size={19}/></button>
         {selectedOffer.valid_until&&<div className="partner-offer-detail-row"><Clock3 size={19}/><span>Акция действует до {String(selectedOffer.valid_until).split("-").reverse().join(".")}</span></div>}
-        <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления владелец свяжется с вами для согласования оплаты и отправит промокод в личные сообщения Telegram.</span></div>
+        <div className="partner-offer-detail-row partner-offer-terms"><ShieldCheck size={19}/><span>После оформления заказа напишите владельцу в <a className="partner-offer-contact-link" href="http://t.me/T2_Giga?direct" target="_blank" rel="noopener noreferrer">личные сообщения Telegram-канала T2 Giga</a>, чтобы согласовать оплату и получить промокод.</span></div>
         <button className="button button-primary partner-offer-buy" disabled={!!busy} onClick={()=>void buy(selectedOffer)}>{busy===selectedOffer.id?"Оформляем…":"Оформить предложение"}</button>
       </div>
     </section> : <>
