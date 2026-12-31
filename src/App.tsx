@@ -660,6 +660,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState("");
   const [message,setMessage]=useState("");
+  const [orderSubmitted,setOrderSubmitted]=useState(false);
   const [refreshKey,setRefreshKey]=useState(0);
   const [selectedOffer,setSelectedOffer]=useState<any|null>(null);
   const [showOfferConditions,setShowOfferConditions]=useState(false);
@@ -680,30 +681,34 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
   },[refreshKey]);
   const buy=async(offer:any)=>{
     if(!supabase||busy)return;
-    if(!authenticated){setMessage("Откройте мини-приложение через Telegram и дождитесь входа.");return;}
+    if(!authenticated){setMessage("Откройте мини-приложение через Telegram и дождитесь входа.");setOrderSubmitted(false);return;}
     if(!window.confirm(`Оформить заказ «${offer.partner_name} — ${offer.title}» за ${money(Number(offer.price_kopecks)/100)}?`))return;
-    setBusy(offer.id);setMessage("");
+    setBusy(offer.id);setMessage("");setOrderSubmitted(false);
+    let orderCreated=false;
     try{
       const key=crypto.randomUUID();
       const {data:orderId,error:orderError}=await supabase.rpc("create_partner_order",{p_offer_id:offer.id,p_idempotency_key:key});
       if(orderError)throw orderError;
-      const {data:alert,error:alertError}=await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});
-      if(alertError||alert?.owner_delivery==="failed"||alert?.buyer_delivery==="failed"){
-        setMessage("Заказ создан и сохранён. Одно из Telegram-уведомлений не доставлено автоматически; владелец сможет повторить отправку из панели заказов.");
-      }else if(alert?.buyer_delivery==="not_linked"){
-        setMessage("Заказ создан. Владелец получил уведомление. Чтобы получать сообщения о статусе в Telegram, запустите бота @T2Gigabot командой /start.");
-      }else{
-        setMessage("Заказ создан. Владелец получил уведомление и свяжется с вами для согласования оплаты. Номер: "+String(orderId).slice(0,8).toUpperCase()+".");
+      orderCreated=true;
+      setOrderSubmitted(true);
+      setMessage("Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot.");
+      try{
+        await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});
+      }catch{
+        // The order is already saved; notification delivery can be retried by the owner.
       }
     }catch{
-      setMessage("Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
+      setOrderSubmitted(orderCreated);
+      setMessage(orderCreated
+        ?"Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot."
+        :"Не удалось оформить заказ. Обновите список и попробуйте ещё раз.");
     }finally{setBusy("");}
   };
   const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
   return <>
-    {message&&<div className="admin-message" role="status">{message}</div>}
+    {message&&<div className={orderSubmitted?"partner-order-notice":"admin-message"} role="status">{orderSubmitted&&<span className="partner-order-notice-check">✓</span>}{message}</div>}
     {selectedOffer ? <section className="partner-offer-detail">
-      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");}}><ArrowLeft size={17}/> Все предложения</button>
+      <button type="button" className="partner-offer-detail-back" onClick={()=>{setSelectedOffer(null);setMessage("");setOrderSubmitted(false);}}><ArrowLeft size={17}/> Все предложения</button>
       <div className="partner-offer-detail-hero">
         {selectedOffer.cover_path&&<img className="partner-offer-detail-cover" src={imagePath(selectedOffer.cover_path)} alt=""/>}
         <div className="partner-offer-detail-brand">
@@ -723,7 +728,7 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)}>Повторить загрузку</button></div>}
       {loading?<div className="empty-panel"><Ticket/><b>Загружаем предложения партнёров…</b></div>:
         !error&&offers.length===0?<div className="empty-panel"><Ticket/><b>Пока нет опубликованных предложений партнёров</b><span>Новые предложения появятся здесь после публикации.</span></div>:
-        !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>{setSelectedOffer(offer);setMessage("");}}>
+        !error&&<div className="partner-offer-list">{offers.map(offer=><button type="button" className="partner-offer-compact" key={offer.id} onClick={()=>{setSelectedOffer(offer);setMessage("");setOrderSubmitted(false);}}>
           <span className="partner-offer-compact-logo">{offer.logo_path?<img src={imagePath(offer.logo_path)} alt=""/>:<b>{String(offer.partner_name||"T").slice(0,1)}</b>}</span>
           <span className="partner-offer-compact-copy"><strong>{offer.title}</strong><small>{offer.partner_name}</small></span>
           <ChevronRight size={19} className="partner-offer-compact-arrow"/>
