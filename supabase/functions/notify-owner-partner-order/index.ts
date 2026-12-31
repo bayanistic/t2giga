@@ -24,6 +24,63 @@ async function sendTelegram(token: string, chatId: number, message: string) {
   if (!response.ok || !result.ok) throw new Error("Telegram delivery failed");
 }
 
+async function deliver(
+  admin: ReturnType<typeof createClient>,
+  token: string | undefined,
+  orderId: string,
+  audience: "owner" | "buyer",
+  chatId: number | null,
+  message: string,
+) {
+  const statusField = audience === "owner" ? "owner_telegram_delivery_status" : "buyer_telegram_delivery_status";
+  const errorField = audience === "owner" ? "owner_telegram_error" : "buyer_telegram_error";
+  const sentField = audience === "owner" ? "owner_telegram_sent_at" : "buyer_telegram_sent_at";
+  const { data: claimed, error: claimError } = await admin.from("partner_orders")
+    .update({ [statusField]: "sending", [errorField]: null })
+    .eq("id", orderId).eq("status", "reserved")
+    .in(statusField, ["pending", "failed", "not_linked"])
+    .select("id");
+  if (claimError) throw claimError;
+  if (!claimed?.length) {
+    const { data, error } = await admin.from("partner_orders")
+      .select(statusField).eq("id", orderId).single();
+    if (error) throw error;
+    const state = data?.[statusField];
+    return state === "sent" ? "already_sent"
+      : state === "failed" ? "failed"
+      : state === "not_linked" ? "not_linked"
+      : state === "sending" ? "already_processing" : "pending";
+  }
+  if (!chatId) {
+    await admin.from("partner_orders").update({
+      [statusField]: "not_linked",
+      [errorField]: audience === "owner"
+        ? "Владелец ещё не подключил Telegram-бота командой /start."
+        : "Покупатель ещё не подключил Telegram-бота командой /start.",
+    }).eq("id", orderId);
+    return "not_linked";
+  }
+  if (!token) {
+    await admin.from("partner_orders").update({
+      [statusField]: "failed", [errorField]: "Не удалось отправить уведомление.",
+    }).eq("id", orderId);
+    return "failed";
+  }
+  try {
+    await sendTelegram(token, chatId, message);
+    const { error } = await admin.from("partner_orders").update({
+      [statusField]: "sent", [errorField]: null, [sentField]: new Date().toISOString(),
+    }).eq("id", orderId);
+    if (error) throw error;
+    return "sent";
+  } catch {
+    await admin.from("partner_orders").update({
+      [statusField]: "failed", [errorField]: "Не удалось отправить уведомление.",
+    }).eq("id", orderId);
+    return "failed";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -46,76 +103,42 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json({ error: "Некорректный заказ." }, 400);
 
     const [{ data: order, error: orderError }, { data: caller, error: callerError }] = await Promise.all([
-      admin.from("partner_orders").select("id,customer_id,public_number,partner_name,offer_title,amount_kopecks,status,owner_telegram_delivery_status").eq("id", orderId).maybeSingle(),
+      admin.from("partner_orders")
+        .select("id,customer_id,public_number,partner_name,offer_title,amount_kopecks,status,owner_telegram_delivery_status,buyer_telegram_delivery_status")
+        .eq("id", orderId).maybeSingle(),
       admin.from("profiles").select("role").eq("id", userData.user.id).maybeSingle(),
     ]);
     if (orderError || callerError) throw orderError || callerError;
     if (!order) return json({ error: "Заказ не найден." }, 404);
     const isOwner = caller?.role === "owner";
     if (!isOwner && order.customer_id !== userData.user.id) return json({ error: "Заказ не найден." }, 404);
-    if (order.status !== "reserved") return json({ ok: true, owner_delivery: "superseded" });
+    if (order.status !== "reserved") return json({ ok: true, owner_delivery: "superseded", buyer_delivery: "superseded" });
 
-    const current = order.owner_telegram_delivery_status;
-    if (current === "sent") return json({ ok: true, owner_delivery: "already_sent" });
-    if (current === "sending") return json({ ok: true, owner_delivery: "already_processing" });
+    const [{ data: owner, error: ownerError }, { data: buyer, error: buyerError }] = await Promise.all([
+      admin.from("profiles").select("telegram_chat_id").eq("role", "owner").maybeSingle(),
+      admin.from("profiles").select("telegram_chat_id").eq("id", order.customer_id).single(),
+    ]);
+    if (ownerError || buyerError) throw ownerError || buyerError;
 
-    const { data: claimedRows, error: claimError } = await admin.from("partner_orders")
-      .update({ owner_telegram_delivery_status: "sending", owner_telegram_error: null })
-      .eq("id", orderId).eq("status", "reserved")
-      .in("owner_telegram_delivery_status", ["pending", "failed", "not_linked"])
-      .select("id");
-    if (claimError) throw claimError;
-    if (!claimedRows?.length) {
-      const { data: latest, error: latestError } = await admin.from("partner_orders")
-        .select("owner_telegram_delivery_status").eq("id", orderId).single();
-      if (latestError) throw latestError;
-      return json({ ok: true, owner_delivery: latest.owner_telegram_delivery_status === "sent" ? "already_sent" : "already_processing" });
-    }
-
-    const { data: owner, error: ownerError } = await admin.from("profiles")
-      .select("telegram_chat_id").eq("role", "owner").maybeSingle();
-    if (ownerError) throw ownerError;
-    if (!owner?.telegram_chat_id) {
-      await admin.from("partner_orders").update({
-        owner_telegram_delivery_status: "not_linked",
-        owner_telegram_error: "Владелец ещё не подключил Telegram-бота командой /start.",
-      }).eq("id", orderId);
-      return json({ ok: true, owner_delivery: "not_linked" });
-    }
-    if (!botToken) throw new Error("Telegram bot is not configured.");
-
-    const { data: buyer, error: buyerError } = await admin.from("profiles")
-      .select("display_name,telegram_username,telegram_id").eq("id", order.customer_id).single();
-    if (buyerError) throw buyerError;
-    const buyerName = buyer.display_name || (buyer.telegram_id ? `Telegram ${buyer.telegram_id}` : "Покупатель");
-    const username = buyer.telegram_username ? `@${buyer.telegram_username.replace(/^@/, "")}` : "не указан";
-    const message = [
-      "<b>Новый заказ партнёрского промокода</b>",
-      "",
-      `Заказ: PRM-${String(order.public_number).padStart(6, "0")}`,
-      `Предложение: ${escapeHtml(order.partner_name)} — ${escapeHtml(order.offer_title)}`,
-      `Сумма: ${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`,
-      "",
-      `Покупатель: ${escapeHtml(buyerName)}`,
-      `Telegram: ${escapeHtml(username)}`,
-      "",
-      "После оплаты отправьте покупателю промокод вручную в личные сообщения.",
+    const number = `PRM-${String(order.public_number).padStart(6, "0")}`;
+    const offer = `${escapeHtml(order.partner_name)} — ${escapeHtml(order.offer_title)}`;
+    const amount = `${(Number(order.amount_kopecks) / 100).toLocaleString("ru-RU")} ₽`;
+    const ownerMessage = [
+      "<b>Новый заказ партнёрского промокода</b>", "",
+      `Заказ: ${number}`, `Предложение: ${offer}`, `Сумма: ${amount}`, "",
+      "Покупатель оформил заказ. После подтверждения оплаты отправьте ему промокод вручную в личные сообщения.",
+    ].join("\n");
+    const buyerMessage = [
+      "<b>Заказ партнёрского промокода создан</b>", "",
+      `Заказ: ${number}`, `Предложение: ${offer}`, `Сумма: ${amount}`, "",
+      "Владелец получил уведомление и свяжется с вами для согласования оплаты. После подтверждения оплаты он отправит промокод в личные сообщения Telegram.",
     ].join("\n");
 
-    try {
-      await sendTelegram(botToken, Number(owner.telegram_chat_id), message);
-      await admin.from("partner_orders").update({
-        owner_telegram_delivery_status: "sent", owner_telegram_error: null,
-        owner_telegram_sent_at: new Date().toISOString(),
-      }).eq("id", orderId);
-      return json({ ok: true, owner_delivery: "sent" });
-    } catch {
-      await admin.from("partner_orders").update({
-        owner_telegram_delivery_status: "failed",
-        owner_telegram_error: "Не удалось отправить уведомление.",
-      }).eq("id", orderId);
-      return json({ ok: true, owner_delivery: "failed" });
-    }
+    const [ownerDelivery, buyerDelivery] = await Promise.all([
+      deliver(admin, botToken, orderId, "owner", owner?.telegram_chat_id ? Number(owner.telegram_chat_id) : null, ownerMessage),
+      deliver(admin, botToken, orderId, "buyer", buyer?.telegram_chat_id ? Number(buyer.telegram_chat_id) : null, buyerMessage),
+    ]);
+    return json({ ok: true, owner_delivery: ownerDelivery, buyer_delivery: buyerDelivery });
   } catch {
     console.error("notify-owner-partner-order: internal error");
     return json({ error: "Не удалось отправить уведомление. Попробуйте позже." }, 500);
