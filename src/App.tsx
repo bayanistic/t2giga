@@ -983,7 +983,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const edit=(offer:any)=>{
     setEditingId(offer.id);setPartnerName(offer.partner_name);setTitle(offer.title);
     setDescription(offer.description??"");setPrice((Number(offer.price_kopecks)/100).toFixed(2));
-    setValidUntil(offer.valid_until??"");
+    setValidUntil(offer.valid_until?String(offer.valid_until).split("-").reverse().join("."):"");
     setLogoPath(offer.logo_path??"");setCoverPath(offer.cover_path??"");
     setSortOrder(String(offer.sort_order??10));setIsActive(Boolean(offer.is_active));
     setNotice("");setError("");
@@ -993,9 +993,20 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     const parsed=Number(price.replace(",","."));
     if(!partnerName.trim()||!title.trim()){setError("Укажите партнёра и название предложения.");return;}
     if(!Number.isFinite(parsed)||parsed<0||parsed>10000000){setError("Укажите корректную цену в рублях.");return;}
+    let validUntilIso:string|null=null;
+    if(validUntil.trim()){
+      const match=validUntil.trim().match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})$/);
+      if(!match){setError("Введите дату в формате ДД.ММ.ГГГГ.");return;}
+      const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);
+      const check=new Date(Date.UTC(year,month-1,day));
+      if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day){
+        setError("Укажите существующую дату.");return;
+      }
+      validUntilIso=`${match[3]}-${match[2]}-${match[1]}`;
+    }
     const nextSortOrder=editingId?Number(sortOrder):Math.max(0,...offers.map(offer=>Number(offer.sort_order)||0))+10;
     const payload={partner_name:partnerName.trim(),title:title.trim(),description:description.trim(),
-      price_kopecks:Math.round(parsed*100),valid_until:validUntil||null,logo_path:logoPath||null,cover_path:coverPath||null,
+      price_kopecks:Math.round(parsed*100),valid_until:validUntilIso,logo_path:logoPath||null,cover_path:coverPath||null,
       sort_order:nextSortOrder,is_active:isActive,updated_at:new Date().toISOString()};
     setSaving(true);setError("");setNotice("");
     try{
@@ -1031,7 +1042,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
       <label className="admin-field">Название предложения<input className="field admin-input" value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="Например, Скидка 20% на покупку"/></label>
       <label className="admin-field">Описание<textarea className="field admin-input" rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Условия и подробности предложения"/></label>
       <label className="admin-field">Цена для покупателя, ₽<input className="field admin-input" inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder="199"/></label>
-      <label className="admin-field">Акция действует до<input className="field admin-input" type="date" value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label>
+      <label className="admin-field">Акция действует до<input className="field admin-input" type="text" inputMode="numeric" value={validUntil} onChange={e=>setValidUntil(e.target.value)} placeholder="ДД.ММ.ГГГГ"/></label>
       <div className="partner-image-picker">
         <div className="partner-image-picker-heading"><b>Логотип партнёра</b><span>Выбери готовое изображение</span></div>
         <div className="partner-image-picker-control">
