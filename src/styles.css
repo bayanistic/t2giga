@@ -1146,3 +1146,7 @@
 .partner-offer-compact-logo{background:#090c08;border:0}
 .partner-offer-compact-logo b{color:#f3f5ef}
 .partner-offer-detail-brand>img,.partner-offer-detail-brand>span{background:#090c08;border:0;color:#f3f5ef}
+
+
+.partner-offer-contact-link{color:#A7FC00;text-decoration:none;font-weight:700;transition:color .18s ease}
+.partner-offer-contact-link:hover,.partner-offer-contact-link:focus-visible{color:#B6FF35;text-decoration:underline;text-underline-offset:3px}
