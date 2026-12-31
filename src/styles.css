@@ -1103,7 +1103,7 @@
 .partner-offer-compact-copy small{color:#a7fc00;font-size:10px;font-weight:700}
 .partner-offer-compact-copy>span{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:#aeb8a2;font-size:11px;line-height:1.4}
 .partner-offer-compact-arrow{color:#87917d}
-.partner-offer-detail{position:fixed;inset:0;z-index:1000;display:grid;align-content:start;gap:0;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;background:#10130f}
+.partner-offer-detail{position:fixed;inset:0;z-index:5;display:grid;align-content:start;gap:0;margin:0;padding:env(safe-area-inset-top) 0 calc(92px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;background:#10130f}
 .partner-offer-detail-back{display:flex;align-items:center;gap:8px;width:100%;padding:13px 15px;border:0;background:#090c08;color:#dce5d3;font:inherit;font-size:12px;font-weight:750;text-align:left;cursor:pointer}
 .partner-offer-detail-hero{position:relative;display:grid;min-height:155px;background:#090c08}
 .partner-offer-detail-cover{display:block;width:100%;max-height:230px;object-fit:cover}
@@ -1150,3 +1150,6 @@
 
 .partner-offer-contact-link{color:#A7FC00;text-decoration:none;font-weight:700;transition:color .18s ease}
 .partner-offer-contact-link:hover,.partner-offer-contact-link:focus-visible{color:#B6FF35;text-decoration:underline;text-underline-offset:3px}
+
+.partner-offers-back{display:inline-flex;align-items:center;gap:7px;margin:4px 0 10px;padding:7px 0;border:0;background:transparent;color:#A7FC00;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.partner-offers-back:focus-visible,.partner-offer-detail-back:focus-visible{outline:2px solid #A7FC00;outline-offset:3px;border-radius:5px}
