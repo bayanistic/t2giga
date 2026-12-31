@@ -1135,3 +1135,8 @@
 .partner-offer-conditions-modal-head h3{margin:0;color:#f5f7f1;font-size:17px}
 .partner-offer-conditions-modal-head button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #39452f;border-radius:9px;background:#1a2115;color:#e8eee1;font-size:25px;line-height:1;cursor:pointer}
 .partner-offer-conditions-modal p{margin:0;color:#d1d8c9;font-size:13px;line-height:1.7;white-space:pre-line}
+
+
+/* Clear confirmation after a partner promo order is placed. */
+.partner-order-notice{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:13px 14px;border:1px solid rgba(167,252,0,.42);border-radius:12px;background:rgba(167,252,0,.09);color:#eaf7dc;font-size:12px;font-weight:700;line-height:1.55}
+.partner-order-notice-check{display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;border-radius:50%;background:#a7fc00;color:#111;font-size:14px;font-weight:900;line-height:1}
