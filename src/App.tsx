@@ -687,8 +687,10 @@ function PartnerOffersPanel({authenticated}:{authenticated:boolean}) {
       const {data:orderId,error:orderError}=await supabase.rpc("create_partner_order",{p_offer_id:offer.id,p_idempotency_key:key});
       if(orderError)throw orderError;
       const {data:alert,error:alertError}=await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});
-      if(alertError||alert?.owner_delivery==="failed"){
-        setMessage("Заказ создан. Уведомление владельцу не доставлено автоматически — заказ сохранён, повторите уведомление через поддержку.");
+      if(alertError||alert?.owner_delivery==="failed"||alert?.buyer_delivery==="failed"){
+        setMessage("Заказ создан и сохранён. Одно из Telegram-уведомлений не доставлено автоматически; владелец сможет повторить отправку из панели заказов.");
+      }else if(alert?.buyer_delivery==="not_linked"){
+        setMessage("Заказ создан. Владелец получил уведомление. Чтобы получать сообщения о статусе в Telegram, запустите бота @T2Gigabot командой /start.");
       }else{
         setMessage("Заказ создан. Владелец получил уведомление и свяжется с вами для согласования оплаты. Номер: "+String(orderId).slice(0,8).toUpperCase()+".");
       }
