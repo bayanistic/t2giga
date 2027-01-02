@@ -1843,8 +1843,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     finally{setSaving(false);}
   };
   const allowedNext:Record<string,string[]> = {
-    reserved:["awaiting_payment","cancelled","expired"],
-    awaiting_payment:["paid","cancelled","expired"],
+    reserved:["awaiting_payment","cancelled"],
+    awaiting_payment:["paid","cancelled"],
     paid:["transferring","cancelled"],
     transferring:["completed","cancelled"]
   };
