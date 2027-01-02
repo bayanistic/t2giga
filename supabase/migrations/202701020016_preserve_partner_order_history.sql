@@ -11,8 +11,7 @@ alter table public.partner_orders
 
 -- Support offer maintenance and FK checks without scanning the order history.
 create index if not exists partner_orders_offer_id_idx
-  on public.partner_orders(offer_id)
-  where offer_id is not null;
+  on public.partner_orders(offer_id);
 
 -- This legacy helper was labelled as test cleanup but deleted every partner order.
 -- Remove the dangerous bulk-delete RPC; production order history is retained.
