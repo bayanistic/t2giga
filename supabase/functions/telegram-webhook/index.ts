@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!token || !url || !serviceKey) return json({ error: "Server is not configured" }, 503);
 
-  let admin: ReturnType<typeof createClient> | null = null;
+  let admin: ReturnType<typeof createClient<any>> | null = null;
   let updateId: number | null = null;
   try {
     const update = await req.json();

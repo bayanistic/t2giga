@@ -71,12 +71,20 @@ Deno.serve(async (req) => {
     }
     claimedId = notification.id;
 
+    const saveDeliveryState = async (deliveryStatus: string, deliveryError: string | null) => {
+      const { error } = await admin.from("notifications").update({
+        telegram_delivery_status: deliveryStatus,
+        telegram_error: deliveryError,
+      }).eq("id", notification.id);
+      if (error) throw error;
+      claimedId = null;
+    };
+
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("telegram_chat_id").eq("id", notification.user_id).single();
     if (profileError) throw profileError;
     if (!profile.telegram_chat_id) {
-      await admin.from("notifications").update({ telegram_delivery_status: "not_linked", telegram_error: "Покупатель ещё не подключил Telegram-бота." }).eq("id", notification.id);
-      claimedId = null;
+      await saveDeliveryState("not_linked", "Покупатель ещё не подключил Telegram-бота.");
       return json({ ok: true, delivery: "not_linked" });
     }
     if (!botToken) throw new Error("Telegram bot is not configured.");
@@ -85,17 +93,18 @@ Deno.serve(async (req) => {
       await sendTelegram(botToken, Number(profile.telegram_chat_id),
         `T2 Giga\n<b>${escapeHtml(notification.title)}</b>\n\n${escapeHtml(notification.body)}`);
     } catch {
-      await admin.from("notifications").update({ telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление." }).eq("id", notification.id);
-      claimedId = null;
+      await saveDeliveryState("failed", "Не удалось отправить уведомление.");
       return json({ ok: true, delivery: "failed" });
     }
-    await admin.from("notifications").update({ telegram_delivery_status: "sent", telegram_error: null }).eq("id", notification.id);
-    claimedId = null;
+    await saveDeliveryState("sent", null);
     return json({ ok: true, delivery: "sent" });
   } catch {
-    if (claimedId) await admin.from("notifications").update({
-      telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
-    }).eq("id", claimedId);
+    if (claimedId) {
+      const { error } = await admin.from("notifications").update({
+        telegram_delivery_status: "failed", telegram_error: "Не удалось отправить уведомление.",
+      }).eq("id", claimedId);
+      if (error) console.error("send-partner-order-notification: failed to release delivery claim");
+    }
     console.error("send-partner-order-notification: internal error");
     return json({ error: "Не удалось выполнить операцию. Попробуйте позже." }, 500);
   }
