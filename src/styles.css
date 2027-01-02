@@ -1153,3 +1153,24 @@
 
 .partner-offers-back{display:inline-flex;align-items:center;gap:7px;margin:4px 0 10px;padding:7px 0;border:0;background:transparent;color:#A7FC00;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
 .partner-offers-back:focus-visible,.partner-offer-detail-back:focus-visible{outline:2px solid #A7FC00;outline-offset:3px;border-radius:5px}
+
+
+/* Partner promotion administration: searchable catalogue and safe destructive action. */
+.partner-admin-list-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-top:24px}
+.partner-admin-list-heading .section-heading{margin:0 0 4px}
+.partner-admin-list-heading>div>span{color:#93a08a;font-size:11px}
+.partner-admin-search{margin-top:14px}
+.partner-admin-filters{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:thin}
+.partner-admin-filters button{flex:0 0 auto;padding:8px 11px;border:1px solid #303b27;border-radius:9px;background:#0b0f09;color:#aeb8a2;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.partner-admin-filters button.is-selected{border-color:#A7FC00;background:rgba(167,252,0,.1);color:#B6FF35}
+.partner-admin-offer{display:grid;gap:10px}
+.partner-admin-offer .admin-order-top{align-items:flex-start}
+.partner-admin-offer .admin-order-top>b{min-width:0;line-height:1.4}
+.partner-admin-status-live,.partner-admin-status-hidden{flex:0 0 auto;padding:4px 7px;border:1px solid #34442a;border-radius:7px;color:#B6FF35;font-size:10px;font-weight:800}
+.partner-admin-status-hidden{border-color:#41463b;color:#aab2a1}
+.partner-admin-offer .admin-order-meta{align-items:center;gap:8px}
+.partner-admin-offer .admin-order-meta>b{color:#B6FF35;white-space:nowrap}
+.partner-admin-offer .admin-actions-row{display:flex;flex-wrap:wrap;gap:7px}
+.partner-admin-delete{border-color:#633b36!important;color:#ffaaa0!important}
+.partner-admin-delete:hover{border-color:#b85b50!important;background:rgba(184,91,80,.1)!important}
+@media(max-width:420px){.partner-admin-offer .admin-actions-row .button{flex:1 1 auto}.partner-admin-filters button{font-size:10px;padding:8px 9px}}
