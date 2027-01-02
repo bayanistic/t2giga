@@ -1,4 +1,84 @@
 -- Track full manual refunds separately from cancellation.
+-- Ensure the editable payment settings dependency exists even if migration 008
+-- was not applied in this database. This block is safe to run repeatedly.
+create table if not exists public.payment_settings (
+  id smallint primary key default 1 check (id = 1),
+  payment_phone text not null check (char_length(payment_phone) between 5 and 40),
+  payment_methods text[] not null check (cardinality(payment_methods) between 1 and 10),
+  buyer_instructions text not null check (char_length(buyer_instructions) between 20 and 1500),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null
+);
+
+insert into public.payment_settings(id, payment_phone, payment_methods, buyer_instructions)
+values (
+  1,
+  '9087186465',
+  array['Т-Банк','СберБанк','Ozon Банк','WB Банк','Пополнение баланса мобильного телефона'],
+  E'❕ После оплаты напишите в личные сообщения канала:\n✓ Скриншот оплаты и название банка, куда вы перевели деньги.\n✓ Номер телефона, на который нужно передать ГБ.\n\nЕсли гигабайты не поступили, сообщите нам в поддержку.'
+)
+on conflict (id) do nothing;
+
+alter table public.payment_settings enable row level security;
+revoke all on public.payment_settings from anon, authenticated;
+grant select on public.payment_settings to authenticated;
+
+do $
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'payment_settings'
+      and policyname = 'payment_settings_owner_read'
+  ) then
+    create policy payment_settings_owner_read on public.payment_settings
+      for select to authenticated using ((select public.is_owner()));
+  end if;
+end;
+$;
+
+create or replace function public.owner_save_payment_settings(
+  p_payment_phone text,
+  p_payment_methods text[],
+  p_buyer_instructions text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_actor uuid := auth.uid();
+begin
+  if v_actor is null or not public.is_owner() then
+    raise exception 'Owner access required' using errcode = '42501';
+  end if;
+  if p_payment_phone is null or char_length(btrim(p_payment_phone)) not between 5 and 40
+     or p_payment_methods is null or cardinality(p_payment_methods) not between 1 and 10
+     or exists (select 1 from unnest(p_payment_methods) m where char_length(btrim(m)) not between 2 and 80)
+     or p_buyer_instructions is null or char_length(btrim(p_buyer_instructions)) not between 20 and 1500 then
+    raise exception 'Invalid payment settings' using errcode = '22023';
+  end if;
+
+  update public.payment_settings
+  set payment_phone = btrim(p_payment_phone),
+      payment_methods = p_payment_methods,
+      buyer_instructions = btrim(p_buyer_instructions),
+      updated_at = now(),
+      updated_by = v_actor
+  where id = 1;
+
+  insert into public.audit_log(actor_id, action, entity_type, details)
+  values (v_actor, 'payment_settings_updated', 'payment_settings',
+    jsonb_build_object('payment_phone', btrim(p_payment_phone),
+      'payment_methods', p_payment_methods,
+      'buyer_instructions_changed', true));
+end;
+$;
+
+revoke all on function public.owner_save_payment_settings(text, text[], text) from public, anon;
+grant execute on function public.owner_save_payment_settings(text, text[], text) to authenticated;
+
 -- Only the owner can cancel paid orders (through owner_update_order_status) or confirm a refund.
 create table public.order_refunds (
   id uuid primary key default gen_random_uuid(),
