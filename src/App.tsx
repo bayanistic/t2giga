@@ -601,7 +601,7 @@ function BuyPage({supplier:s,packages,selected,onOrder,busy,notice}:{supplier:Su
    <label className="check-row"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Подтверждаю выбранный пакет, продавца и итоговую стоимость.</span></label>
    <button className="button button-primary full" disabled={!selectedItem||price===undefined||!checked||busy||(promoCode.trim().length>0&&promoState!=="valid")} onClick={()=>onOrder(promoCode, promoCode.trim() ? (expectedAmountKopecks ?? 0) : Math.round((price ?? 0)*100))}>{busy?"Оформляем заказ…":"Подтвердить покупку"}</button>
   </>}
-  {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ принят. Владелец T2 Giga свяжется с вами в Telegram, уточнит детали и отправит реквизиты для оплаты. До получения реквизитов ничего не переводите.</p><a className="telegram-link" href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Связаться с T2 Giga в Telegram</a></>}</div>}
+  {notice&&<div className="checkout-notice" role="status"><b>{notice}</b>{orderCreated&&<><p>Заказ создан и зарезервирован до обработки владельцем. Дождитесь подтверждения. После подтверждения инструкции по оплате появятся в разделе «Уведомления» и в сообщении от @T2Gigabot. Не переводите деньги до получения этих инструкций.</p><a className="telegram-link" href="https://t.me/T2Gigabot" target="_blank" rel="noreferrer">Открыть бота T2 Giga</a></>}</div>}
  </>;
 }
 function ActionsPage({onOpenEvent,onOpenSavingsPot,onOpenPartnerOffer,authenticated}:{onOpenEvent:()=>void;onOpenSavingsPot:()=>void;onOpenPartnerOffer:(offer:any)=>void;authenticated:boolean}) {
