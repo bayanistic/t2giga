@@ -698,6 +698,7 @@ function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenti
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [orderSubmitted,setOrderSubmitted]=useState(false);
+  const idempotencyKeyRef=useRef<string|null>(null);
   const [showOfferConditions,setShowOfferConditions]=useState(false);
   const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
   const buy=async()=>{
@@ -707,10 +708,12 @@ function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenti
     setBusy(true);setMessage("");setOrderSubmitted(false);
     let orderCreated=false;
     try{
-      const key=crypto.randomUUID();
+      const key=idempotencyKeyRef.current??crypto.randomUUID();
+      idempotencyKeyRef.current=key;
       const {data:orderId,error:orderError}=await supabase.rpc("create_partner_order",{p_offer_id:offer.id,p_idempotency_key:key});
       if(orderError)throw orderError;
       orderCreated=true;
+      idempotencyKeyRef.current=null;
       setOrderSubmitted(true);
       setMessage("Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot.");
       try{await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});}catch{/* Заказ уже сохранён; уведомление можно повторить из панели владельца. */}
