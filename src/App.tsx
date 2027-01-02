@@ -1212,8 +1212,8 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
   const [activeAdminSection,setActiveAdminSection] = useState("overview");
   const [paymentPhone,setPaymentPhone] = useState("");
-  const [paymentMethods,setPaymentMethods] = useState("Т-Банк\\nСберБанк\\nOzon Банк\\nWB Банк\\nПополнение баланса мобильного телефона");
-  const [paymentInstructions,setPaymentInstructions] = useState("❕ После оплаты напишите в личные сообщения канала:\\n✓ Скриншот оплаты и название банка, куда вы перевели деньги.\\n✓ Номер телефона, на который нужно передать ГБ.\\n\\nЕсли гигабайты не поступили, сообщите нам в поддержку.");
+  const [paymentMethods,setPaymentMethods] = useState("Т-Банк\nСберБанк\nOzon Банк\nWB Банк\nПополнение баланса мобильного телефона");
+  const [paymentInstructions,setPaymentInstructions] = useState("❕ После оплаты напишите в личные сообщения канала:\n✓ Скриншот оплаты и название банка, куда вы перевели деньги.\n✓ Номер телефона, на который нужно передать ГБ.\n\nЕсли гигабайты не поступили, сообщите нам в поддержку.");
   const [paymentSettingsLoading,setPaymentSettingsLoading] = useState(false);
   const [paymentSettingsSaving,setPaymentSettingsSaving] = useState(false);
   const [paymentSettingsMessage,setPaymentSettingsMessage] = useState("");
@@ -1326,7 +1326,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       const {data,error}=await supabase.from("payment_settings").select("payment_phone,payment_methods,buyer_instructions,updated_at").eq("id",1).single();
       if(error)throw error;
       setPaymentPhone(data.payment_phone??"");
-      setPaymentMethods((data.payment_methods??[]).join("\\n"));
+      setPaymentMethods((data.payment_methods??[]).join("\n"));
       setPaymentInstructions(data.buyer_instructions??"");
       setPaymentSettingsMessage(data.updated_at?"Загружены действующие реквизиты.":"");
     }catch{setPaymentSettingsError("Не удалось загрузить настройки оплаты. Проверьте применение миграции 008.");}
@@ -1334,7 +1334,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   };
   const savePaymentSettings = async()=>{
     if(!supabase||paymentSettingsSaving)return;
-    const methods=paymentMethods.split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);
+    const methods=paymentMethods.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
     if(!paymentPhone.trim()||methods.length===0||!paymentInstructions.trim()){
       setPaymentSettingsError("Заполните номер, хотя бы один способ оплаты и инструкцию покупателю.");return;
     }
