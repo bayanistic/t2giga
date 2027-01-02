@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const supportLink = notification.order_status === "awaiting_payment"
-        ? "\n\n<a href=\"https://t.me/T2_Giga?direct\">Написать</a>"
+        ? "\n\n<a href=\"https://t.me/T2_Giga?direct\">Написать в поддержку</a>"
         : "";
       await sendTelegram(botToken, Number(profile.telegram_chat_id),
         `T2 Giga\n${escapeHtml(notification.title)}\n\n${escapeHtml(notification.body)}${supportLink}`);
