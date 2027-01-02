@@ -197,7 +197,7 @@ begin
   on conflict (order_id, order_status) do nothing;
 end;
 $function$
-
+;
 
 -- The owner may record a received payment only after accepting the order.
 create or replace function public.guard_received_amount_order_stage()
