@@ -1149,7 +1149,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
         const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
         if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
         receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
-        if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0){setError("Сумма оплаты должна быть больше нуля.");return;}
+        if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0||receivedAmount>2147483647){setError("Сумма оплаты должна быть положительной и не превышать допустимый предел.");return;}
       }
     }
     if(target==="paid"){
@@ -1157,7 +1157,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
       if(!match){setError("Укажите фактически полученную сумму в рублях с точностью до копеек.");return;}
       receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
-      if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0){setError("Сумма оплаты должна быть больше нуля.");return;}
+      if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0||receivedAmount>2147483647){setError("Сумма оплаты должна быть положительной и не превышать допустимый предел.");return;}
     }
     setBusy(order.id);setError("");setNotice("");
     try{
