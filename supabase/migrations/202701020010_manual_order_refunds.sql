@@ -132,7 +132,7 @@ begin
 
   -- Paid orders cancelled by the owner create a full, separately tracked refund obligation.
   -- Unpaid cancellations do not create refund records.
-  if p_new_status = 'cancelled' and v_order.status in ('paid', 'transferring') then
+  if p_new_status = 'cancelled' and v_order.status in ('paid', 'transferring') and v_order.amount_kopecks > 0 then
     insert into public.order_refunds(order_id, customer_id, amount_kopecks, cancellation_reason)
     values (v_order.id, v_order.customer_id, v_order.amount_kopecks, btrim(p_reason))
     on conflict (order_id) do nothing;
