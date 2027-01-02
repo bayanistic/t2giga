@@ -25,7 +25,7 @@ async function sendTelegram(token: string, chatId: number, message: string) {
 }
 
 async function deliver(
-  admin: ReturnType<typeof createClient>,
+  admin: ReturnType<typeof createClient<any>>,
   token: string | undefined,
   orderId: string,
   audience: "owner" | "buyer",
@@ -44,7 +44,7 @@ async function deliver(
     const { data, error } = await admin.from("partner_orders")
       .select(statusField).eq("id", orderId).single();
     if (error) throw error;
-    const state = data?.[statusField];
+    const state = (data as Record<string, unknown> | null)?.[statusField];
     return state === "sent" ? "already_sent"
       : state === "failed" ? "failed"
       : state === "not_linked" ? "not_linked"
