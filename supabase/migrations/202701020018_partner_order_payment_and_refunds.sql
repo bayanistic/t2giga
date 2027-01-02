@@ -85,6 +85,7 @@ declare
   v_title text;
   v_body text;
   v_status_label text;
+  v_received_amount integer;
 begin
   if v_actor is null or not public.is_owner() then
     raise exception 'Owner access required' using errcode = '42501';
@@ -100,13 +101,28 @@ begin
     (p_received_amount_kopecks is null or p_received_amount_kopecks <= 0) then
     raise exception 'The actual received payment amount is required' using errcode = '22023';
   end if;
-  if p_new_status <> 'paid' and p_received_amount_kopecks is not null then
-    raise exception 'Payment amount is accepted only when confirming payment' using errcode = '22023';
+  if p_new_status not in ('paid','cancelled') and p_received_amount_kopecks is not null then
+    raise exception 'Payment amount can only be recorded when confirming payment or cancelling an order' using errcode = '22023';
   end if;
 
   select * into v_order from public.partner_orders where id = p_order_id for update;
   if not found then raise exception 'Partner order not found' using errcode = 'P0002'; end if;
   if v_order.status = p_new_status then return; end if;
+  v_received_amount := coalesce(v_order.received_amount_kopecks,0);
+  if p_new_status = 'paid' then
+    v_received_amount := p_received_amount_kopecks;
+  elsif p_new_status = 'cancelled' and p_received_amount_kopecks is not null then
+    if v_order.status <> 'awaiting_payment' then
+      if v_order.received_amount_kopecks is distinct from p_received_amount_kopecks then
+        raise exception 'Recorded payment amount cannot be changed during cancellation' using errcode = '22023';
+      end if;
+    else
+      v_received_amount := p_received_amount_kopecks;
+    end if;
+  end if;
+  if p_new_status = 'cancelled' and v_order.status = 'reserved' and p_received_amount_kopecks is not null then
+    raise exception 'Payment cannot be recorded on an unmoderated reservation' using errcode = '22023';
+  end if;
 
   if not (
     (v_order.status = 'reserved' and p_new_status in ('awaiting_payment','cancelled'))
@@ -119,24 +135,24 @@ begin
   end if;
 
   if p_new_status = 'cancelled' and v_order.status in ('paid','transferring')
-     and coalesce(v_order.received_amount_kopecks,0) <= 0 then
+     and v_received_amount <= 0 then
     raise exception 'Cannot cancel a paid partner order without a recorded received amount'
       using errcode = '22023';
   end if;
 
   update public.partner_orders
   set status = p_new_status,
-      received_amount_kopecks = case when p_new_status = 'paid' then p_received_amount_kopecks else received_amount_kopecks end,
+      received_amount_kopecks = case when p_new_status = 'paid' or (p_new_status = 'cancelled' and p_received_amount_kopecks is not null) then v_received_amount else received_amount_kopecks end,
       cancellation_reason = case when p_new_status = 'cancelled' then btrim(p_reason) else cancellation_reason end,
       updated_at = now()
   where id = v_order.id;
 
-  if p_new_status = 'cancelled' and coalesce(v_order.received_amount_kopecks,0) > 0 then
+  if p_new_status = 'cancelled' and v_received_amount > 0 then
     insert into public.partner_order_refunds(
       order_id, customer_id, amount_kopecks, overpayment_kopecks, cancellation_reason
     ) values (
-      v_order.id, v_order.customer_id, v_order.received_amount_kopecks,
-      greatest(v_order.received_amount_kopecks - v_order.amount_kopecks, 0), btrim(p_reason)
+      v_order.id, v_order.customer_id, v_received_amount,
+      greatest(v_received_amount - v_order.amount_kopecks, 0), btrim(p_reason)
     ) on conflict (order_id) do nothing;
   end if;
 
@@ -145,7 +161,7 @@ begin
     v_actor, 'partner_order_status_changed', 'partner_order', v_order.id,
     jsonb_build_object('from', v_order.status, 'to', p_new_status,
       'amount_kopecks', v_order.amount_kopecks,
-      'received_amount_kopecks', case when p_new_status = 'paid' then p_received_amount_kopecks else v_order.received_amount_kopecks end,
+      'received_amount_kopecks', v_received_amount,
       'reason', case when p_new_status = 'cancelled' then btrim(p_reason) else null end)
   );
 
@@ -165,7 +181,7 @@ begin
     when 'transferring' then 'Владелец готовит отправку вашего промокода.'
     when 'completed' then 'Промокод отправлен вам владельцем. Спасибо за покупку!'
     when 'cancelled' then 'Заказ отменён владельцем.' || E'\nПричина: ' || btrim(p_reason) ||
-      case when coalesce(v_order.received_amount_kopecks,0) > 0
+      case when v_received_amount > 0
         then E'\nВозврат фактически полученной суммы будет выполнен владельцем вручную.'
         else '' end
     when 'expired' then 'Заказ закрыт владельцем.'
