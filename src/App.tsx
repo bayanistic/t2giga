@@ -1140,10 +1140,23 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
     if(!supabase||busy)return;
     let reason="";
     let receivedAmount:number|null=null;
-    if(target==="cancelled"){reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();if(!reason)return;if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}}
+    if(target==="cancelled"){
+      reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();
+      if(!reason)return;
+      if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}
+      if(order.status==="awaiting_payment"){
+        const raw=(window.prompt("Если деньги уже поступили, укажите фактически полученную сумму в рублях. Если оплаты не было — оставьте поле пустым.")??"").trim().replace(",",".");
+        if(raw){
+          const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+          if(!match){setError("Укажите сумму в рублях с точностью до копеек или оставьте поле пустым.");return;}
+          receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+          if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0){setError("Сумма оплаты должна быть больше нуля.");return;}
+        }
+      }
+    }
     if(target==="paid"){
       const raw=(window.prompt("Введите фактически полученную сумму в рублях (например, 500 или 500,50):")??"").trim().replace(",",".");
-      const match=raw.match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+      const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
       if(!match){setError("Укажите фактически полученную сумму в рублях с точностью до копеек.");return;}
       receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
       if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0){setError("Сумма оплаты должна быть больше нуля.");return;}
