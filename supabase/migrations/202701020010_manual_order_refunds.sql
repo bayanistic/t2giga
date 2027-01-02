@@ -23,7 +23,7 @@ alter table public.payment_settings enable row level security;
 revoke all on public.payment_settings from anon, authenticated;
 grant select on public.payment_settings to authenticated;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_policies
@@ -35,7 +35,7 @@ begin
       for select to authenticated using ((select public.is_owner()));
   end if;
 end;
-$;
+$$;
 
 create or replace function public.owner_save_payment_settings(
   p_payment_phone text,
@@ -46,7 +46,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_actor uuid := auth.uid();
 begin
@@ -74,7 +74,7 @@ begin
       'payment_methods', p_payment_methods,
       'buyer_instructions_changed', true));
 end;
-$;
+$$;
 
 revoke all on function public.owner_save_payment_settings(text, text[], text) from public, anon;
 grant execute on function public.owner_save_payment_settings(text, text[], text) to authenticated;
