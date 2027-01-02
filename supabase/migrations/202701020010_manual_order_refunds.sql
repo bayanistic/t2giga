@@ -245,7 +245,7 @@ create or replace function public.guard_received_amount_after_order_cancellation
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.status in ('cancelled','refunded')
      and new.received_amount_kopecks is distinct from old.received_amount_kopecks then
@@ -253,7 +253,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists orders_guard_received_amount_after_cancellation on public.orders;
 create trigger orders_guard_received_amount_after_cancellation
