@@ -2552,7 +2552,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
       setLoading(true);setError("");
       try {
         if(!supabase)throw new Error("Нет подключения к базе данных.");
-        if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);}return;}
+        if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);setOrderRefunds({});}return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
         const [ordersResult,partnerResult,refundResult]=await Promise.all([
@@ -2582,7 +2582,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
           setOrderRefunds(Object.fromEntries((refundResult.data??[]).map((refund:any)=>[refund.order_id,refund])));
         }
       } catch(error) {
-        if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
+        if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);setPartnerOrders([]);setOrderRefunds({});}
       } finally {if(active)setLoading(false);}
     }
     void load();
