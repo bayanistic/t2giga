@@ -1124,9 +1124,9 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,received_amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
       const rows=data??[];
-      const {data:refundRows,error:refundError}=await supabase.from("partner_order_refunds").select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at").in("order_id",rows.map((item:any)=>item.id));
-      if(refundError)throw refundError;
-      setRefunds(Object.fromEntries((refundRows??[]).map((item:any)=>[item.order_id,item])));
+      const refundQuery=rows.length?await supabase.from("partner_order_refunds").select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at").in("order_id",rows.map((item:any)=>item.id)):{data:[],error:null};
+      if(refundQuery.error)throw refundQuery.error;
+      setRefunds(Object.fromEntries((refundQuery.data??[]).map((item:any)=>[item.order_id,item])));
       const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
       const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
       if(profiles.error)throw profiles.error;
@@ -2530,11 +2530,11 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         if(ordersResult.error)throw ordersResult.error;
         if(partnerResult.error)throw partnerResult.error;
         const partnerRows=partnerResult.data??[];
-        const {data:refundRows,error:refundError}=await supabase.from("partner_order_refunds")
+        const refundQuery=partnerRows.length?await supabase.from("partner_order_refunds")
           .select("order_id,amount_kopecks,status,refund_confirmation,completed_at")
-          .in("order_id",partnerRows.map((item:any)=>item.id));
-        if(refundError)throw refundError;
-        const refundMap=Object.fromEntries((refundRows??[]).map((item:any)=>[item.order_id,item]));
+          .in("order_id",partnerRows.map((item:any)=>item.id)):{data:[],error:null};
+        if(refundQuery.error)throw refundQuery.error;
+        const refundMap=Object.fromEntries((refundQuery.data??[]).map((item:any)=>[item.order_id,item]));
         if(active){
           const rows=ordersResult.data??[];
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
