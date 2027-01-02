@@ -114,7 +114,6 @@ Deno.serve(async (req) => {
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
         email_confirm: true,
-        password: crypto.randomUUID(),
         user_metadata: { telegram_id: telegramId },
       });
       if (createError) throw createError;
