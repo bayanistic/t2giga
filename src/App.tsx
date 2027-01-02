@@ -1756,7 +1756,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const statusLabels:Record<string,string> = {
     reserved:"Резерв",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
     transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
-    expired:"Истёк",refunded:"Возвращён"
+    expired:"Закрыт владельцем",refunded:"Возвращён"
   };
   const retryOrderNotification = async(order:{id:string;status:string})=>{
     if(!supabase||retryingOrderNotification)return;
@@ -2406,7 +2406,7 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
   const labels:Record<string,string> = {
     reserved:"Резерв создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",
     transferring:"Передаётся",completed:"Завершён",cancelled:"Отменён",
-    expired:"Резерв истёк",refunded:"Возвращён"
+    expired:"Закрыт владельцем",refunded:"Возвращён"
   };
   const submitReview = async(order:any)=>{
     if(!supabase||savingReview)return;
