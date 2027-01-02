@@ -1232,6 +1232,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [saving,setSaving] = useState(false);
   const [message,setMessage] = useState("");
   const [orders,setOrders] = useState<any[]>([]);
+  const [refunds,setRefunds] = useState<any[]>([]);
+  const [refundsLoading,setRefundsLoading] = useState(false);
+  const [refundsError,setRefundsError] = useState("");
+  const [refundConfirmationInputs,setRefundConfirmationInputs] = useState<Record<string,string>>({});
+  const [refundCompletingId,setRefundCompletingId] = useState("");
+  const [refundMessages,setRefundMessages] = useState<Record<string,string>>({});
   const [customerNumbers,setCustomerNumbers] = useState<Record<string,number>>({});
   const [ordersLoading,setOrdersLoading] = useState(false);
   const [ordersLoadingMore,setOrdersLoadingMore] = useState(false);
@@ -1553,6 +1559,47 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       setOrdersHasMore(false);
     } finally {setOrdersLoading(false);}
   };
+  const loadRefunds = async()=>{
+    if(!supabase){setRefundsError("Нет подключения к Supabase.");return;}
+    setRefundsLoading(true);setRefundsError("");
+    try{
+      const {data,error}=await supabase.from("order_refunds")
+        .select("id,order_id,customer_id,amount_kopecks,cancellation_reason,status,created_at")
+        .eq("status","pending").order("created_at",{ascending:true}).limit(200);
+      if(error)throw error;
+      const rows=data??[];
+      const ids=[...new Set(rows.map((item:any)=>item.order_id))];
+      const orderResult=ids.length?await supabase.from("orders").select("id,public_number,gigabytes,status").in("id",ids):{data:[],error:null};
+      if(orderResult.error)throw orderResult.error;
+      const orderMap=Object.fromEntries((orderResult.data??[]).map((item:any)=>[item.id,item]));
+      setRefunds(rows.map((item:any)=>({...item,order:orderMap[item.order_id]??null})));
+    }catch{
+      setRefundsError("Не удалось загрузить ожидающие возвраты. Проверьте применение миграции 010 и права владельца.");
+      setRefunds([]);
+    }finally{setRefundsLoading(false);}
+  };
+  const completeRefund = async(refund:any)=>{
+    if(!supabase||refundCompletingId)return;
+    const confirmation=(refundConfirmationInputs[refund.order_id]??"").trim();
+    if(confirmation.length<3||confirmation.length>500){
+      setRefundMessages(old=>({...old,[refund.order_id]:"Укажите подтверждение фактического перевода денег (3–500 символов)."}));return;
+    }
+    setRefundCompletingId(refund.order_id);
+    setRefundMessages(old=>({...old,[refund.order_id]:""}));
+    try{
+      const {error}=await supabase.rpc("owner_mark_order_refund_completed",{
+        p_order_id:refund.order_id,p_refund_confirmation:confirmation
+      });
+      if(error)throw error;
+      setRefundMessages(old=>({...old,[refund.order_id]:"Возврат отмечен выполненным. Покупатель получит уведомление."}));
+      setRefundConfirmationInputs(old=>({...old,[refund.order_id]:""}));
+      await loadRefunds();
+      void loadOrders();
+    }catch{
+      setRefundMessages(old=>({...old,[refund.order_id]:"Не удалось подтвердить возврат. Убедитесь, что деньги уже фактически отправлены."}));
+    }finally{setRefundCompletingId("");}
+  };
+  useEffect(()=>{if(activeAdminSection==="refunds")void loadRefunds();},[activeAdminSection]);
   const loadMoreOrders = async()=>{
     if(!supabase||ordersLoadingMore||!ordersHasMore||orders.length===0)return;
     setOrdersLoadingMore(true);setOrdersError("");
@@ -2127,11 +2174,12 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("refunds")}><span className="admin-section-icon"><ClipboardList size={21}/></span><b>Возвраты</b><small>Ожидающие ручные возвраты</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_offers")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Каталог партнёров</b><small>Предложения, цены и обложки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы промокодов</b><small>Покупки и отправка кодов</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_offers:<Ticket size={19}/>,partner_orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>,payments:<ShieldCheck size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_offers:"Каталог партнёров",partner_orders:"Заказы промокодов",reviews:"Отзывы",public_names:"Модерация имён",payments:"Настройки оплаты"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,refunds:<ClipboardList size={19}/>,partner_offers:<Ticket size={19}/>,partner_orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>,payments:<ShieldCheck size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",refunds:"Возвраты",partner_offers:"Каталог партнёров",partner_orders:"Заказы промокодов",reviews:"Отзывы",public_names:"Модерация имён",payments:"Настройки оплаты"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
     <details open={activeAdminSection==="payments"} style={{display:activeAdminSection==="payments"?"":"none"}} className="admin-section">
       <summary><span><b>Настройки оплаты</b><small>Реквизиты, доступные способы и текст покупателю</small></span><span className="admin-section-count"><ShieldCheck size={16}/></span></summary>
@@ -2147,6 +2195,21 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
           <button className="button button-outline" disabled={paymentSettingsLoading||paymentSettingsSaving} onClick={()=>void loadPaymentSettings()}>Обновить</button>
           <button className="button button-primary" disabled={paymentSettingsLoading||paymentSettingsSaving||!paymentPhone.trim()||!paymentMethods.trim()||!paymentInstructions.trim()} onClick={()=>void savePaymentSettings()}>{paymentSettingsSaving?"Сохраняем…":"Сохранить настройки оплаты"}</button>
         </div>
+      </div>
+    </details>
+    <details open={activeAdminSection==="refunds"} style={{display:activeAdminSection==="refunds"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)void loadRefunds();}}>
+      <summary><span><b>Возвраты</b><small>Полный возврат по оплаченным заказам, отменённым владельцем</small></span><span className="admin-section-count"><ClipboardList size={16}/></span></summary>
+      <div className="help-block admin-editor">
+        <p className="hint">В списке только возвраты, которые ещё не подтверждены. Сначала выполните полный перевод покупателю вне приложения, затем укажите идентификатор операции или другое проверяемое подтверждение. До этого заказ остаётся «Отменён», а не «Возвращён».</p>
+        <div className="admin-orders-heading"><b>Ожидают возврата: {refunds.length}</b><button className="button button-outline small" onClick={()=>void loadRefunds()} disabled={refundsLoading}>{refundsLoading?"Обновляем…":"Обновить"}</button></div>
+        {refundsError&&<p className="admin-message admin-error" role="alert">{refundsError}</p>}
+        {refundsLoading?<p className="hint">Загружаем возвраты…</p>:refunds.length===0?<p className="hint">Нет возвратов, ожидающих исполнения.</p>:<div className="admin-order-list">{refunds.map(refund=><article className="admin-order-card" key={refund.id}>
+          <div className="admin-orders-heading"><div><b>{refund.order?.public_number?publicId("ORD",refund.order.public_number):"Заказ"}</b><p className="hint">{refund.order?.gigabytes??"—"} ГБ · {money(refund.amount_kopecks/100)} · отменён {new Date(refund.created_at).toLocaleString("ru-RU")}</p></div><span className="status-pill">Ожидает возврата</span></div>
+          <p className="hint">Причина отмены: {refund.cancellation_reason}</p>
+          <label className="admin-field">Подтверждение фактического возврата<textarea className="admin-input" rows={2} maxLength={500} value={refundConfirmationInputs[refund.order_id]??""} onChange={e=>setRefundConfirmationInputs(old=>({...old,[refund.order_id]:e.target.value}))} placeholder="Например: перевод по операции №…"/></label>
+          {refundMessages[refund.order_id]&&<p className="hint" role="status">{refundMessages[refund.order_id]}</p>}
+          <button className="button button-primary small" disabled={refundCompletingId===refund.order_id||(refundConfirmationInputs[refund.order_id]??"").trim().length<3} onClick={()=>void completeRefund(refund)}>{refundCompletingId===refund.order_id?"Сохраняем…":"Подтвердить выполненный возврат"}</button>
+        </article>)}</div>}
       </div>
     </details>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
