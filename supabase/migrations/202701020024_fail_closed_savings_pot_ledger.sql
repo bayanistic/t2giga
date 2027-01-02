@@ -9,11 +9,16 @@ declare
   v_new text;
   v_occurrences integer;
 begin
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.owner_set_order_received_amount(uuid, integer)'::regprocedure
+  v_definition := pg_catalog.replace(
+    pg_catalog.pg_get_functiondef(
+      'public.owner_set_order_received_amount(uuid, integer)'::regprocedure
+    ),
+    pg_catalog.chr(13) || pg_catalog.chr(10),
+    pg_catalog.chr(10)
   );
 
-  v_old := 'set balance_kopecks = greatest(0, balance_kopecks + v_new_overpayment - v_contribution.amount_kopecks)';
+  v_old := 'update public.savings_pot_cycles
+      set balance_kopecks = greatest(0, balance_kopecks + v_new_overpayment - v_contribution.amount_kopecks)';
   v_new := 'if v_cycle.balance_kopecks < v_contribution.amount_kopecks then
         raise exception ''Savings pot balance is below the contribution being adjusted''
           using errcode = ''23514'';
@@ -33,11 +38,16 @@ begin
   v_definition := pg_catalog.replace(v_definition, v_old, v_new);
   execute v_definition;
 
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.owner_mark_order_refund_completed(uuid, text)'::regprocedure
+  v_definition := pg_catalog.replace(
+    pg_catalog.pg_get_functiondef(
+      'public.owner_mark_order_refund_completed(uuid, text)'::regprocedure
+    ),
+    pg_catalog.chr(13) || pg_catalog.chr(10),
+    pg_catalog.chr(10)
   );
 
-  v_old := 'set balance_kopecks = greatest(0, balance_kopecks - v_contribution.amount_kopecks)';
+  v_old := 'update public.savings_pot_cycles
+        set balance_kopecks = greatest(0, balance_kopecks - v_contribution.amount_kopecks)';
   v_new := 'if v_cycle.balance_kopecks < v_contribution.amount_kopecks then
           raise exception ''Savings pot balance is below the contribution being reversed''
             using errcode = ''23514'';
