@@ -24,9 +24,10 @@ begin
     raise exception 'Unexpected create_order_with_promo definition; refusing to patch';
   end if;
 
-  if pg_catalog.strpos(v_definition, v_needle)
-     <> pg_catalog.strpos(v_definition, v_needle || ';') then
-    raise exception 'Unexpected duplicate pricing query; refusing to patch';
+  if pg_catalog.length(v_definition)
+       - pg_catalog.length(pg_catalog.replace(v_definition, v_needle, ''))
+       <> pg_catalog.length(v_needle) then
+    raise exception 'Expected exactly one pricing query; refusing to patch';
   end if;
 
   v_definition := pg_catalog.replace(v_definition, v_needle, v_replacement);
