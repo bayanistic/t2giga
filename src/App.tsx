@@ -1942,7 +1942,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!target||!supabase||updatingOrder)return;
     if(target==="cancelled"){
       setReasonDialogValue("");
-      setReasonDialog({title:"Отменить заказ",description:"Причина будет отправлена покупателю в уведомлении. Не указывайте телефоны, адреса и другие личные данные.",placeholder:"Укажите причину отмены…",min:1,max:1000,confirmLabel:"Отменить заказ",onSubmit:(value)=>void updateOrderWithReason(orderId,value)});
+      setReasonDialog({title:"Отменить заказ",description:"Причина будет отправлена покупателю. Для оплаченного заказа перед отменой обязательно зафиксируйте фактически полученную сумму в карточке заказа. Не указывайте в причине телефоны, адреса и другие личные данные.",placeholder:"Укажите причину отмены…",min:1,max:1000,confirmLabel:"Отменить заказ",onSubmit:(value)=>void updateOrderWithReason(orderId,value)});
       return;
     }
     void updateOrderWithReason(orderId,"");
@@ -1977,9 +1977,13 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       try { await loadOrders(); }
       catch(error) { setOrdersError("Статус сохранён, но список заказов не обновился: "+("внутренняя ошибка")); }
     } catch(error) {
+      const detail=error instanceof Error?error.message:"";
+      const safeMessage=detail.includes("Сначала зафиксируйте фактически полученную сумму")
+        ?"Перед отменой оплаченного заказа укажите фактически полученную сумму в карточке заказа."
+        :"внутренняя ошибка";
       setOrdersError(statusSaved
-        ? "Статус сохранён, но возникла ошибка после сохранения: "+("внутренняя ошибка")
-        : "Статус заказа не изменён: "+("внутренняя ошибка"));
+        ? "Статус сохранён, но возникла ошибка после сохранения: "+safeMessage
+        : "Статус заказа не изменён: "+safeMessage);
       if(statusSaved)void loadOrders();
     } finally {setUpdatingOrder("");}
   };
