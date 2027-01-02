@@ -5,6 +5,10 @@ create table public.order_refunds (
   order_id uuid not null unique references public.orders(id) on delete restrict,
   customer_id uuid not null references public.profiles(id) on delete restrict,
   amount_kopecks integer not null check (amount_kopecks > 0),
+  overpayment_kopecks integer not null default 0 check (overpayment_kopecks >= 0),
+  savings_pot_cycle_id uuid references public.savings_pot_cycles(id) on delete set null,
+  savings_pot_reversal_status text not null default 'not_applicable'
+    check (savings_pot_reversal_status in ('not_applicable','reversed','already_drawn')),
   cancellation_reason text not null check (char_length(btrim(cancellation_reason)) between 1 and 1000),
   status text not null default 'pending' check (status in ('pending','completed')),
   refund_confirmation text,
@@ -48,6 +52,7 @@ declare
   v_title text;
   v_body text;
   v_amount_text text;
+  v_refund_amount_text text;
   v_discount_text text;
   v_payment_settings public.payment_settings%rowtype;
   v_methods_text text;
@@ -65,6 +70,11 @@ begin
   select * into v_order from public.orders where id = p_order_id for update;
   if not found then
     raise exception 'Order not found' using errcode = 'P0002';
+  end if;
+  if p_new_status = 'cancelled'
+     and v_order.status in ('paid', 'transferring')
+     and v_order.received_amount_kopecks is null then
+    raise exception 'Сначала зафиксируйте фактически полученную сумму в заказе.' using errcode = '22023';
   end if;
   if v_order.status = p_new_status then return; end if;
 
@@ -132,9 +142,20 @@ begin
 
   -- Paid orders cancelled by the owner create a full, separately tracked refund obligation.
   -- Unpaid cancellations do not create refund records.
-  if p_new_status = 'cancelled' and v_order.status in ('paid', 'transferring') and v_order.amount_kopecks > 0 then
-    insert into public.order_refunds(order_id, customer_id, amount_kopecks, cancellation_reason)
-    values (v_order.id, v_order.customer_id, v_order.amount_kopecks, btrim(p_reason))
+  if p_new_status = 'cancelled' and v_order.status in ('paid', 'transferring')
+     and v_order.received_amount_kopecks > 0 then
+    insert into public.order_refunds(
+      order_id, customer_id, amount_kopecks, overpayment_kopecks,
+      savings_pot_cycle_id, cancellation_reason
+    )
+    values (
+      v_order.id,
+      v_order.customer_id,
+      v_order.received_amount_kopecks,
+      greatest(v_order.received_amount_kopecks - v_order.amount_kopecks, 0),
+      (select c.cycle_id from public.savings_pot_contributions c where c.order_id = v_order.id),
+      btrim(p_reason)
+    )
     on conflict (order_id) do nothing;
   end if;
 
@@ -156,6 +177,9 @@ begin
   v_amount_text := (v_order.amount_kopecks / 100)::text ||
     case when mod(v_order.amount_kopecks, 100) = 0 then ''
       else ',' || lpad(mod(v_order.amount_kopecks, 100)::text, 2, '0') end;
+  v_refund_amount_text := (coalesce(v_order.received_amount_kopecks, 0) / 100)::text ||
+    case when mod(coalesce(v_order.received_amount_kopecks, 0), 100) = 0 then ''
+      else ',' || lpad(mod(coalesce(v_order.received_amount_kopecks, 0), 100)::text, 2, '0') end;
   v_discount_text := (v_order.discount_kopecks / 100)::text ||
     case when mod(v_order.discount_kopecks, 100) = 0 then ''
       else ',' || lpad(mod(v_order.discount_kopecks, 100)::text, 2, '0') end;
@@ -183,9 +207,9 @@ begin
     when 'cancelled' then 'Заказ отменён владельцем.' || E'\n' ||
       'Причина: ' || btrim(p_reason) || '.' || E'\n' ||
       case when v_order.status in ('paid', 'transferring') and v_order.amount_kopecks > 0
-        then 'Создан полный возврат на сумму ' || v_amount_text || ' ₽. Возврат будет выполнен вручную; мы уведомим вас после подтверждения.' || E'\n'
+        then 'Создан полный возврат на сумму ' || v_refund_amount_text || ' ₽ (вся полученная сумма, включая переплату). Возврат будет выполнен вручную; мы уведомим вас после подтверждения.' || E'\n'
         when v_order.status in ('paid', 'transferring')
-        then 'По заказу не было получено оплаты, денежный возврат не требуется.' || E'\n'
+        then 'Зафиксированная сумма оплаты равна нулю, денежный возврат не требуется.' || E'\n'
         else '' end ||
       'Резерв освобождён.' || E'\n' ||
       'Вы можете создать новый заказ в приложении T2 Giga.'
@@ -217,6 +241,25 @@ revoke all on function public.owner_update_order_status(uuid, public.order_statu
 grant execute on function public.owner_update_order_status(uuid, public.order_status, text) to authenticated;
 
 
+create or replace function public.guard_received_amount_after_order_cancellation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.status in ('cancelled','refunded')
+     and new.received_amount_kopecks is distinct from old.received_amount_kopecks then
+    raise exception 'Фактически полученную сумму нельзя менять после отмены заказа.' using errcode = '55000';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists orders_guard_received_amount_after_cancellation on public.orders;
+create trigger orders_guard_received_amount_after_cancellation
+before update of received_amount_kopecks on public.orders
+for each row execute function public.guard_received_amount_after_order_cancellation();
+
 create or replace function public.owner_mark_order_refund_completed(
   p_order_id uuid,
   p_refund_confirmation text
@@ -230,7 +273,10 @@ declare
   v_actor uuid := auth.uid();
   v_refund public.order_refunds%rowtype;
   v_order public.orders%rowtype;
+  v_contribution public.savings_pot_contributions%rowtype;
+  v_cycle public.savings_pot_cycles%rowtype;
   v_amount_text text;
+  v_savings_reversal_status text := 'not_applicable';
 begin
   if v_actor is null or not public.is_owner() then
     raise exception 'Owner access required' using errcode = '42501';
@@ -258,11 +304,43 @@ begin
     raise exception 'Refund is already marked as completed.' using errcode = '22023';
   end if;
 
+  -- Reverse an overpayment contribution if its savings-pot cycle is still active.
+  -- If the draw is already completed, preserve its historical ledger and fund the full refund separately.
+  if v_refund.savings_pot_cycle_id is not null then
+    select * into v_contribution
+    from public.savings_pot_contributions
+    where order_id = v_order.id
+    for update;
+    if found then
+      select * into v_cycle
+      from public.savings_pot_cycles
+      where id = v_contribution.cycle_id
+      for update;
+      if found and v_cycle.status = 'active' then
+        update public.savings_pot_cycles
+        set balance_kopecks = greatest(0, balance_kopecks - v_contribution.amount_kopecks)
+        where id = v_cycle.id;
+        delete from public.savings_pot_contributions where order_id = v_order.id;
+        if not exists (
+          select 1 from public.savings_pot_contributions
+          where cycle_id = v_cycle.id and customer_id = v_order.customer_id
+        ) then
+          delete from public.savings_pot_participants
+          where cycle_id = v_cycle.id and customer_id = v_order.customer_id;
+        end if;
+        v_savings_reversal_status := 'reversed';
+      elsif found and v_cycle.status = 'drawn' then
+        v_savings_reversal_status := 'already_drawn';
+      end if;
+    end if;
+  end if;
+
   update public.order_refunds
   set status = 'completed',
       refund_confirmation = btrim(p_refund_confirmation),
       completed_at = now(),
-      completed_by = v_actor
+      completed_by = v_actor,
+      savings_pot_reversal_status = v_savings_reversal_status
   where id = v_refund.id;
 
   update public.orders
@@ -279,6 +357,8 @@ begin
     jsonb_build_object(
       'refund_id', v_refund.id,
       'amount_kopecks', v_refund.amount_kopecks,
+      'overpayment_kopecks', v_refund.overpayment_kopecks,
+      'savings_pot_reversal_status', v_savings_reversal_status,
       'confirmation', btrim(p_refund_confirmation)
     )
   );
