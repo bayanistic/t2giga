@@ -175,9 +175,9 @@ begin
   );
 
   select * into strict v_payment_settings from public.payment_settings where id = 1;
-  select string_agg('• ' || method, E'\n' order by position(method in array_to_string(v_payment_settings.payment_methods, '|')))
+  select string_agg('• ' || item.method, E'\n' order by item.ordinality)
     into v_methods_text
-  from unnest(v_payment_settings.payment_methods) as method;
+  from unnest(v_payment_settings.payment_methods) with ordinality as item(method, ordinality);
 
   v_amount_text := (v_order.amount_kopecks / 100)::text ||
     case when mod(v_order.amount_kopecks, 100) = 0 then ''
