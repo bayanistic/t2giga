@@ -265,3 +265,68 @@ $function$;
 
 revoke all on function public.owner_mark_partner_order_refund_completed(uuid, text) from public, anon;
 grant execute on function public.owner_mark_partner_order_refund_completed(uuid, text) to authenticated;
+
+-- Allow the owner to correct a recorded receipt before cancellation/refund.
+-- This keeps the refund ledger based on the actual amount received.
+create or replace function public.owner_set_partner_order_received_amount(
+  p_order_id uuid,
+  p_received_amount_kopecks integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_order public.partner_orders%rowtype;
+begin
+  if v_actor is null or not public.is_owner() then
+    raise exception 'Owner access required' using errcode = '42501';
+  end if;
+  if p_order_id is null or p_received_amount_kopecks is null or p_received_amount_kopecks <= 0 then
+    raise exception 'A positive received payment amount is required' using errcode = '22023';
+  end if;
+
+  select * into v_order
+  from public.partner_orders
+  where id = p_order_id
+  for update;
+
+  if not found then
+    raise exception 'Partner order not found' using errcode = 'P0002';
+  end if;
+  if v_order.status not in ('awaiting_payment','paid','transferring') then
+    raise exception 'Received payment can only be corrected before completion or cancellation'
+      using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.partner_order_refunds r
+    where r.order_id = v_order.id
+  ) then
+    raise exception 'Received payment cannot be changed after a refund has been created'
+      using errcode = '22023';
+  end if;
+
+  if v_order.received_amount_kopecks is not distinct from p_received_amount_kopecks then
+    return;
+  end if;
+
+  update public.partner_orders
+  set received_amount_kopecks = p_received_amount_kopecks,
+      updated_at = now()
+  where id = v_order.id;
+
+  insert into public.audit_log(actor_id, action, entity_type, entity_id, details)
+  values (
+    v_actor, 'partner_order_received_amount_corrected', 'partner_order', v_order.id,
+    jsonb_build_object(
+      'previous_received_amount_kopecks', v_order.received_amount_kopecks,
+      'received_amount_kopecks', p_received_amount_kopecks
+    )
+  );
+end;
+$function$;
+
+revoke all on function public.owner_set_partner_order_received_amount(uuid, integer) from public, anon;
+grant execute on function public.owner_set_partner_order_received_amount(uuid, integer) to authenticated;
