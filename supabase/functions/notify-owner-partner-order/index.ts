@@ -35,13 +35,12 @@ async function deliver(
   const statusField = audience === "owner" ? "owner_telegram_delivery_status" : "buyer_telegram_delivery_status";
   const errorField = audience === "owner" ? "owner_telegram_error" : "buyer_telegram_error";
   const sentField = audience === "owner" ? "owner_telegram_sent_at" : "buyer_telegram_sent_at";
-  const { data: claimed, error: claimError } = await admin.from("partner_orders")
-    .update({ [statusField]: "sending", [errorField]: null })
-    .eq("id", orderId).eq("status", "reserved")
-    .in(statusField, ["pending", "failed", "not_linked"])
-    .select("id");
+  const { data: claimed, error: claimError } = await admin.rpc("claim_partner_order_telegram_delivery", {
+    p_order_id: orderId,
+    p_audience: audience,
+  });
   if (claimError) throw claimError;
-  if (!claimed?.length) {
+  if (!claimed) {
     const { data, error } = await admin.from("partner_orders")
       .select(statusField).eq("id", orderId).single();
     if (error) throw error;
@@ -52,18 +51,20 @@ async function deliver(
       : state === "sending" ? "already_processing" : "pending";
   }
   if (!chatId) {
-    await admin.from("partner_orders").update({
+    const { error } = await admin.from("partner_orders").update({
       [statusField]: "not_linked",
       [errorField]: audience === "owner"
         ? "Владелец ещё не подключил Telegram-бота командой /start."
         : "Покупатель ещё не подключил Telegram-бота командой /start.",
     }).eq("id", orderId);
+    if (error) throw error;
     return "not_linked";
   }
   if (!token) {
-    await admin.from("partner_orders").update({
+    const { error } = await admin.from("partner_orders").update({
       [statusField]: "failed", [errorField]: "Не удалось отправить уведомление.",
     }).eq("id", orderId);
+    if (error) throw error;
     return "failed";
   }
   try {
@@ -74,9 +75,10 @@ async function deliver(
     if (error) throw error;
     return "sent";
   } catch {
-    await admin.from("partner_orders").update({
+    const { error } = await admin.from("partner_orders").update({
       [statusField]: "failed", [errorField]: "Не удалось отправить уведомление.",
     }).eq("id", orderId);
+    if (error) throw error;
     return "failed";
   }
 }
