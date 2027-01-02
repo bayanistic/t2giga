@@ -1174,3 +1174,11 @@
 .partner-admin-delete{border-color:#633b36!important;color:#ffaaa0!important}
 .partner-admin-delete:hover{border-color:#b85b50!important;background:rgba(184,91,80,.1)!important}
 @media(max-width:420px){.partner-admin-offer .admin-actions-row .button{flex:1 1 auto}.partner-admin-filters button{font-size:10px;padding:8px 9px}}
+
+
+.partner-admin-cleanup{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 8px;padding:13px;border:1px solid #633b36;border-radius:12px;background:rgba(184,91,80,.06)}
+.partner-admin-cleanup>div{display:grid;gap:4px;min-width:0}
+.partner-admin-cleanup>div>b{font-size:12px;color:#f0c2bc}
+.partner-admin-cleanup>div>span{font-size:10px;line-height:1.45;color:#aeb8a2}
+.partner-admin-cleanup .button{flex:0 0 auto}
+@media(max-width:480px){.partner-admin-cleanup{align-items:stretch;flex-direction:column}.partner-admin-cleanup .button{width:100%}}
