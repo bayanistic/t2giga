@@ -80,6 +80,22 @@ Deno.serve(async (req) => {
     }
     if (!botToken) throw new Error("Telegram bot is not configured.");
 
+    // Re-check the order immediately before the external Telegram call.
+    // The claim RPC protects against stale status at claim time; this second check
+    // narrows the race window if the owner changes the order while this function runs.
+    const { data: currentOrder, error: currentOrderError } = await admin.from("orders")
+      .select("status").eq("id", orderId).single();
+    if (currentOrderError) throw currentOrderError;
+    if (currentOrder.status !== notification.order_status) {
+      const { error: supersededError } = await admin.from("notifications").update({
+        telegram_delivery_status: "superseded",
+        telegram_error: "Notification superseded by a newer order status.",
+      }).eq("id", notification.id).eq("telegram_delivery_status", "sending");
+      if (supersededError) throw supersededError;
+      claimedNotificationId = null;
+      return json({ ok: true, delivery: "superseded" });
+    }
+
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const supportLink = notification.order_status === "awaiting_payment"
