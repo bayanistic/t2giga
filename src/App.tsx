@@ -1144,7 +1144,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();
       if(!reason)return;
       if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}
-      if(order.status==="awaiting_payment"&&window.confirm("Получали ли вы оплату по этому заказу?")){
+      if(order.status==="awaiting_payment"&&order.received_amount_kopecks==null&&window.confirm("Получали ли вы оплату по этому заказу?")){
         const raw=(window.prompt("Введите фактически полученную сумму в рублях (например, 500 или 500,50):")??"").trim().replace(",",".");
         const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
         if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
@@ -1169,6 +1169,24 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       setNotice(result==="not_linked"?"Статус сохранён. Покупатель не подключил бота; уведомление доступно в приложении.":delivery.error||result==="failed"?"Статус сохранён, но Telegram не доставил уведомление. Можно повторить позже.":"Статус заказа обновлён. Покупатель уведомлён.");
       await load();
     }catch{setError("Не удалось изменить статус заказа. Проверьте соединение и повторите.");}
+    finally{setBusy("");}
+  };
+  const correctPartnerReceivedAmount=async(order:any)=>{
+    if(!supabase||busy||!["awaiting_payment","paid","transferring"].includes(order.status))return;
+    const current=order.received_amount_kopecks==null?"":(Number(order.received_amount_kopecks)/100).toFixed(2);
+    const raw=(window.prompt("Укажите фактически полученную сумму в рублях (например, 500 или 500,50):",current)??"").trim().replace(",",".");
+    if(!raw)return;
+    const match=raw.match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+    if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
+    const amount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+    if(!Number.isSafeInteger(amount)||amount<=0||amount>2147483647){setError("Сумма должна быть положительной и не превышать допустимый предел.");return;}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("owner_set_partner_order_received_amount",{p_order_id:order.id,p_received_amount_kopecks:amount});
+      if(error)throw error;
+      setNotice("Фактически полученная сумма сохранена.");
+      await load();
+    }catch{setError("Не удалось сохранить сумму оплаты. Проверьте статус заказа и повторите.");}
     finally{setBusy("");}
   };
   const completePartnerRefund=async(order:any)=>{
@@ -1216,6 +1234,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
           <p className="hint">Покупатель: {order.customer?.display_name||"Без имени"} · {order.customer?.telegram_username?"@"+order.customer.telegram_username:"Telegram не указан"} · {publicId("USR",order.customer?.public_number??0)}</p>
           <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
           {order.received_amount_kopecks!=null&&<p className="hint">Фактически получено: {money(Number(order.received_amount_kopecks)/100)}</p>}
+          {["awaiting_payment","paid","transferring"].includes(order.status)&&<button className="button button-outline small" disabled={!!busy} onClick={()=>void correctPartnerReceivedAmount(order)}>{order.received_amount_kopecks==null?"Записать полученную сумму":"Исправить сумму оплаты"}</button>}
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
           {refunds[order.id]?.status==="pending"&&<div className="admin-message admin-error"><b>Ожидает ручного возврата: {money(Number(refunds[order.id].amount_kopecks)/100)}</b><p className="hint">Укажите подтверждение банковской операции после фактического возврата покупателю.</p><button className="button button-primary small" disabled={!!busy} onClick={()=>void completePartnerRefund(order)}>{busy===order.id?"Сохраняем…":"Подтвердить выполненный возврат"}</button></div>}
           {refunds[order.id]?.status==="completed"&&<p className="hint">Возврат подтверждён: {money(Number(refunds[order.id].amount_kopecks)/100)} · {refunds[order.id].refund_confirmation}</p>}
