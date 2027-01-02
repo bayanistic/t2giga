@@ -1211,6 +1211,13 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
 
 function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageItem[]}) {
   const [activeAdminSection,setActiveAdminSection] = useState("overview");
+  const [paymentPhone,setPaymentPhone] = useState("");
+  const [paymentMethods,setPaymentMethods] = useState("Т-Банк\\nСберБанк\\nOzon Банк\\nWB Банк\\nПополнение баланса мобильного телефона");
+  const [paymentInstructions,setPaymentInstructions] = useState("❕ После оплаты напишите в личные сообщения канала:\\n✓ Скриншот оплаты и название банка, куда вы перевели деньги.\\n✓ Номер телефона, на который нужно передать ГБ.\\n\\nЕсли гигабайты не поступили, сообщите нам в поддержку.");
+  const [paymentSettingsLoading,setPaymentSettingsLoading] = useState(false);
+  const [paymentSettingsSaving,setPaymentSettingsSaving] = useState(false);
+  const [paymentSettingsMessage,setPaymentSettingsMessage] = useState("");
+  const [paymentSettingsError,setPaymentSettingsError] = useState("");
   const [broadcastView,setBroadcastView] = useState<"mass"|"direct"|"archive">("mass");
   const [orderView,setOrderView] = useState<"active"|"archive">("active");
   const [supplierId,setSupplierId] = useState(suppliers[0]?.id ?? "");
@@ -1312,6 +1319,36 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
   const [supplierSectionOpen,setSupplierSectionOpen] = useState(false);
   const [reviewsSectionOpen,setReviewsSectionOpen] = useState(false);
   const [statsError,setStatsError] = useState("");
+  const loadPaymentSettings = async()=>{
+    if(!supabase)return;
+    setPaymentSettingsLoading(true);setPaymentSettingsError("");setPaymentSettingsMessage("");
+    try{
+      const {data,error}=await supabase.from("payment_settings").select("payment_phone,payment_methods,buyer_instructions,updated_at").eq("id",1).single();
+      if(error)throw error;
+      setPaymentPhone(data.payment_phone??"");
+      setPaymentMethods((data.payment_methods??[]).join("\\n"));
+      setPaymentInstructions(data.buyer_instructions??"");
+      setPaymentSettingsMessage(data.updated_at?"Загружены действующие реквизиты.":"");
+    }catch{setPaymentSettingsError("Не удалось загрузить настройки оплаты. Проверьте применение миграции 008.");}
+    finally{setPaymentSettingsLoading(false);}
+  };
+  const savePaymentSettings = async()=>{
+    if(!supabase||paymentSettingsSaving)return;
+    const methods=paymentMethods.split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);
+    if(!paymentPhone.trim()||methods.length===0||!paymentInstructions.trim()){
+      setPaymentSettingsError("Заполните номер, хотя бы один способ оплаты и инструкцию покупателю.");return;
+    }
+    setPaymentSettingsSaving(true);setPaymentSettingsError("");setPaymentSettingsMessage("");
+    try{
+      const {error}=await supabase.rpc("owner_save_payment_settings",{
+        p_payment_phone:paymentPhone.trim(),p_payment_methods:methods,p_buyer_instructions:paymentInstructions.trim()
+      });
+      if(error)throw error;
+      setPaymentSettingsMessage("Настройки сохранены. Новые инструкции будут использоваться при подтверждении следующих заказов.");
+    }catch{setPaymentSettingsError("Не удалось сохранить настройки. Проверьте права владельца и миграцию 008.");}
+    finally{setPaymentSettingsSaving(false);}
+  };
+  useEffect(()=>{if(activeAdminSection==="payments"&&!paymentSettingsLoading&&!paymentPhone)void loadPaymentSettings();},[activeAdminSection]);
   const loadStats = async()=>{
     if(!supabase){setStatsError("Нет подключения к Supabase.");setStatsLoading(false);return;}
     setStatsLoading(true);setStatsError("");
@@ -2083,7 +2120,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <div className="admin-section-nav">
       {activeAdminSection!=="overview"&&<button className="button button-outline small" onClick={()=>setActiveAdminSection("overview")}>← Все разделы</button>}
       {activeAdminSection==="overview"?<div className="admin-section-grid">
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("payments")}><span className="admin-section-icon"><ShieldCheck size={21}/></span><b>Настройки оплаты</b><small>Реквизиты и способы оплаты</small></button>\n        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><span className="admin-section-icon"><Send size={21}/></span><b>Рассылка</b><small>Массовые и личные сообщения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("customers")}><span className="admin-section-icon"><Users size={21}/></span><b>Покупатели</b><small>Профили и Telegram</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
@@ -2093,8 +2130,24 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы промокодов</b><small>Покупки и отправка кодов</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("public_names")}><span className="admin-section-icon"><Users size={21}/></span><b>Модерация имён</b><small>Публичные имена для розыгрышей</small></button>
-      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_offers:<Ticket size={19}/>,partner_orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_offers:"Каталог партнёров",partner_orders:"Заказы промокодов",reviews:"Отзывы",public_names:"Модерация имён"} as Record<string,string>)[activeAdminSection]}</h2>}
+      </div>:<h2 className="admin-section-page-title"><span className="admin-section-icon admin-section-title-icon">{({telegram:<Bell size={19}/>,broadcast:<Send size={19}/>,customers:<Users size={19}/>,suppliers:<Truck size={19}/>,promos:<Ticket size={19}/>,orders:<ShoppingBag size={19}/>,partner_offers:<Ticket size={19}/>,partner_orders:<ShoppingBag size={19}/>,reviews:<Star size={19}/>,public_names:<Users size={19}/>,payments:<ShieldCheck size={19}/>} as Record<string,React.ReactNode>)[activeAdminSection]}</span>{({telegram:"Telegram-уведомления",broadcast:"Рассылка",customers:"Покупатели",suppliers:"Поставщики",promos:"Промокоды",orders:"Заказы",partner_offers:"Каталог партнёров",partner_orders:"Заказы промокодов",reviews:"Отзывы",public_names:"Модерация имён",payments:"Настройки оплаты"} as Record<string,string>)[activeAdminSection]}</h2>}
     </div>
+    <details open={activeAdminSection==="payments"} style={{display:activeAdminSection==="payments"?"":"none"}} className="admin-section">
+      <summary><span><b>Настройки оплаты</b><small>Реквизиты, доступные способы и текст покупателю</small></span><span className="admin-section-count"><ShieldCheck size={16}/></span></summary>
+      <div className="help-block admin-editor">
+        <p className="hint">Эти данные попадут в уведомление покупателя, когда вы переведёте заказ в статус «Ожидает оплаты». Изменения не меняют уже отправленные уведомления.</p>
+        {paymentSettingsLoading&&<p className="hint">Загружаем настройки…</p>}
+        <label className="admin-field">Номер для оплаты<input className="admin-input" value={paymentPhone} onChange={e=>setPaymentPhone(e.target.value)} maxLength={40} placeholder="Телефон или номер карты"/></label>
+        <label className="admin-field">Способы оплаты — по одному на строку<textarea className="admin-input" rows={5} value={paymentMethods} onChange={e=>setPaymentMethods(e.target.value)} maxLength={1000}/></label>
+        <label className="admin-field">Инструкция после оплаты<textarea className="admin-input" rows={7} value={paymentInstructions} onChange={e=>setPaymentInstructions(e.target.value)} maxLength={1500}/></label>
+        {paymentSettingsError&&<p className="admin-message admin-error" role="alert">{paymentSettingsError}</p>}
+        {paymentSettingsMessage&&<p className="admin-message" role="status">{paymentSettingsMessage}</p>}
+        <div className="admin-actions">
+          <button className="button button-outline" disabled={paymentSettingsLoading||paymentSettingsSaving} onClick={()=>void loadPaymentSettings()}>Обновить</button>
+          <button className="button button-primary" disabled={paymentSettingsLoading||paymentSettingsSaving||!paymentPhone.trim()||!paymentMethods.trim()||!paymentInstructions.trim()} onClick={()=>void savePaymentSettings()}>{paymentSettingsSaving?"Сохраняем…":"Сохранить настройки оплаты"}</button>
+        </div>
+      </div>
+    </details>
     <details open={activeAdminSection==="telegram"} style={{display:activeAdminSection==="telegram"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)ensureSectionLoaded("telegram");}}>
       <summary><span><b>Telegram-уведомления</b><small>Подключение webhook бота</small></span><span className="admin-section-count"><Bell size={16}/></span></summary>
       <div className="help-block admin-editor">
