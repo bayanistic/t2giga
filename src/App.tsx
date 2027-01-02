@@ -1109,20 +1109,25 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
 }
 function PartnerOrdersAdmin({active}:{active:boolean}) {
   const [orders,setOrders]=useState<any[]>([]);
+  const [refunds,setRefunds]=useState<Record<string,any>>({});
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const labels:Record<string,string>={reserved:"Создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",transferring:"Готовится отправка",completed:"Завершён",cancelled:"Отменён",expired:"Закрыт владельцем",refunded:"Возвращён"};
-  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled"],awaiting_payment:["paid","cancelled"],paid:["transferring","cancelled"],transferring:["completed"]};
+  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled"],awaiting_payment:["paid","cancelled"],paid:["transferring","cancelled"],transferring:["completed","cancelled"]};
   const load=async()=>{
     if(!supabase)return;
     setLoading(true);setError("");
     try{
-      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
+      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,received_amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
-      const rows=data??[];const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
+      const rows=data??[];
+      const {data:refundRows,error:refundError}=await supabase.from("partner_order_refunds").select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at").in("order_id",rows.map((item:any)=>item.id));
+      if(refundError)throw refundError;
+      setRefunds(Object.fromEntries((refundRows??[]).map((item:any)=>[item.order_id,item])));
+      const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
       const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
       if(profiles.error)throw profiles.error;
       const map=Object.fromEntries((profiles.data??[]).map((profile:any)=>[profile.id,profile]));
@@ -1134,10 +1139,18 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
   const changeStatus=async(order:any,target:string)=>{
     if(!supabase||busy)return;
     let reason="";
+    let receivedAmount:number|null=null;
     if(target==="cancelled"){reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();if(!reason)return;if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}}
+    if(target==="paid"){
+      const raw=(window.prompt("Введите фактически полученную сумму в рублях (например, 500 или 500,50):")??"").trim().replace(",",".");
+      const match=raw.match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+      if(!match){setError("Укажите фактически полученную сумму в рублях с точностью до копеек.");return;}
+      receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+      if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0){setError("Сумма оплаты должна быть больше нуля.");return;}
+    }
     setBusy(order.id);setError("");setNotice("");
     try{
-      const {error}=await supabase.rpc("owner_update_partner_order_status",{p_order_id:order.id,p_new_status:target,p_reason:reason||null});
+      const {error}=await supabase.rpc("owner_update_partner_order_status",{p_order_id:order.id,p_new_status:target,p_reason:reason||null,p_received_amount_kopecks:receivedAmount});
       if(error)throw error;
       let delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});
       if(delivery.error||delivery.data?.delivery==="failed"){await new Promise(resolve=>setTimeout(resolve,1000));delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});}
@@ -1145,6 +1158,22 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       setNotice(result==="not_linked"?"Статус сохранён. Покупатель не подключил бота; уведомление доступно в приложении.":delivery.error||result==="failed"?"Статус сохранён, но Telegram не доставил уведомление. Можно повторить позже.":"Статус заказа обновлён. Покупатель уведомлён.");
       await load();
     }catch{setError("Не удалось изменить статус заказа. Проверьте соединение и повторите.");}
+    finally{setBusy("");}
+  };
+  const completePartnerRefund=async(order:any)=>{
+    const refund=refunds[order.id];
+    if(!supabase||busy||!refund||refund.status!=="pending")return;
+    const confirmation=(window.prompt("Укажите подтверждение фактического возврата (например, ID банковской операции):")??"").trim();
+    if(confirmation.length<3||confirmation.length>500){setError("Нужно указать подтверждение возврата длиной от 3 до 500 символов.");return;}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("owner_mark_partner_order_refund_completed",{p_order_id:order.id,p_confirmation:confirmation});
+      if(error)throw error;
+      let delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:"refunded"}});
+      if(delivery.error||delivery.data?.delivery==="failed"){await new Promise(resolve=>setTimeout(resolve,1000));delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:"refunded"}});}
+      setNotice(delivery.error||delivery.data?.delivery==="failed"?"Возврат отмечен выполненным. Telegram-уведомление не доставлено; его можно повторить.":"Возврат подтверждён, покупатель уведомлён.");
+      await load();
+    }catch{setError("Не удалось подтвердить возврат. Проверьте подтверждение и повторите.");}
     finally{setBusy("");}
   };
   const retryOwnerAlert=async(order:any)=>{
@@ -1175,7 +1204,10 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
           {order.valid_until&&<p className="hint">Акция действует до {String(order.valid_until).split("-").reverse().join(".")}</p>}
           <p className="hint">Покупатель: {order.customer?.display_name||"Без имени"} · {order.customer?.telegram_username?"@"+order.customer.telegram_username:"Telegram не указан"} · {publicId("USR",order.customer?.public_number??0)}</p>
           <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
+          {order.received_amount_kopecks!=null&&<p className="hint">Фактически получено: {money(Number(order.received_amount_kopecks)/100)}</p>}
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
+          {refunds[order.id]?.status==="pending"&&<div className="admin-message admin-error"><b>Ожидает ручного возврата: {money(Number(refunds[order.id].amount_kopecks)/100)}</b><p className="hint">Укажите подтверждение банковской операции после фактического возврата покупателю.</p><button className="button button-primary small" disabled={!!busy} onClick={()=>void completePartnerRefund(order)}>{busy===order.id?"Сохраняем…":"Подтвердить выполненный возврат"}</button></div>}
+          {refunds[order.id]?.status==="completed"&&<p className="hint">Возврат подтверждён: {money(Number(refunds[order.id].amount_kopecks)/100)} · {refunds[order.id].refund_confirmation}</p>}
           {order.status==="transferring"&&<div className="admin-message">Отправьте код покупателю в Telegram. После отправки отметьте заказ завершённым.</div>}
           {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||(order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent")} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent"?"Уведомления отправлены":order.owner_telegram_delivery_status==="sent"?"Повторить уведомление покупателю":"Повторить уведомления"}</button>}
           {order.status!=="reserved"&&<button className="button button-outline small" disabled={!!busy} onClick={()=>void retryStatusAlert(order)}>{busy===order.id?"Отправляем…":"Повторить уведомление о статусе"}</button>}
