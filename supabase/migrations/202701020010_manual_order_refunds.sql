@@ -182,8 +182,10 @@ begin
     when 'completed' then 'Передача гигабайтов завершена. Спасибо за покупку!'
     when 'cancelled' then 'Заказ отменён владельцем.' || E'\n' ||
       'Причина: ' || btrim(p_reason) || '.' || E'\n' ||
-      case when v_order.status in ('paid', 'transferring')
+      case when v_order.status in ('paid', 'transferring') and v_order.amount_kopecks > 0
         then 'Создан полный возврат на сумму ' || v_amount_text || ' ₽. Возврат будет выполнен вручную; мы уведомим вас после подтверждения.' || E'\n'
+        when v_order.status in ('paid', 'transferring')
+        then 'По заказу не было получено оплаты, денежный возврат не требуется.' || E'\n'
         else '' end ||
       'Резерв освобождён.' || E'\n' ||
       'Вы можете создать новый заказ в приложении T2 Giga.'
