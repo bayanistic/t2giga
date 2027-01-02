@@ -1053,24 +1053,29 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   };
   const remove=async(offer:any)=>{
     if(!supabase||saving)return;
-    const confirmed=window.confirm(`Убрать «${offer.title}» от партнёра ${offer.partner_name}? Если по предложению уже есть заказы, запись будет только снята с публикации, а история заказов сохранится.`);
+    const confirmed=window.confirm(`Удалить акцию «${offer.title}» от партнёра ${offer.partner_name} вместе со всеми связанными тестовыми заказами? Действие необратимо.`);
     if(!confirmed)return;
     setSaving(true);setError("");setNotice("");
     try{
-      const usage=await supabase.from("partner_orders").select("id",{count:"exact",head:true}).eq("offer_id",offer.id);
-      if(usage.error)throw usage.error;
-      if((usage.count??0)>0){
-        const {error}=await supabase.from("partner_offers").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",offer.id);
-        if(error)throw error;
-        setNotice(`Предложение «${offer.title}» снято с публикации. Есть связанные заказы — запись и история сохранены.`);
-      }else{
-        const {error}=await supabase.from("partner_offers").delete().eq("id",offer.id);
-        if(error)throw error;
-        if(editingId===offer.id)reset();
-        setNotice(`Предложение «${offer.title}» удалено.`);
-      }
+      const {error}=await supabase.from("partner_offers").delete().eq("id",offer.id);
+      if(error)throw error;
+      if(editingId===offer.id)reset();
+      setNotice(`Акция «${offer.title}» и связанные заказы удалены.`);
       await load();
-    }catch{setError("Не удалось удалить или архивировать предложение. Проверьте права владельца и повторите попытку.");}
+    }catch{setError("Не удалось удалить акцию и связанные заказы. Проверьте, что применена миграция очистки партнёрских заказов.");}
+    finally{setSaving(false);}
+  };
+  const clearTestOrders=async()=>{
+    if(!supabase||saving)return;
+    const confirmed=window.confirm("Удалить ВСЕ заказы по акциям партнёров из базы и связанные с ними уведомления? Обычные заказы на гигабайты и сами акции не затрагиваются. Действие необратимо.");
+    if(!confirmed)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabase.rpc("owner_clear_partner_test_orders");
+      if(error)throw error;
+      const count=typeof data==="number"?data:Number(data?.deleted_count??0);
+      setNotice(`Очистка завершена. Удалено заказов: ${count}.`);
+    }catch{setError("Не удалось очистить заказы. Убедитесь, что миграция очистки партнёрских заказов применена.");}
     finally{setSaving(false);}
   };
   const filteredOffers=offers.filter(offer=>{
@@ -1109,6 +1114,7 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
       
       <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
       <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
+      <div className="partner-admin-cleanup"><div><b>Тестовые заказы</b><span>Удаляет все заказы по акциям партнёров и связанные уведомления. Каталог акций остаётся.</span></div><button className="button button-outline small partner-admin-delete" disabled={saving} onClick={()=>void clearTestOrders()}>{saving?"Выполняется…":"Очистить все заказы"}</button></div>
       <div className="partner-admin-list-heading"><div><h3 className="section-heading">Каталог акций</h3><span>{offers.length} предложений · {offers.filter(item=>item.is_active).length} опубликовано</span></div></div>
       <label className="admin-field partner-admin-search">Поиск по партнёру или названию<input className="field admin-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Например, Лента или скидка"/></label>
       <div className="partner-admin-filters">
