@@ -1564,8 +1564,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setRefundsLoading(true);setRefundsError("");
     try{
       const {data,error}=await supabase.from("order_refunds")
-        .select("id,order_id,customer_id,amount_kopecks,cancellation_reason,status,created_at")
-        .eq("status","pending").order("created_at",{ascending:true}).limit(200);
+        .select("id,order_id,customer_id,amount_kopecks,cancellation_reason,status,refund_confirmation,created_at,completed_at")
+        .order("created_at",{ascending:false}).limit(200);
       if(error)throw error;
       const rows=data??[];
       const ids=[...new Set(rows.map((item:any)=>item.order_id))];
@@ -2181,7 +2181,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("promos")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Промокоды</b><small>Скидки и назначения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы</b><small>В работе и архив</small></button>
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("refunds")}><span className="admin-section-icon"><ClipboardList size={21}/></span><b>Возвраты</b><small>Ожидающие ручные возвраты</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("refunds")}><span className="admin-section-icon"><ClipboardList size={21}/></span><b>Возвраты</b><small>Ручные возвраты и история исполнения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_offers")}><span className="admin-section-icon"><Ticket size={21}/></span><b>Каталог партнёров</b><small>Предложения, цены и обложки</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("partner_orders")}><span className="admin-section-icon"><ShoppingBag size={21}/></span><b>Заказы промокодов</b><small>Покупки и отправка кодов</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("reviews")}><span className="admin-section-icon"><Star size={21}/></span><b>Отзывы</b><small>Модерация и публикация</small></button>
@@ -2205,17 +2205,19 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       </div>
     </details>
     <details open={activeAdminSection==="refunds"} style={{display:activeAdminSection==="refunds"?"":"none"}} className="admin-section" onToggle={e=>{if(e.currentTarget.open)void loadRefunds();}}>
-      <summary><span><b>Возвраты</b><small>Полный возврат по оплаченным заказам, отменённым владельцем</small></span><span className="admin-section-count"><ClipboardList size={16}/></span></summary>
+      <summary><span><b>Возвраты</b><small>Ожидающие и выполненные возвраты по отменённым заказам</small></span><span className="admin-section-count"><ClipboardList size={16}/></span></summary>
       <div className="help-block admin-editor">
-        <p className="hint">В списке только возвраты, которые ещё не подтверждены. Сначала выполните полный перевод покупателю вне приложения, затем укажите идентификатор операции или другое проверяемое подтверждение. До этого заказ остаётся «Отменён», а не «Возвращён».</p>
-        <div className="admin-orders-heading"><b>Ожидают возврата: {refunds.length}</b><button className="button button-outline small" onClick={()=>void loadRefunds()} disabled={refundsLoading}>{refundsLoading?"Обновляем…":"Обновить"}</button></div>
+        <p className="hint">Сначала выполните полный перевод покупателю вне приложения. Затем укажите идентификатор операции или другое проверяемое подтверждение. До подтверждения возврата заказ остаётся «Отменён», после подтверждения — «Возвращён». Здесь сохраняется и история исполненных возвратов.</p>
+        <div className="admin-orders-heading"><b>Записей о возвратах: {refunds.length} · ожидают: {refunds.filter(item=>item.status==="pending").length}</b><button className="button button-outline small" onClick={()=>void loadRefunds()} disabled={refundsLoading}>{refundsLoading?"Обновляем…":"Обновить"}</button></div>
         {refundsError&&<p className="admin-message admin-error" role="alert">{refundsError}</p>}
         {refundsLoading?<p className="hint">Загружаем возвраты…</p>:refunds.length===0?<p className="hint">Нет возвратов, ожидающих исполнения.</p>:<div className="admin-order-list">{refunds.map(refund=><article className="admin-order-card" key={refund.id}>
-          <div className="admin-orders-heading"><div><b>{refund.order?.public_number?publicId("ORD",refund.order.public_number):"Заказ"}</b><p className="hint">{refund.order?.gigabytes??"—"} ГБ · {money(refund.amount_kopecks/100)} · отменён {new Date(refund.created_at).toLocaleString("ru-RU")}</p></div><span className="status-pill">Ожидает возврата</span></div>
+          <div className="admin-orders-heading"><div><b>{refund.order?.public_number?publicId("ORD",refund.order.public_number):"Заказ"}</b><p className="hint">{refund.order?.gigabytes??"—"} ГБ · {money(refund.amount_kopecks/100)} · отменён {new Date(refund.created_at).toLocaleString("ru-RU")}</p></div><span className="status-pill">{refund.status==="completed"?"Возвращён":"Ожидает возврата"}</span></div>
           <p className="hint">Причина отмены: {refund.cancellation_reason}</p>
-          <label className="admin-field">Подтверждение фактического возврата<textarea className="admin-input" rows={2} maxLength={500} value={refundConfirmationInputs[refund.order_id]??""} onChange={e=>setRefundConfirmationInputs(old=>({...old,[refund.order_id]:e.target.value}))} placeholder="Например: перевод по операции №…"/></label>
-          {refundMessages[refund.order_id]&&<p className="hint" role="status">{refundMessages[refund.order_id]}</p>}
-          <button className="button button-primary small" disabled={refundCompletingId===refund.order_id||(refundConfirmationInputs[refund.order_id]??"").trim().length<3} onClick={()=>void completeRefund(refund)}>{refundCompletingId===refund.order_id?"Сохраняем…":"Подтвердить выполненный возврат"}</button>
+          {refund.status==="completed"?<p className="hint">Подтверждение: {refund.refund_confirmation} · выполнен {refund.completed_at?new Date(refund.completed_at).toLocaleString("ru-RU"):"—"}</p>:<>
+            <label className="admin-field">Подтверждение фактического возврата<textarea className="admin-input" rows={2} maxLength={500} value={refundConfirmationInputs[refund.order_id]??""} onChange={e=>setRefundConfirmationInputs(old=>({...old,[refund.order_id]:e.target.value}))} placeholder="Например: перевод по операции №…"/></label>
+            {refundMessages[refund.order_id]&&<p className="hint" role="status">{refundMessages[refund.order_id]}</p>}
+            <button className="button button-primary small" disabled={refundCompletingId===refund.order_id||(refundConfirmationInputs[refund.order_id]??"").trim().length<3} onClick={()=>void completeRefund(refund)}>{refundCompletingId===refund.order_id?"Сохраняем…":"Подтвердить выполненный возврат"}</button>
+          </>}
         </article>)}</div>}
       </div>
     </details>
