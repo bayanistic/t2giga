@@ -1591,7 +1591,14 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         p_order_id:refund.order_id,p_refund_confirmation:confirmation
       });
       if(error)throw error;
-      setRefundMessages(old=>({...old,[refund.order_id]:"Возврат отмечен выполненным. Покупатель получит уведомление."}));
+      let deliveryMessage="Возврат отмечен выполненным. Уведомление доступно покупателю в приложении.";
+      try{
+        const delivery=await supabase.functions.invoke("send-order-notification",{body:{orderId:refund.order_id,status:"refunded"}});
+        if(delivery.error||delivery.data?.delivery==="failed")deliveryMessage+=" Telegram не доставил сообщение; повторите отправку из истории уведомлений заказа.";
+        else if(delivery.data?.delivery==="not_linked")deliveryMessage+=" Покупатель не подключил Telegram-бота.";
+        else if(delivery.data?.delivery==="sent")deliveryMessage+=" Telegram-уведомление отправлено.";
+      }catch{deliveryMessage+=" Не удалось проверить доставку Telegram.";}
+      setRefundMessages(old=>({...old,[refund.order_id]:deliveryMessage}));
       setRefundConfirmationInputs(old=>({...old,[refund.order_id]:""}));
       await loadRefunds();
       void loadOrders();
