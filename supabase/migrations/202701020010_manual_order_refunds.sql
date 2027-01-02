@@ -206,7 +206,7 @@ begin
     when 'completed' then 'Передача гигабайтов завершена. Спасибо за покупку!'
     when 'cancelled' then 'Заказ отменён владельцем.' || E'\n' ||
       'Причина: ' || btrim(p_reason) || '.' || E'\n' ||
-      case when v_order.status in ('paid', 'transferring') and v_order.amount_kopecks > 0
+      case when v_order.status in ('paid', 'transferring') and coalesce(v_order.received_amount_kopecks, 0) > 0
         then 'Создан полный возврат на сумму ' || v_refund_amount_text || ' ₽ (вся полученная сумма, включая переплату). Возврат будет выполнен вручную; мы уведомим вас после подтверждения.' || E'\n'
         when v_order.status in ('paid', 'transferring')
         then 'Зафиксированная сумма оплаты равна нулю, денежный возврат не требуется.' || E'\n'
