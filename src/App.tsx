@@ -1115,7 +1115,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const labels:Record<string,string>={reserved:"Создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",transferring:"Готовится отправка",completed:"Завершён",cancelled:"Отменён",expired:"Закрыт владельцем",refunded:"Возвращён"};
-  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled","expired"],awaiting_payment:["paid","cancelled","expired"],paid:["transferring","cancelled"],transferring:["completed"]};
+  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled"],awaiting_payment:["paid","cancelled"],paid:["transferring","cancelled"],transferring:["completed"]};
   const load=async()=>{
     if(!supabase)return;
     setLoading(true);setError("");
