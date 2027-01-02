@@ -2495,6 +2495,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
 function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticated:boolean}) {
   const [orders,setOrders] = useState<any[]>([]);
   const [partnerOrders,setPartnerOrders] = useState<any[]>([]);
+  const [orderRefunds,setOrderRefunds] = useState<Record<string,any>>({});
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey] = useState(0);
@@ -2515,20 +2516,25 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);}return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
-        const [ordersResult,partnerResult]=await Promise.all([
+        const [ordersResult,partnerResult,refundResult]=await Promise.all([
           supabase.from("orders")
             .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
           supabase.from("partner_orders")
             .select("id,public_number,partner_name,offer_title,amount_kopecks,valid_until,status,created_at")
+            .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
+          supabase.from("order_refunds")
+            .select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100)
         ]);
         if(ordersResult.error)throw ordersResult.error;
         if(partnerResult.error)throw partnerResult.error;
+        if(refundResult.error)throw refundResult.error;
         const rows=ordersResult.data??[];
         if(active){
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
           setPartnerOrders(partnerResult.data??[]);
+          setOrderRefunds(Object.fromEntries((refundResult.data??[]).map((refund:any)=>[refund.order_id,refund])));
         }
       } catch(error) {
         if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
@@ -2615,6 +2621,13 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             <div className="admin-order-top"><b>{publicId("ORD",order.public_number)}</b><span>{labels[order.status]??order.status}</span></div>
             <div className="admin-order-meta"><span>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</span><span>{money(order.amount_kopecks/100)}</span></div>
             <p className="hint">Создан: {created.toLocaleString("ru-RU")}</p>
+            {orderRefunds[order.id]&&<div className="admin-message">
+              <b>Возврат оплаты</b>
+              <p>Сумма к возврату: {money(orderRefunds[order.id].amount_kopecks/100)}{orderRefunds[order.id].overpayment_kopecks>0?" (включая переплату "+money(orderRefunds[order.id].overpayment_kopecks/100)+")":""}.</p>
+              <p>{orderRefunds[order.id].status==="completed"?"Владелец подтвердил фактический перевод возврата.":"Возврат ожидает ручного выполнения владельцем."}</p>
+              {orderRefunds[order.id].refund_confirmation&&<p className="hint">Подтверждение перевода: {orderRefunds[order.id].refund_confirmation}</p>}
+              {orderRefunds[order.id].completed_at&&<p className="hint">Дата возврата: {new Date(orderRefunds[order.id].completed_at).toLocaleString("ru-RU")}</p>}
+            </div>}
             {reserveActive&&<p className="hint">Резерв сохраняется до обработки заказа владельцем. Само по себе время не приводит к отмене заказа.</p>}
             {order.status==="awaiting_payment"&&<div className="admin-message">Владелец подтвердил заказ. Откройте раздел «Уведомления» или сообщение от @T2Gigabot: там указаны сумма, способы оплаты и номер для оплаты. После перевода отправьте в поддержку скриншот оплаты, название банка и номер телефона T2 для получения гигабайтов. Не оплачивайте по устаревшим сообщениям — сверьте номер и сумму с уведомлением по этому заказу. <a href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Написать в поддержку</a>.</div>}
             {order.status==="reserved"&&<p className="hint">Заказ создан и зарезервирован. Дождитесь подтверждения владельцем — после него инструкции по оплате появятся в уведомлениях.</p>}
