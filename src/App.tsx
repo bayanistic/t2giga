@@ -2120,7 +2120,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     <div className="admin-section-nav">
       {activeAdminSection!=="overview"&&<button className="button button-outline small" onClick={()=>setActiveAdminSection("overview")}>← Все разделы</button>}
       {activeAdminSection==="overview"?<div className="admin-section-grid">
-        <button className="admin-section-card" onClick={()=>setActiveAdminSection("payments")}><span className="admin-section-icon"><ShieldCheck size={21}/></span><b>Настройки оплаты</b><small>Реквизиты и способы оплаты</small></button>\n        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("payments")}><span className="admin-section-icon"><ShieldCheck size={21}/></span><b>Настройки оплаты</b><small>Реквизиты и способы оплаты</small></button>
+        <button className="admin-section-card" onClick={()=>setActiveAdminSection("telegram")}><span className="admin-section-icon"><Bell size={21}/></span><b>Telegram-уведомления</b><small>Подключение бота</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("broadcast")}><span className="admin-section-icon"><Send size={21}/></span><b>Рассылка</b><small>Массовые и личные сообщения</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("customers")}><span className="admin-section-icon"><Users size={21}/></span><b>Покупатели</b><small>Профили и Telegram</small></button>
         <button className="admin-section-card" onClick={()=>setActiveAdminSection("suppliers")}><span className="admin-section-icon"><Truck size={21}/></span><b>Поставщики</b><small>Цены и остатки</small></button>
