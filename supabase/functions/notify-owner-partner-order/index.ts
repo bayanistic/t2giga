@@ -25,7 +25,7 @@ async function sendTelegram(token: string, chatId: number, message: string) {
 }
 
 async function deliver(
-  admin: ReturnType<typeof createClient>,
+  admin: ReturnType<typeof createClient<any>>,
   token: string | undefined,
   orderId: string,
   audience: "owner" | "buyer",
