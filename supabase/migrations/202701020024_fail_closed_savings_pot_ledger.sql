@@ -13,7 +13,8 @@ begin
     'public.owner_set_order_received_amount(uuid, integer)'::regprocedure
   );
 
-  v_old := 'set balance_kopecks = greatest(0, balance_kopecks + v_new_overpayment - v_contribution.amount_kopecks)';
+  v_old := 'update public.savings_pot_cycles
+      set balance_kopecks = greatest(0, balance_kopecks + v_new_overpayment - v_contribution.amount_kopecks)';
   v_new := 'if v_cycle.balance_kopecks < v_contribution.amount_kopecks then
         raise exception ''Savings pot balance is below the contribution being adjusted''
           using errcode = ''23514'';
@@ -37,7 +38,8 @@ begin
     'public.owner_mark_order_refund_completed(uuid, text)'::regprocedure
   );
 
-  v_old := 'set balance_kopecks = greatest(0, balance_kopecks - v_contribution.amount_kopecks)';
+  v_old := 'update public.savings_pot_cycles
+        set balance_kopecks = greatest(0, balance_kopecks - v_contribution.amount_kopecks)';
   v_new := 'if v_cycle.balance_kopecks < v_contribution.amount_kopecks then
           raise exception ''Savings pot balance is below the contribution being reversed''
             using errcode = ''23514'';
