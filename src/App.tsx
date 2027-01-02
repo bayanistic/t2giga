@@ -1564,7 +1564,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     setRefundsLoading(true);setRefundsError("");
     try{
       const {data,error}=await supabase.from("order_refunds")
-        .select("id,order_id,customer_id,amount_kopecks,cancellation_reason,status,refund_confirmation,created_at,completed_at")
+        .select("id,order_id,customer_id,amount_kopecks,overpayment_kopecks,savings_pot_reversal_status,savings_pot_cycle_id,cancellation_reason,status,refund_confirmation,created_at,completed_at")
         .order("created_at",{ascending:false}).limit(200);
       if(error)throw error;
       const rows=data??[];
@@ -2211,9 +2211,9 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
         <div className="admin-orders-heading"><b>Записей о возвратах: {refunds.length} · ожидают: {refunds.filter(item=>item.status==="pending").length}</b><button className="button button-outline small" onClick={()=>void loadRefunds()} disabled={refundsLoading}>{refundsLoading?"Обновляем…":"Обновить"}</button></div>
         {refundsError&&<p className="admin-message admin-error" role="alert">{refundsError}</p>}
         {refundsLoading?<p className="hint">Загружаем возвраты…</p>:refunds.length===0?<p className="hint">Нет возвратов, ожидающих исполнения.</p>:<div className="admin-order-list">{refunds.map(refund=><article className="admin-order-card" key={refund.id}>
-          <div className="admin-orders-heading"><div><b>{refund.order?.public_number?publicId("ORD",refund.order.public_number):"Заказ"}</b><p className="hint">{refund.order?.gigabytes??"—"} ГБ · {money(refund.amount_kopecks/100)} · отменён {new Date(refund.created_at).toLocaleString("ru-RU")}</p></div><span className="status-pill">{refund.status==="completed"?"Возвращён":"Ожидает возврата"}</span></div>
+          <div className="admin-orders-heading"><div><b>{refund.order?.public_number?publicId("ORD",refund.order.public_number):"Заказ"}</b><p className="hint">{refund.order?.gigabytes??"—"} ГБ · возврат {money(refund.amount_kopecks/100)}{refund.overpayment_kopecks>0?` (переплата ${money(refund.overpayment_kopecks/100)})`:""} · отменён {new Date(refund.created_at).toLocaleString("ru-RU")}</p></div><span className="status-pill">{refund.status==="completed"?"Возвращён":"Ожидает возврата"}</span></div>
           <p className="hint">Причина отмены: {refund.cancellation_reason}</p>
-          {refund.status==="completed"?<p className="hint">Подтверждение: {refund.refund_confirmation} · выполнен {refund.completed_at?new Date(refund.completed_at).toLocaleString("ru-RU"):"—"}</p>:<>
+          {refund.status==="completed"?<p className="hint">Подтверждение: {refund.refund_confirmation} · выполнен {refund.completed_at?new Date(refund.completed_at).toLocaleString("ru-RU"):"—"}</p>{refund.savings_pot_reversal_status==="reversed"?<p className="hint">Переплата исключена из активной «Копилки».</p>:refund.savings_pot_reversal_status==="already_drawn"?<p className="hint">Взнос уже вошёл в завершённый розыгрыш; полный возврат профинансирован отдельно владельцем.</p>:null}:<>
             <label className="admin-field">Подтверждение фактического возврата<textarea className="admin-input" rows={2} maxLength={500} value={refundConfirmationInputs[refund.order_id]??""} onChange={e=>setRefundConfirmationInputs(old=>({...old,[refund.order_id]:e.target.value}))} placeholder="Например: перевод по операции №…"/></label>
             {refundMessages[refund.order_id]&&<p className="hint" role="status">{refundMessages[refund.order_id]}</p>}
             <button className="button button-primary small" disabled={refundCompletingId===refund.order_id||(refundConfirmationInputs[refund.order_id]??"").trim().length<3} onClick={()=>void completeRefund(refund)}>{refundCompletingId===refund.order_id?"Сохраняем…":"Подтвердить выполненный возврат"}</button>
