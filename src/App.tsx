@@ -2422,7 +2422,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
               <div><span>Номер поставщика</span><b>{publicId("SUP",supplier?.publicNumber??0,4)}</b></div>
               <div><span>Номер пакета</span><b>{publicId("PKG",pack?.publicNumber??0,4)}</b></div>
               <div><span>Создан</span><b>{new Date(order.created_at).toLocaleString("ru-RU")}</b></div>
-              <div className="admin-payment-entry">
+              {["awaiting_payment","paid","transferring"].includes(order.status)&&<div className="admin-payment-entry">
                 <label className="admin-field">Получено от покупателя, ₽
                   <input className="admin-input" type="text" inputMode="decimal"
                     value={receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":(order.received_amount_kopecks/100).toFixed(2))}
@@ -2438,7 +2438,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
                   {savingReceivedAmount===order.id?"Сохраняем…":"Сохранить полученную сумму"}
                 </button>
                 {receivedAmountMessages[order.id]&&<p className="hint" role="status">{receivedAmountMessages[order.id]}</p>}
-              </div>
+              </div>}
             </div>}
             {expanded&&order.status==="reserved"&&<div className="admin-order-actions">
               <button className="button button-outline small" disabled={retryingInitialOrderAlert===order.id} onClick={()=>void retryInitialOrderAlert(order)}>
