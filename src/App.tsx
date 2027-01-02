@@ -1176,7 +1176,7 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
     const current=order.received_amount_kopecks==null?"":(Number(order.received_amount_kopecks)/100).toFixed(2);
     const raw=(window.prompt("Укажите фактически полученную сумму в рублях (например, 500 или 500,50):",current)??"").trim().replace(",",".");
     if(!raw)return;
-    const match=raw.match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+    const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
     if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
     const amount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
     if(!Number.isSafeInteger(amount)||amount<=0||amount>2147483647){setError("Сумма должна быть положительной и не превышать допустимый предел.");return;}
