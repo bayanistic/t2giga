@@ -150,7 +150,11 @@ export default function App() {
         }
       } catch (error) {
         if (active) {
-          setAuthError(error instanceof Error ? "внутренняя ошибка" : "Не удалось войти через Telegram.");
+          const detail = error instanceof Error ? error.message : "";
+          console.error("Telegram authentication failed.");
+          setAuthError(/устарела|заново|войдите/i.test(detail)
+            ? "Сессия Telegram устарела. Закройте мини-приложение и откройте его снова через бота @T2_Giga."
+            : "Не удалось войти через Telegram. Проверьте подключение и повторите вход.");
           setAuthStatus("error");
         }
       }
