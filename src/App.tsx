@@ -2524,15 +2524,21 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
           supabase.from("partner_orders")
-            .select("id,public_number,partner_name,offer_title,amount_kopecks,valid_until,status,created_at")
+            .select("id,public_number,partner_name,offer_title,amount_kopecks,received_amount_kopecks,valid_until,status,created_at")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100)
         ]);
         if(ordersResult.error)throw ordersResult.error;
         if(partnerResult.error)throw partnerResult.error;
-        const rows=ordersResult.data??[];
+        const partnerRows=partnerResult.data??[];
+        const {data:refundRows,error:refundError}=await supabase.from("partner_order_refunds")
+          .select("order_id,amount_kopecks,status,refund_confirmation,completed_at")
+          .in("order_id",partnerRows.map((item:any)=>item.id));
+        if(refundError)throw refundError;
+        const refundMap=Object.fromEntries((refundRows??[]).map((item:any)=>[item.order_id,item]));
         if(active){
+          const rows=ordersResult.data??[];
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
-          setPartnerOrders(partnerResult.data??[]);
+          setPartnerOrders(partnerRows.map((order:any)=>({...order,refund:refundMap[order.id]??null})));
         }
       } catch(error) {
         if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
@@ -2606,7 +2612,8 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         {order.status==="paid"&&<p className="hint">Оплата подтверждена. Владелец подготовит и отправит промокод вам в личные сообщения Telegram.</p>}
         {order.status==="transferring"&&<p className="hint">Владелец готовит отправку промокода.</p>}
         {order.status==="completed"&&<p className="hint">Промокод отправлен владельцем. Если сообщение не пришло, обратитесь в поддержку и укажите номер заказа.</p>}
-        {order.status==="cancelled"&&<p className="hint">Заказ отменён. Обратитесь в поддержку, если нужна дополнительная информация.</p>}
+        {order.status==="cancelled"&&<p className="hint">Заказ отменён. {order.refund?.status==="pending"?"Владелец должен вручную вернуть фактически полученную сумму.": "Обратитесь в поддержку, если нужна дополнительная информация."}</p>}
+        {order.status==="refunded"&&<p className="hint">Возврат выполнен владельцем: {money(Number(order.refund?.amount_kopecks??0)/100)}. {order.refund?.refund_confirmation? "Подтверждение: "+order.refund.refund_confirmation:""}</p>}
         {order.status==="expired"&&<p className="hint">Заказ закрыт владельцем.</p>}
       </article>)}</div></>}
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
