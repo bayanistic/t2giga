@@ -43,7 +43,11 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check partner order Edge Functions
+      - name: Type-check Telegram, GB and partner Edge Functions
         run: |
+          deno check supabase/functions/telegram-auth/index.ts
+          deno check supabase/functions/telegram-webhook/index.ts
+          deno check supabase/functions/notify-owner-new-order/index.ts
+          deno check supabase/functions/send-order-notification/index.ts
           deno check supabase/functions/notify-owner-partner-order/index.ts
           deno check supabase/functions/send-partner-order-notification/index.ts
