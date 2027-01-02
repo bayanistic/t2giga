@@ -9,8 +9,12 @@ declare
   v_new text;
   v_occurrences integer;
 begin
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.owner_set_order_received_amount(uuid, integer)'::regprocedure
+  v_definition := pg_catalog.replace(
+    pg_catalog.pg_get_functiondef(
+      'public.owner_set_order_received_amount(uuid, integer)'::regprocedure
+    ),
+    pg_catalog.chr(13) || pg_catalog.chr(10),
+    pg_catalog.chr(10)
   );
 
   v_old := 'update public.savings_pot_cycles
@@ -34,8 +38,12 @@ begin
   v_definition := pg_catalog.replace(v_definition, v_old, v_new);
   execute v_definition;
 
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.owner_mark_order_refund_completed(uuid, text)'::regprocedure
+  v_definition := pg_catalog.replace(
+    pg_catalog.pg_get_functiondef(
+      'public.owner_mark_order_refund_completed(uuid, text)'::regprocedure
+    ),
+    pg_catalog.chr(13) || pg_catalog.chr(10),
+    pg_catalog.chr(10)
   );
 
   v_old := 'update public.savings_pot_cycles
