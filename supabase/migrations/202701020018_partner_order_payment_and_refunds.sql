@@ -25,6 +25,9 @@ create table if not exists public.partner_order_refunds (
   completed_by uuid references auth.users(id) on delete set null
 );
 
+create index if not exists partner_order_refunds_customer_id_idx
+  on public.partner_order_refunds(customer_id);
+
 alter table public.partner_order_refunds enable row level security;
 drop policy if exists partner_order_refunds_owner_read on public.partner_order_refunds;
 create policy partner_order_refunds_owner_read
