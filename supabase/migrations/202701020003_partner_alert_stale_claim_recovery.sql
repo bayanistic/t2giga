@@ -15,7 +15,7 @@ as $$
 declare
   v_claimed boolean := false;
 begin
-  if p_order_id is null or p_audience not in ('owner','buyer') then
+  if p_order_id is null or p_audience is null or p_audience not in ('owner','buyer') then
     raise exception 'Invalid partner order alert claim' using errcode = '22023';
   end if;
 
@@ -30,7 +30,7 @@ begin
         owner_telegram_delivery_status in ('pending','failed','not_linked')
         or (
           owner_telegram_delivery_status = 'sending'
-          and owner_telegram_attempted_at < now() - interval '5 minutes'
+          and coalesce(owner_telegram_attempted_at, '-infinity'::timestamptz) < now() - interval '5 minutes'
         )
       )
     returning true into v_claimed;
@@ -45,7 +45,7 @@ begin
         buyer_telegram_delivery_status in ('pending','failed','not_linked')
         or (
           buyer_telegram_delivery_status = 'sending'
-          and buyer_telegram_attempted_at < now() - interval '5 minutes'
+          and coalesce(buyer_telegram_attempted_at, '-infinity'::timestamptz) < now() - interval '5 minutes'
         )
       )
     returning true into v_claimed;
