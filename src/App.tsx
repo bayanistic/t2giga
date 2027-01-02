@@ -698,6 +698,7 @@ function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenti
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [orderSubmitted,setOrderSubmitted]=useState(false);
+  const idempotencyKeyRef=useRef<string|null>(null);
   const [showOfferConditions,setShowOfferConditions]=useState(false);
   const imagePath=(path:string)=>`${import.meta.env.BASE_URL}${path.replace(/^\//,"")}`;
   const buy=async()=>{
@@ -707,10 +708,12 @@ function PartnerOfferDetailPage({offer,authenticated,onBack}:{offer:any;authenti
     setBusy(true);setMessage("");setOrderSubmitted(false);
     let orderCreated=false;
     try{
-      const key=crypto.randomUUID();
+      const key=idempotencyKeyRef.current??crypto.randomUUID();
+      idempotencyKeyRef.current=key;
       const {data:orderId,error:orderError}=await supabase.rpc("create_partner_order",{p_offer_id:offer.id,p_idempotency_key:key});
       if(orderError)throw orderError;
       orderCreated=true;
+      idempotencyKeyRef.current=null;
       setOrderSubmitted(true);
       setMessage("Промокод заказан! Статус заказа — в профиле → «Заказы» или в Telegram-боте @T2Gigabot.");
       try{await supabase.functions.invoke("notify-owner-partner-order",{body:{orderId}});}catch{/* Заказ уже сохранён; уведомление можно повторить из панели владельца. */}
@@ -1055,33 +1058,6 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     }catch{setError("Не удалось изменить публикацию предложения.");}
     finally{setSaving(false);}
   };
-  const remove=async(offer:any)=>{
-    if(!supabase||saving)return;
-    const confirmed=window.confirm(`Удалить акцию «${offer.title}» от партнёра ${offer.partner_name} вместе со всеми связанными тестовыми заказами? Действие необратимо.`);
-    if(!confirmed)return;
-    setSaving(true);setError("");setNotice("");
-    try{
-      const {error}=await supabase.from("partner_offers").delete().eq("id",offer.id);
-      if(error)throw error;
-      if(editingId===offer.id)reset();
-      setNotice(`Акция «${offer.title}» и связанные заказы удалены.`);
-      await load();
-    }catch{setError("Не удалось удалить акцию и связанные заказы. Проверьте, что применена миграция очистки партнёрских заказов.");}
-    finally{setSaving(false);}
-  };
-  const clearTestOrders=async()=>{
-    if(!supabase||saving)return;
-    const confirmed=window.confirm("Удалить ВСЕ заказы по акциям партнёров из базы и связанные с ними уведомления? Обычные заказы на гигабайты и сами акции не затрагиваются. Действие необратимо.");
-    if(!confirmed)return;
-    setSaving(true);setError("");setNotice("");
-    try{
-      const {data,error}=await supabase.rpc("owner_clear_partner_test_orders");
-      if(error)throw error;
-      const count=typeof data==="number"?data:Number(data?.deleted_count??0);
-      setNotice(`Очистка завершена. Удалено заказов: ${count}.`);
-    }catch{setError("Не удалось очистить заказы. Убедитесь, что миграция очистки партнёрских заказов применена.");}
-    finally{setSaving(false);}
-  };
   const filteredOffers=offers.filter(offer=>{
     const q=search.trim().toLocaleLowerCase("ru");
     const matchesText=!q||String(offer.partner_name+" "+offer.title+" "+(offer.description??"")).toLocaleLowerCase("ru").includes(q);
@@ -1118,7 +1094,6 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
       
       <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
       <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
-      <div className="partner-admin-cleanup"><div><b>Тестовые заказы</b><span>Удаляет все заказы по акциям партнёров и связанные уведомления. Каталог акций остаётся.</span></div><button className="button button-outline small partner-admin-delete" disabled={saving} onClick={()=>void clearTestOrders()}>{saving?"Выполняется…":"Очистить все заказы"}</button></div>
       <div className="partner-admin-list-heading"><div><h3 className="section-heading">Каталог акций</h3><span>{offers.length} предложений · {offers.filter(item=>item.is_active).length} опубликовано</span></div></div>
       <label className="admin-field partner-admin-search">Поиск по партнёру или названию<input className="field admin-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Например, Лента или скидка"/></label>
       <div className="partner-admin-filters">
@@ -1130,27 +1105,32 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
         <div className="admin-order-list">{filteredOffers.map(offer=><article className="admin-order partner-admin-offer" key={offer.id}>
           <div className="admin-order-top"><b>{offer.partner_name} · {offer.title}</b><span className={offer.is_active?"partner-admin-status-live":"partner-admin-status-hidden"}>{offer.is_active?"Опубликовано":"Скрыто"}</span></div>
           <div className="admin-order-meta"><span>{offer.valid_until?"До "+String(offer.valid_until).split("-").reverse().join("."):"Без срока"} · {offer.logo_path?"Логотип":"Без логотипа"}{offer.cover_path?" · Обложка":""}</span><b>{money(Number(offer.price_kopecks)/100)}</b></div>
-          <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Редактировать</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button><button className="button button-outline small partner-admin-delete" disabled={saving} onClick={()=>void remove(offer)}>Удалить</button></div>
+          <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Редактировать</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button></div>
         </article>)}</div>}
     </div>
   </details>;
 }
 function PartnerOrdersAdmin({active}:{active:boolean}) {
   const [orders,setOrders]=useState<any[]>([]);
+  const [refunds,setRefunds]=useState<Record<string,any>>({});
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
   const labels:Record<string,string>={reserved:"Создан",awaiting_payment:"Ожидает оплаты",paid:"Оплачен",transferring:"Готовится отправка",completed:"Завершён",cancelled:"Отменён",expired:"Закрыт владельцем",refunded:"Возвращён"};
-  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled","expired"],awaiting_payment:["paid","cancelled","expired"],paid:["transferring","cancelled"],transferring:["completed"]};
+  const next:Record<string,string[]>={reserved:["awaiting_payment","cancelled"],awaiting_payment:["paid","cancelled"],paid:["transferring","cancelled"],transferring:["completed","cancelled"]};
   const load=async()=>{
     if(!supabase)return;
     setLoading(true);setError("");
     try{
-      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
+      const {data,error}=await supabase.from("partner_orders").select("id,public_number,customer_id,partner_name,offer_title,amount_kopecks,received_amount_kopecks,valid_until,status,created_at,owner_telegram_delivery_status,buyer_telegram_delivery_status").order("created_at",{ascending:false}).limit(300);
       if(error)throw error;
-      const rows=data??[];const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
+      const rows=data??[];
+      const refundQuery=rows.length?await supabase.from("partner_order_refunds").select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at").in("order_id",rows.map((item:any)=>item.id)):{data:[],error:null};
+      if(refundQuery.error)throw refundQuery.error;
+      setRefunds(Object.fromEntries((refundQuery.data??[]).map((item:any)=>[item.order_id,item])));
+      const ids=[...new Set(rows.map((item:any)=>item.customer_id))];
       const profiles=ids.length?await supabase.from("profiles").select("id,display_name,telegram_username,public_number").in("id",ids):{data:[],error:null};
       if(profiles.error)throw profiles.error;
       const map=Object.fromEntries((profiles.data??[]).map((profile:any)=>[profile.id,profile]));
@@ -1162,10 +1142,29 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
   const changeStatus=async(order:any,target:string)=>{
     if(!supabase||busy)return;
     let reason="";
-    if(target==="cancelled"){reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();if(!reason)return;if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}}
+    let receivedAmount:number|null=null;
+    if(target==="cancelled"){
+      reason=(window.prompt("Укажите причину отмены — она будет показана покупателю:")??"").trim();
+      if(!reason)return;
+      if(reason.length>1000){setError("Причина отмены не должна превышать 1000 символов.");return;}
+      if(order.status==="awaiting_payment"&&order.received_amount_kopecks==null&&window.confirm("Получали ли вы оплату по этому заказу?")){
+        const raw=(window.prompt("Введите фактически полученную сумму в рублях (например, 500 или 500,50):")??"").trim().replace(",",".");
+        const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+        if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
+        receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+        if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0||receivedAmount>2147483647){setError("Сумма оплаты должна быть положительной и не превышать допустимый предел.");return;}
+      }
+    }
+    if(target==="paid"){
+      const raw=(window.prompt("Введите фактически полученную сумму в рублях (например, 500 или 500,50):")??"").trim().replace(",",".");
+      const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+      if(!match){setError("Укажите фактически полученную сумму в рублях с точностью до копеек.");return;}
+      receivedAmount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+      if(!Number.isSafeInteger(receivedAmount)||receivedAmount<=0||receivedAmount>2147483647){setError("Сумма оплаты должна быть положительной и не превышать допустимый предел.");return;}
+    }
     setBusy(order.id);setError("");setNotice("");
     try{
-      const {error}=await supabase.rpc("owner_update_partner_order_status",{p_order_id:order.id,p_new_status:target,p_reason:reason||null});
+      const {error}=await supabase.rpc("owner_update_partner_order_status",{p_order_id:order.id,p_new_status:target,p_reason:reason||null,p_received_amount_kopecks:receivedAmount});
       if(error)throw error;
       let delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});
       if(delivery.error||delivery.data?.delivery==="failed"){await new Promise(resolve=>setTimeout(resolve,1000));delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:target}});}
@@ -1173,6 +1172,40 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
       setNotice(result==="not_linked"?"Статус сохранён. Покупатель не подключил бота; уведомление доступно в приложении.":delivery.error||result==="failed"?"Статус сохранён, но Telegram не доставил уведомление. Можно повторить позже.":"Статус заказа обновлён. Покупатель уведомлён.");
       await load();
     }catch{setError("Не удалось изменить статус заказа. Проверьте соединение и повторите.");}
+    finally{setBusy("");}
+  };
+  const correctPartnerReceivedAmount=async(order:any)=>{
+    if(!supabase||busy||!["awaiting_payment","paid","transferring"].includes(order.status))return;
+    const current=order.received_amount_kopecks==null?"":(Number(order.received_amount_kopecks)/100).toFixed(2);
+    const raw=(window.prompt("Укажите фактически полученную сумму в рублях (например, 500 или 500,50):",current)??"").trim().replace(",",".");
+    if(!raw)return;
+    const match=raw.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+    if(!match){setError("Укажите сумму в рублях с точностью до копеек.");return;}
+    const amount=Number(match[1])*100+Number((match[2]??"").padEnd(2,"0"));
+    if(!Number.isSafeInteger(amount)||amount<=0||amount>2147483647){setError("Сумма должна быть положительной и не превышать допустимый предел.");return;}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("owner_set_partner_order_received_amount",{p_order_id:order.id,p_received_amount_kopecks:amount});
+      if(error)throw error;
+      setNotice("Фактически полученная сумма сохранена.");
+      await load();
+    }catch{setError("Не удалось сохранить сумму оплаты. Проверьте статус заказа и повторите.");}
+    finally{setBusy("");}
+  };
+  const completePartnerRefund=async(order:any)=>{
+    const refund=refunds[order.id];
+    if(!supabase||busy||!refund||refund.status!=="pending")return;
+    const confirmation=(window.prompt("Укажите подтверждение фактического возврата (например, ID банковской операции):")??"").trim();
+    if(confirmation.length<3||confirmation.length>500){setError("Нужно указать подтверждение возврата длиной от 3 до 500 символов.");return;}
+    setBusy(order.id);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("owner_mark_partner_order_refund_completed",{p_order_id:order.id,p_confirmation:confirmation});
+      if(error)throw error;
+      let delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:"refunded"}});
+      if(delivery.error||delivery.data?.delivery==="failed"){await new Promise(resolve=>setTimeout(resolve,1000));delivery=await supabase.functions.invoke("send-partner-order-notification",{body:{orderId:order.id,status:"refunded"}});}
+      setNotice(delivery.error||delivery.data?.delivery==="failed"?"Возврат отмечен выполненным. Telegram-уведомление не доставлено; его можно повторить.":"Возврат подтверждён, покупатель уведомлён.");
+      await load();
+    }catch{setError("Не удалось подтвердить возврат. Проверьте подтверждение и повторите.");}
     finally{setBusy("");}
   };
   const retryOwnerAlert=async(order:any)=>{
@@ -1203,7 +1236,11 @@ function PartnerOrdersAdmin({active}:{active:boolean}) {
           {order.valid_until&&<p className="hint">Акция действует до {String(order.valid_until).split("-").reverse().join(".")}</p>}
           <p className="hint">Покупатель: {order.customer?.display_name||"Без имени"} · {order.customer?.telegram_username?"@"+order.customer.telegram_username:"Telegram не указан"} · {publicId("USR",order.customer?.public_number??0)}</p>
           <p className="hint">Создан: {new Date(order.created_at).toLocaleString("ru-RU")}</p>
+          {order.received_amount_kopecks!=null&&<p className="hint">Фактически получено: {money(Number(order.received_amount_kopecks)/100)}</p>}
+          {["awaiting_payment","paid","transferring"].includes(order.status)&&<button className="button button-outline small" disabled={!!busy} onClick={()=>void correctPartnerReceivedAmount(order)}>{order.received_amount_kopecks==null?"Записать полученную сумму":"Исправить сумму оплаты"}</button>}
           {order.status==="paid"&&<div className="admin-message">Оплата подтверждена. Отправьте покупателю промокод в личные сообщения Telegram, затем отметьте отправку.</div>}
+          {refunds[order.id]?.status==="pending"&&<div className="admin-message admin-error"><b>Ожидает ручного возврата: {money(Number(refunds[order.id].amount_kopecks)/100)}</b><p className="hint">Укажите подтверждение банковской операции после фактического возврата покупателю.</p><button className="button button-primary small" disabled={!!busy} onClick={()=>void completePartnerRefund(order)}>{busy===order.id?"Сохраняем…":"Подтвердить выполненный возврат"}</button></div>}
+          {refunds[order.id]?.status==="completed"&&<p className="hint">Возврат подтверждён: {money(Number(refunds[order.id].amount_kopecks)/100)} · {refunds[order.id].refund_confirmation}</p>}
           {order.status==="transferring"&&<div className="admin-message">Отправьте код покупателю в Telegram. После отправки отметьте заказ завершённым.</div>}
           {order.status==="reserved"&&<button className="button button-outline small" disabled={busy===order.id||(order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent")} onClick={()=>void retryOwnerAlert(order)}>{busy===order.id?"Отправляем…":order.owner_telegram_delivery_status==="sent"&&order.buyer_telegram_delivery_status==="sent"?"Уведомления отправлены":order.owner_telegram_delivery_status==="sent"?"Повторить уведомление покупателю":"Повторить уведомления"}</button>}
           {order.status!=="reserved"&&<button className="button button-outline small" disabled={!!busy} onClick={()=>void retryStatusAlert(order)}>{busy===order.id?"Отправляем…":"Повторить уведомление о статусе"}</button>}
@@ -1912,8 +1949,8 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
     if(!supabase||savingReceivedAmount)return;
     const raw=receivedAmountInputs[order.id]??(order.received_amount_kopecks==null?"":(order.received_amount_kopecks/100).toFixed(2));
     const amount=Number(raw.replace(",", "."));
-    if(!raw.trim()||!Number.isFinite(amount)||amount<0||!/^\d+(?:[.,]\d{1,2})?$/.test(raw.trim())){
-      setReceivedAmountMessages(old=>({...old,[order.id]:"Укажите корректную сумму в рублях, например 180 или 180,50."}));
+    if(!raw.trim()||!Number.isFinite(amount)||amount<=0||!/^\d+(?:[.,]\d{1,2})?$/.test(raw.trim())){
+      setReceivedAmountMessages(old=>({...old,[order.id]:"Укажите фактически полученную сумму больше нуля, например 180 или 180,50."}));
       return;
     }
     const kopecks=Math.round(amount*100);
@@ -1982,9 +2019,11 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
       catch(error) { setOrdersError("Статус сохранён, но список заказов не обновился: "+("внутренняя ошибка")); }
     } catch(error) {
       const detail=error instanceof Error?error.message:"";
-      const safeMessage=detail.includes("Сначала зафиксируйте фактически полученную сумму")
-        ?"Перед отменой оплаченного заказа укажите фактически полученную сумму в карточке заказа."
-        :"внутренняя ошибка";
+      const safeMessage=detail.includes("Сначала зафиксируйте фактически полученную сумму оплаты")
+        ?"Перед переводом заказа в статус «Оплачен» укажите фактически полученную сумму в карточке заказа."
+        :detail.includes("Сначала зафиксируйте фактически полученную сумму")
+          ?"Перед отменой оплаченного заказа укажите фактически полученную сумму в карточке заказа."
+          :"внутренняя ошибка";
       setOrdersError(statusSaved
         ? "Статус сохранён, но возникла ошибка после сохранения: "+safeMessage
         : "Статус заказа не изменён: "+safeMessage);
@@ -2495,6 +2534,7 @@ function AdminPage({suppliers,packages}:{suppliers:Supplier[];packages:PackageIt
 function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticated:boolean}) {
   const [orders,setOrders] = useState<any[]>([]);
   const [partnerOrders,setPartnerOrders] = useState<any[]>([]);
+  const [orderRefunds,setOrderRefunds] = useState<Record<string,any>>({});
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [refreshKey,setRefreshKey] = useState(0);
@@ -2512,26 +2552,37 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
       setLoading(true);setError("");
       try {
         if(!supabase)throw new Error("Нет подключения к базе данных.");
-        if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);}return;}
+        if(!authenticated){if(active){setOrders([]);setPartnerOrders([]);setOrderRefunds({});}return;}
         const {data:userData,error:userError}=await supabase.auth.getUser();
         if(userError||!userData.user)throw userError||new Error("Не удалось определить ваш аккаунт Telegram.");
-        const [ordersResult,partnerResult]=await Promise.all([
+        const [ordersResult,partnerResult,refundResult]=await Promise.all([
           supabase.from("orders")
             .select("id,public_number,supplier_id,gigabytes,amount_kopecks,status,created_at,reviews:reviews!reviews_order_customer_supplier_fkey(id)")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
           supabase.from("partner_orders")
-            .select("id,public_number,partner_name,offer_title,amount_kopecks,valid_until,status,created_at")
+            .select("id,public_number,partner_name,offer_title,amount_kopecks,received_amount_kopecks,valid_until,status,created_at")
+            .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100),
+          supabase.from("order_refunds")
+            .select("id,order_id,amount_kopecks,overpayment_kopecks,status,refund_confirmation,created_at,completed_at")
             .eq("customer_id",userData.user.id).order("created_at",{ascending:false}).limit(100)
         ]);
         if(ordersResult.error)throw ordersResult.error;
         if(partnerResult.error)throw partnerResult.error;
-        const rows=ordersResult.data??[];
+        if(refundResult.error)throw refundResult.error;
+        const partnerRows=partnerResult.data??[];
+        const refundQuery=partnerRows.length?await supabase.from("partner_order_refunds")
+          .select("order_id,amount_kopecks,status,refund_confirmation,completed_at")
+          .in("order_id",partnerRows.map((item:any)=>item.id)):{data:[],error:null};
+        if(refundQuery.error)throw refundQuery.error;
+        const refundMap=Object.fromEntries((refundQuery.data??[]).map((item:any)=>[item.order_id,item]));
         if(active){
+          const rows=ordersResult.data??[];
           setOrders(rows.map((order:any)=>({...order,reviewed:Array.isArray(order.reviews)&&order.reviews.length>0})));
-          setPartnerOrders(partnerResult.data??[]);
+          setPartnerOrders(partnerRows.map((order:any)=>({...order,refund:refundMap[order.id]??null})));
+          setOrderRefunds(Object.fromEntries((refundResult.data??[]).map((refund:any)=>[refund.order_id,refund])));
         }
       } catch(error) {
-        if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);}
+        if(active){setError("Не удалось загрузить заказы: "+("внутренняя ошибка"));setOrders([]);setPartnerOrders([]);setOrderRefunds({});}
       } finally {if(active)setLoading(false);}
     }
     void load();
@@ -2602,7 +2653,8 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
         {order.status==="paid"&&<p className="hint">Оплата подтверждена. Владелец подготовит и отправит промокод вам в личные сообщения Telegram.</p>}
         {order.status==="transferring"&&<p className="hint">Владелец готовит отправку промокода.</p>}
         {order.status==="completed"&&<p className="hint">Промокод отправлен владельцем. Если сообщение не пришло, обратитесь в поддержку и укажите номер заказа.</p>}
-        {order.status==="cancelled"&&<p className="hint">Заказ отменён. Обратитесь в поддержку, если нужна дополнительная информация.</p>}
+        {order.status==="cancelled"&&<p className="hint">Заказ отменён. {order.refund?.status==="pending"?"Владелец должен вручную вернуть фактически полученную сумму.": "Обратитесь в поддержку, если нужна дополнительная информация."}</p>}
+        {order.status==="refunded"&&<p className="hint">Возврат выполнен владельцем: {money(Number(order.refund?.amount_kopecks??0)/100)}. {order.refund?.refund_confirmation? "Подтверждение: "+order.refund.refund_confirmation:""}</p>}
         {order.status==="expired"&&<p className="hint">Заказ закрыт владельцем.</p>}
       </article>)}</div></>}
       {error&&<div className="admin-message admin-error" role="alert">{error}<button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Повторить загрузку</button></div>}
@@ -2615,6 +2667,13 @@ function OrdersPage({suppliers,authenticated}:{suppliers:Supplier[];authenticate
             <div className="admin-order-top"><b>{publicId("ORD",order.public_number)}</b><span>{labels[order.status]??order.status}</span></div>
             <div className="admin-order-meta"><span>{supplier?.name??"Поставщик"} · {order.gigabytes} ГБ</span><span>{money(order.amount_kopecks/100)}</span></div>
             <p className="hint">Создан: {created.toLocaleString("ru-RU")}</p>
+            {orderRefunds[order.id]&&<div className="admin-message">
+              <b>Возврат оплаты</b>
+              <p>Сумма к возврату: {money(orderRefunds[order.id].amount_kopecks/100)}{orderRefunds[order.id].overpayment_kopecks>0?" (включая переплату "+money(orderRefunds[order.id].overpayment_kopecks/100)+")":""}.</p>
+              <p>{orderRefunds[order.id].status==="completed"?"Владелец подтвердил фактический перевод возврата.":"Возврат ожидает ручного выполнения владельцем."}</p>
+              {orderRefunds[order.id].refund_confirmation&&<p className="hint">Подтверждение перевода: {orderRefunds[order.id].refund_confirmation}</p>}
+              {orderRefunds[order.id].completed_at&&<p className="hint">Дата возврата: {new Date(orderRefunds[order.id].completed_at).toLocaleString("ru-RU")}</p>}
+            </div>}
             {reserveActive&&<p className="hint">Резерв сохраняется до обработки заказа владельцем. Само по себе время не приводит к отмене заказа.</p>}
             {order.status==="awaiting_payment"&&<div className="admin-message">Владелец подтвердил заказ. Откройте раздел «Уведомления» или сообщение от @T2Gigabot: там указаны сумма, способы оплаты и номер для оплаты. После перевода отправьте в поддержку скриншот оплаты, название банка и номер телефона T2 для получения гигабайтов. Не оплачивайте по устаревшим сообщениям — сверьте номер и сумму с уведомлением по этому заказу. <a href="https://t.me/T2_Giga?direct" target="_blank" rel="noreferrer">Написать в поддержку</a>.</div>}
             {order.status==="reserved"&&<p className="hint">Заказ создан и зарезервирован. Дождитесь подтверждения владельцем — после него инструкции по оплате появятся в уведомлениях.</p>}

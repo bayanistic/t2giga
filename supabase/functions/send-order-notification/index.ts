@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN");
-  let admin: ReturnType<typeof createClient> | null = null;
+  let admin: ReturnType<typeof createClient<any>> | null = null;
   let claimedNotificationId: string | null = null;
 
   try {
