@@ -982,6 +982,8 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [refreshKey,setRefreshKey]=useState(0);
+  const [search,setSearch]=useState("");
+  const [visibility,setVisibility]=useState<"all"|"active"|"hidden">("all");
   const reset=()=>{
     setEditingId("");setPartnerName("");setTitle("");setDescription("");setPrice("");setValidUntil("");
     setLogoPath("");setCoverPath("");setSortOrder("10");setIsActive(true);
@@ -1049,10 +1051,38 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
     }catch{setError("Не удалось изменить публикацию предложения.");}
     finally{setSaving(false);}
   };
+  const remove=async(offer:any)=>{
+    if(!supabase||saving)return;
+    const confirmed=window.confirm(`Убрать «${offer.title}» от партнёра ${offer.partner_name}? Если по предложению уже есть заказы, запись будет только снята с публикации, а история заказов сохранится.`);
+    if(!confirmed)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      const usage=await supabase.from("partner_orders").select("id",{count:"exact",head:true}).eq("offer_id",offer.id);
+      if(usage.error)throw usage.error;
+      if((usage.count??0)>0){
+        const {error}=await supabase.from("partner_offers").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",offer.id);
+        if(error)throw error;
+        setNotice(`Предложение «${offer.title}» снято с публикации. Есть связанные заказы — запись и история сохранены.`);
+      }else{
+        const {error}=await supabase.from("partner_offers").delete().eq("id",offer.id);
+        if(error)throw error;
+        if(editingId===offer.id)reset();
+        setNotice(`Предложение «${offer.title}» удалено.`);
+      }
+      await load();
+    }catch{setError("Не удалось удалить или архивировать предложение. Проверьте права владельца и повторите попытку.");}
+    finally{setSaving(false);}
+  };
+  const filteredOffers=offers.filter(offer=>{
+    const q=search.trim().toLocaleLowerCase("ru");
+    const matchesText=!q||String(offer.partner_name+" "+offer.title+" "+(offer.description??"")).toLocaleLowerCase("ru").includes(q);
+    const matchesVisibility=visibility==="all"||(visibility==="active"?offer.is_active:!offer.is_active);
+    return matchesText&&matchesVisibility;
+  });
   const logoOptions=[{value:"",label:"Без логотипа"},...partnerLogoFiles.map(file=>({value:"partners/logo/"+file,label:partnerImageLabel(file)}))];
   const coverOptions=[{value:"",label:"Без обложки"},...partnerCoverFiles.map(file=>({value:"partners/cover/"+file,label:partnerImageLabel(file)}))];
   return <details open={active} style={{display:active?"":"none"}} className="admin-section">
-    <summary><span><b>Каталог партнёрских предложений</b><small>Карточки партнёров, цены и публикация</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
+    <summary><span><b>Управление акциями партнёров</b><small>Создание, редактирование, публикация и удаление предложений</small></span><span className="admin-section-count"><Ticket size={16}/></span></summary>
     <div className="help-block admin-editor partner-admin-editor">
       <div className="admin-orders-heading"><div><h2>{editingId?"Редактирование предложения":"Новое предложение"}</h2><p className="hint">Заполни карточку партнёра и выбери изображения из готовой библиотеки.</p></div><button className="button button-outline small" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}>Обновить</button></div>
       {error&&<div className="admin-message admin-error" role="alert">{error}</div>}
@@ -1079,12 +1109,18 @@ function PartnerOffersAdmin({active}:{active:boolean}) {
       
       <label className="admin-checkbox"><input type="checkbox" checked={isActive} onChange={e=>setIsActive(e.target.checked)}/> Опубликовать предложение</label>
       <div className="admin-actions-row"><button className="button button-primary small" disabled={saving} onClick={()=>void save()}>{saving?"Сохраняем…":editingId?"Сохранить изменения":"Добавить предложение"}</button>{editingId&&<button className="button button-outline small" disabled={saving} onClick={reset}>Отмена</button>}</div>
-      <h3 className="section-heading">Все предложения</h3>
-      {loading?<p className="hint">Загружаем каталог…</p>:offers.length===0?<div className="empty-panel"><Ticket/><b>Предложений пока нет</b><span>Добавьте первое предложение выше.</span></div>:
-        <div className="admin-order-list">{offers.map(offer=><article className="admin-order" key={offer.id}>
-          <div className="admin-order-top"><b>{offer.partner_name} · {offer.title}</b><span>{offer.is_active?"Опубликовано":"Скрыто"}</span></div>
-          <div className="admin-order-meta"><span>{offer.logo_path?"Логотип выбран":"Без логотипа"}{offer.cover_path?" · Обложка выбрана":""}</span><span>{money(Number(offer.price_kopecks)/100)}</span></div>
-          <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Изменить</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button></div>
+      <div className="partner-admin-list-heading"><div><h3 className="section-heading">Каталог акций</h3><span>{offers.length} предложений · {offers.filter(item=>item.is_active).length} опубликовано</span></div></div>
+      <label className="admin-field partner-admin-search">Поиск по партнёру или названию<input className="field admin-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Например, Лента или скидка"/></label>
+      <div className="partner-admin-filters">
+        <button type="button" className={visibility==="all"?"is-selected":""} onClick={()=>setVisibility("all")}>Все ({offers.length})</button>
+        <button type="button" className={visibility==="active"?"is-selected":""} onClick={()=>setVisibility("active")}>Опубликованы ({offers.filter(item=>item.is_active).length})</button>
+        <button type="button" className={visibility==="hidden"?"is-selected":""} onClick={()=>setVisibility("hidden")}>Скрыты ({offers.filter(item=>!item.is_active).length})</button>
+      </div>
+      {loading?<p className="hint">Загружаем каталог…</p>:offers.length===0?<div className="empty-panel"><Ticket/><b>Предложений пока нет</b><span>Добавьте первое предложение выше.</span></div>:filteredOffers.length===0?<div className="empty-panel"><b>Ничего не найдено</b><span>Измените запрос или фильтр.</span></div>:
+        <div className="admin-order-list">{filteredOffers.map(offer=><article className="admin-order partner-admin-offer" key={offer.id}>
+          <div className="admin-order-top"><b>{offer.partner_name} · {offer.title}</b><span className={offer.is_active?"partner-admin-status-live":"partner-admin-status-hidden"}>{offer.is_active?"Опубликовано":"Скрыто"}</span></div>
+          <div className="admin-order-meta"><span>{offer.valid_until?"До "+String(offer.valid_until).split("-").reverse().join("."):"Без срока"} · {offer.logo_path?"Логотип":"Без логотипа"}{offer.cover_path?" · Обложка":""}</span><b>{money(Number(offer.price_kopecks)/100)}</b></div>
+          <div className="admin-actions-row"><button className="button button-outline small" disabled={saving} onClick={()=>edit(offer)}>Редактировать</button><button className="button button-outline small" disabled={saving} onClick={()=>void toggle(offer)}>{offer.is_active?"Снять с публикации":"Опубликовать"}</button><button className="button button-outline small partner-admin-delete" disabled={saving} onClick={()=>void remove(offer)}>Удалить</button></div>
         </article>)}</div>}
     </div>
   </details>;
