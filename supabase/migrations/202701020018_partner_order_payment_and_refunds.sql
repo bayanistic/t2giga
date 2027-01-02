@@ -31,6 +31,11 @@ create policy partner_order_refunds_owner_read
   on public.partner_order_refunds
   for select to authenticated
   using (public.is_owner());
+drop policy if exists partner_order_refunds_customer_read on public.partner_order_refunds;
+create policy partner_order_refunds_customer_read
+  on public.partner_order_refunds
+  for select to authenticated
+  using (customer_id = (select auth.uid()));
 
 revoke all on public.partner_order_refunds from public, anon, authenticated;
 grant select on public.partner_order_refunds to authenticated;
